@@ -37,7 +37,7 @@ hundred of them, and nothing said so.
 |---|---|
 | `girsa-personal` | The one file your own layer is written in: an append-only jsonl log with tombstones, shared by every store under `personal/` |
 | `girsa-corpus` | Storage, ingest, schemas, permanent segment IDs |
-| `girsa-search` | tantivy indices, the five modes, the ladder, the chips and the facets |
+| `girsa-search` | tantivy indices, the six modes, the ladder, the chips and the facets |
 | `girsa-link` | The typed link graph, your repairs to it, later mining |
 | `girsa-fix` | Corrections as an overlay, and the ranked OCR queue |
 | `girsa-note` | Your own layer: notes as nodes, marks, tags, saved queries, chaburah folders |

@@ -1,4 +1,4 @@
-//! The search bar: five modes, three chips, five facets, one call (W14).
+//! The search bar: six modes, three chips, five facets, one call (W14).
 //!
 //! Everything under this module is a mode or a control; this is the thing that
 //! puts them together, and it exists so there is exactly **one** place that
@@ -24,6 +24,7 @@ use crate::facets::{Catalogue, Facets};
 use crate::index::{Counts, Found, Hit, Paging, Prepared, SearchIndex};
 use crate::instruments::{Counting, Instrument, InstrumentError, Stream, Where};
 use crate::ladder::{Offers, Widening};
+use crate::mistyped::Mistyped;
 use crate::regex_mode;
 use crate::smart::Smart;
 use crate::torat_emet::{self, Plan};
@@ -115,6 +116,16 @@ pub enum Note {
         /// a zero has to own up to having tried.
         tried: Vec<&'static str>,
     },
+    /// The Mistyped mode forgave one mistaken letter a word.
+    Mistyped {
+        /// How many the words as typed find by themselves.
+        exact: usize,
+        /// How many were found with a mistake forgiven.
+        total: usize,
+        /// Whether there was anything to forgive: false for words of two
+        /// letters, where the mode did what the literal one does.
+        forgave: bool,
+    },
     /// The words of the corpus an instrument reached.
     Words {
         /// How many there are.
@@ -158,6 +169,11 @@ impl Note {
                 rungs,
                 tried,
             } => crate::smart::announce(*total, *exact, &labels(rungs), &labels(tried)),
+            Self::Mistyped {
+                exact,
+                total,
+                forgave,
+            } => crate::mistyped::announce(*total, *exact, *forgave),
             Self::Words { count, named } => {
                 let rest = count.saturating_sub(named.len());
                 format!(
@@ -238,7 +254,7 @@ pub struct Bar {
     ///
     /// 3.7 MB of `lexicon.tsv`, walked twice — once by `read_spellings` and
     /// once by `Lexicon::from_tsv` — and it was read in `Bar::new`, so every
-    /// `girsa-index find` in every one of the five modes paid for Citation
+    /// `girsa-index find` in every one of the modes paid for Citation
     /// mode. Four of them never look at it.
     citations: std::sync::OnceLock<Option<Citations>>,
     root: PathBuf,
@@ -375,6 +391,7 @@ impl Bar {
         let result = match chips.mode {
             Mode::ToratEmet => self.literally(&text, &chips, paging),
             Mode::Smart => self.smartly(&text, &chips, paging),
+            Mode::Mistyped => self.forgivingly(&text, &chips, paging),
             Mode::Regex => self.by_pattern(&text, &chips, paging),
             Mode::Citation => return self.cited(&text, context),
             Mode::Instruments => self.by_instrument(&text, &chips, paging),
@@ -435,7 +452,18 @@ impl Bar {
         // The ladder is offered on a zero and **never applied** — the counts
         // are worked out from the query the click would run, before the click.
         let offers = if found.total == 0 {
-            self.index.offers_in(&query, &chips.scope)
+            let mut offers = self.index.offers_in(&query, &chips.scope);
+            // And the mode for a word that is wrong, which no rung is. Only
+            // where the reader is asking for whole words: that is what the
+            // mode forgives a letter of.
+            if chips.matching == torat_emet::Match::Word {
+                offers.mistyped = Some(
+                    Mistyped::new(query.clone())
+                        .count_in(&self.index, &chips.scope)
+                        .map_err(say),
+                );
+            }
+            offers
         } else {
             Offers::default()
         };
@@ -474,6 +502,41 @@ impl Bar {
             // it and rendered it inside a Hebrew clause — counts twice,
             // English mid-sentence — and the window did worse.
             note: Some(Note::widened(&answered)),
+            landing: None,
+        })
+    }
+
+    /// Mistyped: forgive one mistaken letter a word, and say how many that
+    /// found. No ladder on a zero — that widens a word that is right, and this
+    /// mode is for one that is not.
+    fn forgivingly(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, String> {
+        let query = torat_emet::Query::new(text).together(chips.together);
+        let forgiven = Mistyped::new(query)
+            .run_in(&self.index, &chips.scope, paging)
+            .map_err(|why| match why {
+                // The engine's sentence for this is about rungs, and there are
+                // none here to take one at a time.
+                crate::index::IndexError::TooManyForms { queries, limit } => format!(
+                    "forgiving a mistake in each of those words would take {queries} exact \
+                     searches (the limit is {limit}) — use fewer words, or look for them \
+                     anywhere in a segment"
+                ),
+                other => say(other),
+            })?;
+        let header = forgiven
+            .found
+            .widening
+            .as_ref()
+            .map_or_else(|| forgiven.found.asked.describe(), Widening::describe);
+        let results = self.results(header, &forgiven.found, Some(&forgiven.prepared))?;
+        Ok(Answer::Segments {
+            results: Box::new(results),
+            offers: Offers::default(),
+            note: Some(Note::Mistyped {
+                exact: forgiven.exact_total,
+                total: forgiven.found.total,
+                forgave: forgiven.forgave,
+            }),
             landing: None,
         })
     }

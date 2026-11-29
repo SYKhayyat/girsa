@@ -198,6 +198,23 @@ export function run() {
     "",
   );
 
+  const mistyped = noteSaid({ what: "mistyped", exact: 1, total: 4, forgave: true });
+  ok("the Mistyped mode says how many it found and how many it forgave", mistyped.includes("4") && mistyped.includes("3"));
+  ok("and is not the Smart sentence", mistyped !== widened && !mistyped.includes("("));
+  ok(
+    "typed right, it says so rather than claiming to have forgiven nothing",
+    noteSaid({ what: "mistyped", exact: 4, total: 4, forgave: true }) !== mistyped,
+  );
+  ok(
+    "a zero says a mistake was allowed for",
+    noteSaid({ what: "mistyped", exact: 0, total: 0, forgave: true }) !== "",
+  );
+  check(
+    "and words too short to forgive anything in have nothing to add to a zero",
+    noteSaid({ what: "mistyped", exact: 0, total: 0, forgave: false }),
+    "",
+  );
+
   const words = noteSaid({ what: "words", count: 14, named: ["תורה", "גמול"] });
   ok("an instrument's words are listed as words", words.includes("תורה") && words.includes("גמול"));
   ok("with how many there are", words.includes("14"));

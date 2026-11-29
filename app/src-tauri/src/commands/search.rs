@@ -252,6 +252,10 @@ pub(crate) struct FoundPage {
     chips: Vec<Chip>,
     /// The relaxation ladder, priced and not applied (spec.md §9.6).
     offers: Vec<OfferRow>,
+    /// What the Mistyped mode would find for these words, on a literal zero —
+    /// beside the ladder, priced the same way, and not a rung: taking it sets
+    /// the mode chip. Absent when there is nothing down that road.
+    mistyped: Option<usize>,
     /// A refusal, in the words the engine gave.
     refused: Option<String>,
     /// A citation, when the mode was Citation.
@@ -357,6 +361,11 @@ pub(crate) fn find(
                         rung: offer.rung.name().to_string(),
                     })
                     .collect(),
+                mistyped: offers
+                    .mistyped
+                    .as_ref()
+                    .and_then(|priced| priced.as_ref().ok().copied())
+                    .filter(|count| *count > 0),
                 refused: None,
                 // The place the words also name, offered above the hits and
                 // taken by nothing — the resolver was the best thing in this
@@ -374,6 +383,7 @@ pub(crate) fn find(
             facets: None,
             chips: chips.row(),
             offers: Vec::new(),
+            mistyped: None,
             refused: None,
             landing: Some(landing_row(&landing, shelf.as_deref(), style)),
         },
@@ -395,6 +405,7 @@ impl FoundPage {
             facets: None,
             chips: chips.row(),
             offers: Vec::new(),
+            mistyped: None,
             refused: Some(why),
             landing: None,
         }
@@ -413,6 +424,7 @@ impl FoundPage {
             facets: None,
             chips: chips.row(),
             offers: Vec::new(),
+            mistyped: None,
             refused: None,
             landing: None,
         }
@@ -565,6 +577,7 @@ pub(crate) fn find_rung(
         facets: None,
         chips: chips.row(),
         offers: Vec::new(),
+        mistyped: None,
         refused: None,
         landing: None,
     })

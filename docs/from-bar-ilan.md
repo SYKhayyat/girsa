@@ -48,8 +48,13 @@ Smart mode `כתב` finds `כתבו`, `כותב` and `שכתבתי`, and `כהן
 in the literal mode each of the three is an offer on a zero, with its count.
 That is letters put on a word, not grammar: it does not reach `נכתב` or
 `יכתוב`, it does not know which endings a word takes, and it will show you
-`שבת` under `שב`. The line over the results lists the forms that
-were looked for, and the literal mode is one chip away.
+`שבת` under `שב`. The line over the results says how many of them the other
+forms added, and the literal mode is one click away.
+
+And if the word itself may be wrong — `כערי` for `כארי` — there is a mode for
+that and only that: it forgives one letter a word for another that sounds like
+it, or two letters the wrong way round. A zero in the literal mode tells you
+how many it would find.
 
 The same gap is in the one place you might expect to be spared it. Highlight a
 word and press `Ctrl+Shift+A` and Girsa lists every place the shelf says it —

@@ -1947,21 +1947,23 @@ async function main() {
     // a drawn result — the line, the button beside it, and what the button asks.
     const head = await eye.look(`(async () => {
       const chips = (mode) => [
-        { key: 'mode', choices: ['ToratEmet', 'Smart'].map((key) => ({ key, label: key, sigil: null, chosen: key === mode })) },
+        { key: 'mode', choices: ['ToratEmet', 'Smart', 'Mistyped'].map((key) => ({ key, label: key, sigil: null, chosen: key === mode })) },
         { key: 'match', choices: [{ key: 'Word', label: 'the word', sigil: null, chosen: true }] },
         { key: 'together', choices: [{ key: 'Anywhere', label: 'anywhere', sigil: null, chosen: true }] },
       ];
       const page = (mode, total, note) => ({
         header: 'ENGLISH FROM THE ENGINE', note, hits: [], total, page: 1, pages: 1,
-        facets: null, chips: chips(mode), offers: [], refused: null, landing: null,
+        facets: null, chips: chips(mode), offers: [], mistyped: null, refused: null, landing: null,
       });
       let mode = 'Smart';
+      let zero = false;
       let note = { what: 'widened', exact: 2, total: 6,
                    rungs: ['prefixes', 'endings', 'spellings'], tried: ['prefixes', 'endings', 'spellings'] };
       window.asked.length = 0;
       window.shell = {
         find: (args) => args.query === '' ? page(mode, 0, null)
-          : mode === 'Smart' ? page('Smart', note.total ?? 1, note) : page('ToratEmet', 2, null),
+          : mode === 'ToratEmet' ? { ...page('ToratEmet', zero ? 0 : 2, null), mistyped: zero ? 4 : null }
+          : page(mode, note.total ?? 1, note),
         find_chip: (args) => { if (args.chip === 'mode') mode = args.key; },
         find_scope: () => ({ said: '', steps: [], everything: true, seforim: 0, shelf: 0 }),
         lane_state: () => ({ state: 'off', said: null, coverage: '', model: null, may_fetch: false,
@@ -1999,6 +2001,13 @@ async function main() {
       await view.showPhrase(() => {}, 'אמר');
       const scan = await drawn();
 
+      // The other mode that looks past what was typed.
+      mode = 'Mistyped';
+      note = { what: 'mistyped', exact: 1, total: 4, forgave: true };
+      await view.showPhrase(() => {}, 'כערי');
+      const mistyped = await drawn();
+      mode = 'Smart';
+
       // And the click.
       note = { what: 'widened', exact: 2, total: 6, rungs: ['prefixes'], tried: ['prefixes'] };
       await view.showPhrase(() => {}, 'אמר');
@@ -2008,8 +2017,17 @@ async function main() {
       exact?.click();
       const literal = await drawn();
       const asked = window.asked.map((a) => a.cmd + (a.cmd === 'find_chip' ? ':' + a.args.chip + '=' + a.args.key : ''));
+
+      // A literal zero that the mode for a wrong letter would answer.
+      zero = true;
+      await view.showPhrase(() => {}, 'כערי');
+      const offered = await drawn();
+      window.asked.length = 0;
+      [...view.element.querySelectorAll('.find-offer')].find((b) => b.textContent.includes('אולי טעיתי באות'))?.click();
+      const taken = await drawn();
+      const took = window.asked.map((a) => a.cmd + (a.cmd === 'find_chip' ? ':' + a.args.chip + '=' + a.args.key : ''));
       view.element.remove();
-      return { smart, same, words, scan, literal, asked, clicked: Boolean(exact) };
+      return { smart, same, words, scan, mistyped, literal, asked, clicked: Boolean(exact), offered, taken, took };
     })()`);
 
     const failedSentence = "הפעולה נכשלה";
@@ -2052,6 +2070,24 @@ async function main() {
         head.scan.notes[0].includes("3") &&
         ![...head.words.notes, ...head.scan.notes].some((n) => n.includes(failedSentence)),
       JSON.stringify({ words: head.words.notes, scan: head.scan.notes }),
+    );
+    seen(
+      "a mistyped search says how many it forgave, under its own name, with the same way back",
+      head.mistyped.notes.length === 1 &&
+        head.mistyped.notes[0].includes("4") &&
+        head.mistyped.notes[0].includes("3") &&
+        head.mistyped.said.includes("אולי טעיתי באות") &&
+        !head.mistyped.said.includes("ENGLISH") &&
+        head.mistyped.buttons.includes("רק כלשונן"),
+      JSON.stringify(head.mistyped),
+    );
+    seen(
+      "a literal zero offers the mode for a wrong letter, with its count, and taking it sets the mode",
+      head.offered.buttons.some((b) => b.includes("אולי טעיתי באות") && b.includes("4")) &&
+        head.took[0] === "find_chip:mode=Mistyped" &&
+        head.took[1] === "find" &&
+        head.taken.notes.length === 1,
+      JSON.stringify({ offered: head.offered.buttons, took: head.took, taken: head.taken }),
     );
     seen(
       "exact-form-only sets the mode to the literal one and searches again",

@@ -118,14 +118,16 @@ pub fn catalogue(writable: bool) -> Value {
     for, with nikud and te'amim stripped on both sides and nothing else changed. \
     On zero results you are handed the relaxation ladder with counts already \
     computed — nothing is applied. Pass mode='smart' to let the engine widen, and \
-    it will tell you that it did.",
+    it will tell you that it did. Pass mode='mistyped' when a word may be \
+    misspelled: one letter a word is forgiven — one that sounds like another, or \
+    two the wrong way round — and the note says how many hits that added.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "query": {"type": "string", "description": "Hebrew, unpointed or pointed."},
                     "mode": {
                         "type": "string",
-                        "enum": ["torat-emet", "smart", "regex"],
+                        "enum": ["torat-emet", "smart", "mistyped", "regex"],
                         "description": "Default torat-emet: literal, nothing expanded or guessed."
                     },
                     "sefer": {"type": "string", "description": "A work slug, to search inside one sefer."},
@@ -804,6 +806,7 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
     let mode = match args.get("mode").and_then(Value::as_str) {
         None | Some("torat-emet") => Mode::ToratEmet,
         Some("smart") => Mode::Smart,
+        Some("mistyped") => Mode::Mistyped,
         Some("regex") => Mode::Regex,
         Some(other) => return Err(format!("no such mode: {other}")),
     };
@@ -873,6 +876,7 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
                 "mode": match mode {
                     Mode::ToratEmet => "torat-emet",
                     Mode::Smart => "smart",
+                    Mode::Mistyped => "mistyped",
                     _ => "regex",
                 },
                 "searched_for": results.header,
@@ -901,7 +905,15 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
                     "rung": offer.label,
                     "would_find": offer.count,
                 })).collect::<Vec<Value>>(),
-                "could_not_be_priced": offers.refused.iter().map(|r| json!(r.why)).collect::<Vec<Value>>(),
+                "could_not_be_priced": offers.refused.iter().map(|r| json!(r.why))
+                    .chain(offers.mistyped.iter().filter_map(|m| m.as_ref().err()).map(|why| json!(why)))
+                    .collect::<Vec<Value>>(),
+                // Not a rung: what mode='mistyped' would find for these words,
+                // on a zero. Counted and not run.
+                "if_a_letter_was_mistyped": match &offers.mistyped {
+                    Some(Ok(count)) if *count > 0 => json!({"mode": "mistyped", "would_find": count}),
+                    _ => Value::Null,
+                },
             }))
         }
         Answer::Cited(landing) => Ok(json!({

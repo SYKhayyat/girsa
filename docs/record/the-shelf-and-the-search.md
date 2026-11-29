@@ -730,8 +730,78 @@ What it is narrower than it sounds:
   built on, so how many more hits Smart returns on the real shelf, and what
   the wider pattern costs in time there, are not known.
 
-One part of #17 is not built: its typing-mistake search is specified as a mode
-of its own — a sixth, where spec.md §9.3 and §16 say five.
+### A word that was typed wrong
+
+*Added 28 November 2026, with #17. Six modes, where the section above this
+one counts five.*
+
+Every rung of the ladder widens a word that was typed right. A reader who is
+not sure whether it is `אליעזר` or `אליאזר` therefore had a zero in the literal
+mode and a zero on every rung, and nothing on the screen to say what to do
+next — the bare zero §9.6 is named against:
+
+```
+$ girsa-index find index corpus אליאזר
+searched for: the words אליאזר, anywhere in a segment
+0 in 65 segments · showing 0
+
+  [match the root] is not built: …
+  [a mistyped letter — 4]   --mistyped
+
+$ girsa-index find index corpus --mistyped --phrase "רבי אליאזר"
+searched for: רבי (or רבי with one letter mistaken) אליאזר (or אליאזר with one letter mistaken), one after the other
+4 results — 4 with one letter mistaken
+  עַד סוֹף הָאַשְׁמוּרָה הָרִאשׁוֹנָה דִּבְרֵי [רַבִּי] [אֱלִיעֶזֶר]
+  אָמַר [רַבִּי] [אֱלִיעֶזֶר] שָׁלֹשׁ מִשְׁמָרוֹת הָוֵי הַלַּיְלָה
+```
+
+**A mode, because that is what #17 asks for and because it is a different
+promise.** A rung says *the same word, in another form*. This says *another
+word, one mistake from yours*. Smart applying it unasked would be the engine
+deciding the reader cannot spell. So the reader says it — the chip reads
+*אולי טעיתי באות*, *I may have a letter wrong* — and spec.md §16 has the
+decision as 6c. That section is the one a change is supposed to stop and ask
+about; the ruling here was delegated with the work and is written down so it
+can be read and reversed.
+
+**What a mistake is: two things, one a word.** A letter for one that *sounds*
+like it — `א`/`ע`, `ב`/`ו`, `ח`/`כ`, `ט`/`ת`, `כ`/`ק`, `ס`/`ש`, `ס` for the `ת` an
+Ashkenazi mouth says as one, and `א`/`ה` at the end of a word only — or two
+neighbours the wrong way round. `tantivy` has a Levenshtein query that forgives
+*any* letter in a line of code, and it is not used: one arbitrary letter of
+three is a third of the dictionary, and nobody can predict it. A table can be
+read. Otzaria's fuzzy mode also loosens how far apart the words may stand; here
+that is a chip the reader already has, and the mode leaves it where it was set.
+
+**Nothing else is forgiven with it.** No prefix, no ending, no spelling: a
+mistyped `טורה` finds `תורה` and not `בתורה`. The word it found is marked on
+the page, and typing it right in Smart is the next search.
+
+**It is offered on a zero, and it is not a rung.** The literal mode prices it
+beside the ladder — the `4` above is counted by the query the mode would run —
+and applies nothing. Taking it sets the mode, in the window by the chip and on
+a terminal by the flag, because that is a thing a reader can see and take
+back; `Rung::ALL` is still nine and Smart still applies none of this. On its
+own zero the mode offers nothing further.
+
+Two things came with it that were not asked for. The window's line and
+*[רק כלשונן]* are the same ones Smart has. And `girsa-index` only walked the
+ladder when it had an offer on it, so a zero with nothing to offer printed
+nothing at all — the sentence *nothing on the ladder would find it either* was
+in the code and could not be reached.
+
+What it is narrower than it sounds:
+
+- **Sound, not sight and not fingers.** A letter missing, a letter doubled,
+  `ד` for `ר`, the key beside the one meant: none of those is forgiven.
+  `אליעסר` finds nothing — `ז` and `ס` are not one sound.
+- **One mistake a word**, and words of two letters are forgiven none.
+- **Five words *near* each other are refused**, with the count: every ordering
+  times each word right or wrong. A phrase of ten, or any number anywhere in a
+  segment, is not.
+- **The table is one person's ear.** It was written from how the letters are
+  said and has not been checked against what readers actually mistype.
+- **Not seen in the shell, and not run on a real shelf.**
 
 ### One word, and every place it is said
 

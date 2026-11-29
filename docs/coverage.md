@@ -88,6 +88,8 @@ runs.
 | An ending of one letter is never taken off a typed word | `crates/girsa-search/src/endings.rs` — `if letters < SHORTEST_TAKEN_OFF {` | `an_ending_of_one_letter_is_never_taken_off` |
 | What an ending leaves behind is never a particle | `crates/girsa-search/src/endings.rs` — `if stem.chars().count() >= LEAST_LEFT {` | `what_is_left_under_an_ending_is_never_a_particle` |
 | A word of two letters has no spellings and is not one | `crates/girsa-search/src/spellings.rs` — `if letters.len() < LEAST_LETTERS \|\| …` | `a_word_of_two_letters_is_never_the_answer_and_never_the_question` |
+| A word of two letters is forgiven no mistake | `crates/girsa-search/src/mistyped.rs` — `if letters.len() < LEAST_LETTERS \|\| …` | `one_mistake_is_forgiven_and_two_are_not` |
+| Alef and heh are one sound only at the end of a word | `crates/girsa-search/src/mistyped.rs` — `for meant in sounds_like(*letter, at == last)` | `alef_and_heh_are_one_sound_only_at_the_end` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

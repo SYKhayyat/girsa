@@ -624,6 +624,9 @@ const WORDS = {
   chipInstrument: ["איזה כלי", "Which instrument"] as Both,
   modeToratEmet: ["כלשונו", "as written"] as Both,
   modeSmart: ["מרחיב", "widening"] as Both,
+  // The sixth (#17): one mistaken letter a word, forgiven. Named after what
+  // the reader is unsure of, not after what the engine does about it.
+  modeMistyped: ["אולי טעיתי באות", "I may have a letter wrong"] as Both,
   modeRegex: ["תבנית", "pattern"] as Both,
   modeCitation: ["מראה מקום", "a mareh makom"] as Both,
   // *Instruments* is opaque in either language, and it is not one thing: it is
@@ -698,6 +701,15 @@ const WORDS = {
   notedNothingWider: [
     "גם לא בצורות אחרות ({tried})",
     "and none in other forms either ({tried})",
+  ] as Both,
+  notedMistyped: [
+    "{total} תוצאות — ב־{added} מהן אות אחת אחרת ממה שהקלדת",
+    "{total} results — in {added} of them one letter is not the one you typed",
+  ] as Both,
+  notedAllAsTyped: ["כולן כפי שהקלדת", "all of them are as you typed it"] as Both,
+  notedNothingForgiven: [
+    "גם לא באות אחת אחרת",
+    "and none with one letter different either",
   ] as Both,
   notedWords: ["מילים בספרים ({count}): {named}", "words of the corpus ({count}): {named}"] as Both,
   notedWordsAndMore: [

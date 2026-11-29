@@ -26,6 +26,8 @@ next reader can tell *fixed* from *forgotten*.
 | F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | open |
 | F9 | In the window the header of every mode but the literal one is the engine's English | fixed for Smart; open for Regex, Citation, Instruments |
 | F10 | `girsa-index build` refuses a personal root that holds no work index | seen, not investigated |
+| F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, with #17 |
+| F12 | A rung that could not be priced never reaches the window | open |
 
 ---
 
@@ -238,3 +240,37 @@ shape and not a defect.
 
 **Resolving test.** A build over a corpus and an empty personal layer either
 succeeds or the documented shelf steps create what it needs first.
+
+## F11 · `girsa-index find` printed a bare zero when the ladder had nothing to offer
+
+**Claim.** On a literal zero where no rung would find anything, the terminal
+printed the count and stopped. The sentence for that case — *nothing on the
+ladder would find it either* — and the line saying the root rung is not built
+were both in `ladder()`, and `ladder()` was only called `if !offers.is_empty()`.
+
+**How established.** Run: `girsa-index find index corpus אליעסר` on the test
+shelf printed `0 in 65 segments · showing 0` and nothing after it.
+
+**Fixed.** The ladder is walked whenever it was asked, which is whenever it has
+a deferred rung to name. Not held by a test: `girsa-index`'s `find` has none
+that run it, only tests of its argument reader.
+
+## F12 · A rung that could not be priced never reaches the window
+
+**Claim.** `Offers::refused` exists so that *"a missing chip"* is not read as
+*"there is nothing down that road"* — the rung is named with the reason it
+could not be counted. The terminal prints it and MCP returns it as
+`could_not_be_priced`. The shell's `find` copies `offers.offers` into
+`FoundPage.offers` and drops `refused` and `deferred`, so in the window a rung
+that was refused is exactly the missing chip the type was written to prevent.
+The same is now true of `Offers::mistyped` when it is an `Err`.
+
+**Evidence.** `app/src-tauri/src/commands/search.rs`, `find`: the only field
+of `offers` it reads is `.offers` (and, since #17, the `Ok` of `.mistyped`).
+`FoundPage` has no field for the other two.
+
+**How established.** Read.
+
+**Resolving test.** A proximity query long enough to refuse a rung — five
+words *near* each other — reaches the window with that rung named and its
+reason, and an `eyes` check reads it off the panel.

@@ -309,19 +309,23 @@ That pattern is worth copying.
 
 ## 7 · Search
 
-Five modes, and the flags on `girsa-index find` are the same thing as the chips
-under the query bar in the window:
+The modes are `girsa_search::Mode`, and the flags on `girsa-index find` are the
+same thing as the chips under the query bar in the window:
 
-| Mode | What it is |
-|---|---|
-| Torat Emet | **the default.** Hebrew morphology — `קדש` finds `קידוש` |
-| `--contains` | literal substring |
-| `--phrase` | one word after another |
-| `--near N` | within N words, either order |
-| `--regex` | whole words, no hand-holding |
+| Mode | Flag | What it promises |
+|---|---|---|
+| Torat Emet | *(none)* | **the default.** What you typed is what was searched for. On a zero it offers the ladder with counts and applies nothing |
+| Smart | `--smart` | prefixes, endings, spellings and abbreviations handled for you, and it says what that added |
+| Mistyped | `--mistyped` | one mistaken letter a word forgiven — one that sounds like another, or two the wrong way round — and it says what that added |
+| Regex | `--regex` | a pattern against whole words, no hand-holding, nothing offered on a zero |
+| Citation | `--citation`, `@ברכות ב.` | a mareh makom, and never a near miss presented as a place |
+| Instruments | `--instrument NAME` | gematria, rashei and sofei tevot, atbash, dilug |
 
-Plus citation lookup (`@ברכות ב.`) and the instruments — gematria, roshei teivot,
-dilug. Scope is set by `--in`, `--shelf` and `--not-shelf`.
+Under the two modes that take plain words there are two more chips, which are
+not modes: **what counts as the word** (`--contains` for letters inside a
+word, `--letters` for letters in order with others between — `קדש` finds
+`קידוש`) and **how the words stand** (`--phrase`, `--near N`). Mistyped has the
+second and not the first. Scope is set by `--in`, `--shelf` and `--not-shelf`.
 
 **And one question that is not a mode.** *Every place this word is said*
 (`girsa_search::concordance`) reads one term out of the index: no ranking of the

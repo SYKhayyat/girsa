@@ -73,30 +73,39 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   through `normalize`, so a nikud edit costs no name.
 
 ## Phase 3 — Search quality Highs/Mediums
-- [~] #17 a word and what it wears. **The endings rung landed**
-  (`girsa_search::endings`, `Rung::Endings`, `--rung endings`, the window's
-  chip): `כתב` reaches `כתבו`, `ספר` reaches `ספרים`, a typed `ספרים` reaches
-  `ספר`. Offered on a zero in the literal mode with its count; applied by
-  Smart, announced, undone by the literal query. A closed table and three
-  floors, not morphology (§9.4 stands, the root rung is still deferred): the
-  word is whole, an ending of one letter is never taken off, and what is left
-  is never under three letters — the last two each a mutation row.
-  **The spellings are every `ו` and `י` at once** (`girsa_search::spellings`):
-  `דבר` reaches `דיבור`, `קידושין` reaches `קדשין`, a `ו` is never a `י`, and a
-  word of two letters is neither end of it — which is narrower than the
-  one-letter rung was, on purpose (`יום` reached `ים`).
-  **Prefixes, spelling and ending meet on one word** (`Rule::Shaped`):
-  `והכוהנים` answers `כהן`. One alternative where there were eight, so a Smart
-  phrase of four words answers where it was refused (F3, F4).
-  **Not done**: the typing-mistake search is asked for as a sixth mode, which
-  changes §9.3 and §16 decision 6; and all of it has been run on the test
-  shelf only — its cost and its noise on the real one are unmeasured.
+- [x] #17 a word and what it wears, and a word that was typed wrong.
+  **Endings** (`girsa_search::endings`, `Rung::Endings`): `כתב` reaches `כתבו`,
+  `ספר` reaches `ספרים`, a typed `ספרים` reaches `ספר`. A closed table and
+  three floors, not morphology — §9.4 stands and the root rung is still
+  deferred.
+  **Spellings** (`girsa_search::spellings`): every `ו` and `י` inside a word at
+  once, where `girsa-hebrew`'s rung moved one — `דבר` reaches `דיבור`. A `ו` is
+  never a `י`, and a word of two letters is neither end of it, which is
+  narrower than it was, on purpose (`יום` reached `ים`).
+  **The three meet on one word** (`Rule::Shaped`): `והכוהנים` answers `כהן`.
+  One alternative where there were eight, so a Smart phrase of four words
+  answers where it was refused.
+  **A sixth mode, Mistyped** (`girsa_search::mistyped`, `--mistyped`): one
+  mistake a word forgiven — a letter for one that sounds like it, or two the
+  wrong way round — and nothing else. Not a rung, never applied by Smart;
+  offered with its count on a literal zero. **This amends spec.md §16** (6,
+  and a new 6c): the ruling was delegated with the work.
+  **Count-reporting, in the window**: what a search did crosses as data
+  (`bar::Note`) and the window says it in its own words, with *[exact form
+  only]*. It had been drawing every Smart search as *the action failed*.
+  Five mutation-table rows between them, each broken by hand and seen red.
+  **Not verified**: none of it has run on a real shelf — the cost of the wider
+  patterns and how much they drown are unmeasured — and the Tauri window was
+  not opened; the window half is held by a browser against a pretend shell.
+  Otzaria's *slop of two* in its fuzzy mode is not taken: how the words stand
+  is a chip here. The issue is still open on GitHub; `gh` was signed out.
 - [ ] #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.
 - [ ] Found and not filed (`gh` was signed out; each is written up in
   `FINDINGS.md` with its evidence and the test that would settle it):
   F6 the find bar cannot land on a shem under the default `Shemos`; F9 the
-  window's header for Regex, Citation and Instruments is the engine's English.
-  (F1, F3, F4 and Smart's half of F9 went with #17.)
+  window's header for Regex, Citation and Instruments is the engine's English;
+  F12 a rung that could not be priced never reaches the window.
+  (F1, F3, F4, F11 and Smart's half of F9 went with #17.)
 - [x] #2 search recall/pagination/identity bundle, #3 stale races/blocking, #7
   validation consistency — all three closed 2026-08-27; the audit's successors
   live in this plan (`#59`–`#62`).

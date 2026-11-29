@@ -248,6 +248,12 @@ pub enum Rule {
     Holds(String),
     /// Any term that is this word with geresh or gershayim written into it.
     Punctuated(String),
+    /// Any term that is this word with one mistake in it — a letter for one
+    /// that sounds like it, or two neighbours the wrong way round. Not a rung
+    /// and never reached from one: it is what [`crate::Mode::Mistyped`] asks
+    /// ([`Widening::forgiving`]), and it is here because a highlight asks the
+    /// same enum whichever mode drew it.
+    Mistyped(String),
     /// Any term these letters appear in, in this order, with others between —
     /// the `~קדש` rule (`Match::Letters`), offered as a rung.
     Skeleton(String),
@@ -405,6 +411,7 @@ impl Form {
             Rule::Shaped(word, shape) => is_shaped(word, *shape, indexed),
             Rule::Holds(word) => spellings::is_held(word, indexed),
             Rule::Punctuated(word) => bare(indexed) == bare(word),
+            Rule::Mistyped(word) => crate::mistyped::is_one_mistake(word, indexed),
             Rule::Skeleton(word) => matches_under(Match::Letters, word, indexed),
         }
     }
@@ -695,6 +702,51 @@ pub struct Widening {
 }
 
 impl Widening {
+    /// The words as typed, each allowed **one mistake** — what
+    /// [`crate::Mode::Mistyped`] runs.
+    ///
+    /// Built here and not by [`Widened`], because it is not the ladder: no
+    /// rung is applied, none can be combined with it, and `applied` is empty.
+    /// It is the same shape — a typed word first, and one more thing it may be
+    /// answered by — so the index builds it, counts it and marks it by the
+    /// code that does those for a rung.
+    ///
+    /// One pattern for all of a word's mistakes, so a position is two
+    /// alternatives however long the word is.
+    #[must_use]
+    pub fn forgiving(base: &Query) -> Self {
+        let positions = base
+            .plan()
+            .words
+            .iter()
+            .map(|word| {
+                let mut alternatives =
+                    vec![Alternative::of(Match::Word, std::slice::from_ref(word))];
+                let mistakes = crate::mistyped::mistakes(word);
+                if !mistakes.is_empty() {
+                    let every: Vec<String> = mistakes.iter().map(|m| escape(m)).collect();
+                    alternatives.push(Alternative::single(Form {
+                        pattern: format!("(?:{})", every.join("|")),
+                        regex: true,
+                        rule: Rule::Mistyped(word.clone()),
+                        shown: format!("{word} with one letter mistaken"),
+                    }));
+                }
+                Position {
+                    typed: word.clone(),
+                    alternatives,
+                }
+            })
+            .collect();
+        Self {
+            applied: Vec::new(),
+            positions,
+            together: base.shape(),
+            matching: Match::Word,
+            base: base.shape(),
+        }
+    }
+
     /// Whether this widening asks for anything the literal query did not.
     ///
     /// A rung that changes nothing must not be shown, applied or counted: the
@@ -792,13 +844,26 @@ pub struct Offers {
     pub refused: Vec<Refusal>,
     /// The rungs spec.md §9.6 names that are not built (§9.4).
     pub deferred: Vec<Rung>,
+    /// What [`crate::Mode::Mistyped`] would find for these words — **not a
+    /// rung**, and beside them for one reason: a misspelled word is a zero in
+    /// the literal mode and a zero on every rung, and a row of offers that
+    /// said nothing about it would leave the reader at the bare zero §9.6 is
+    /// named against, with nothing on screen to say a mode for it exists.
+    ///
+    /// Priced like a rung — before the click, by the query the click runs —
+    /// and taken differently: it sets the mode. `None` when it was not asked,
+    /// which is whenever the literal search found something or the reader is
+    /// not asking for whole words; `Err` when it could not be counted.
+    pub mistyped: Option<Result<usize, String>>,
 }
 
 impl Offers {
     /// Whether there is anything at all to show the reader.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.offers.is_empty() && self.refused.is_empty()
+        self.offers.is_empty()
+            && self.refused.is_empty()
+            && matches!(self.mistyped, None | Some(Ok(0)))
     }
 }
 

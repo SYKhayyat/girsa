@@ -505,15 +505,18 @@ export class SearchView {
       // Smart search, gematria and scan was announced as *the action failed*.
       const said = noteSaid(found.note);
       if (said) {
-        const note = document.createElement("p");
-        note.className = "find-note";
-        note.textContent = said;
-        this.head.append(note);
+        const line = document.createElement("p");
+        line.className = "find-note";
+        line.textContent = said;
+        this.head.append(line);
       }
       // *[exact form only]* (spec.md §9.4): the undo is a query, and the query
       // is the same words under the literal mode — so it is the mode chip, set
       // from here, where the count that makes a reader want it is.
-      if (found.note.what === "widened" && found.note.total > found.note.exact) {
+      const note = found.note;
+      const added =
+        note.what === "widened" || note.what === "mistyped" ? note.total - note.exact : 0;
+      if (added > 0) {
         const exact = document.createElement("button");
         exact.type = "button";
         exact.className = "find-offer";
@@ -564,6 +567,24 @@ export class SearchView {
       });
       this.head.append(chip);
     }
+    // And the mode for a word that is *wrong*, which no rung is. Counted the
+    // same way and taken differently: it sets the mode chip, where the reader
+    // can see it and take it back.
+    if (found.mistyped) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "find-offer";
+      chip.textContent = `${say("modeMistyped")} — ${found.mistyped}`;
+      chip.addEventListener("click", () => {
+        tap((async () => {
+          await api.findChip("mode", "Mistyped");
+          this.rung = null;
+          this.page = 1;
+          await this.run();
+        })());
+      });
+      this.head.append(chip);
+    }
   }
 
   /**
@@ -584,13 +605,14 @@ export class SearchView {
     const mode = found.chips.find((c) => c.key === "mode")?.choices.find((c) => c.chosen)?.key;
     // Regex, Citation and Instruments describe themselves in the query itself,
     // and the engine's header is what there is for them.
-    if (mode !== "ToratEmet" && mode !== "Smart") {
+    if (mode !== "ToratEmet" && mode !== "Smart" && mode !== "Mistyped") {
       return found.header || `${say("askedFor")} ${typed}`;
     }
-    // Smart is the same three facts and a fourth: that it is Smart. What it
-    // widened *to* is the note under this line, which has the rungs by name —
-    // the engine's own header says it too, in English, and was shown here.
-    const widening = mode === "Smart" ? set("mode") : null;
+    // Smart and Mistyped are the same three facts and a fourth: which of them
+    // it is. What that found beyond the words as typed is the note under this
+    // line — the engine's own header says it too, in English, and was shown
+    // here.
+    const widening = mode === "ToratEmet" ? null : set("mode");
     const how = set("match");
     const where = set("together");
     const parts = [typed, widening, how, where].filter(Boolean);

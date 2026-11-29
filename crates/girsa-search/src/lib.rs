@@ -1,4 +1,4 @@
-//! tantivy indices, the five search modes, and the relaxation ladder.
+//! tantivy indices, the six search modes, and the relaxation ladder.
 //!
 //! The governing constraint is not "make it powerful" — it is that **the engine
 //! never changes your query without you knowing** (spec.md §9). Torat Emet, the
@@ -30,6 +30,9 @@ pub mod index;
 pub mod instruments;
 pub mod ladder;
 pub mod mekoros;
+// One mistaken letter in a word, forgiven — the sixth mode (#17). A mode and
+// not a rung: the ladder widens a word that is right.
+pub mod mistyped;
 // The per-gap proximity query. Tantivy's phrase slop is a summed budget, which
 // cannot say *each pair within X words*; this is the query that can.
 pub mod proximity;
@@ -45,7 +48,7 @@ pub mod spellings;
 pub mod tokenizer;
 pub mod torat_emet;
 
-/// The five modes of spec.md §9.3. The selector is always visible, and the
+/// The six modes of spec.md §9.3. The selector is always visible, and the
 /// default is the literal one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
@@ -60,6 +63,10 @@ pub enum Mode {
     Citation,
     /// Gematria, notarikon, atbash, dilug.
     Instruments,
+    /// The words as typed, each forgiven one mistake: a letter for one that
+    /// sounds like it, or two neighbours the wrong way round. Opt-in, like
+    /// Smart, and for the opposite case — Smart widens a word that is right.
+    Mistyped,
 }
 
 // The words are Rust's own `Debug` spellings, because that is what the chip
@@ -72,6 +79,7 @@ girsa_corpus::spelled!(Mode {
     Regex => "Regex",
     Citation => "Citation",
     Instruments => "Instruments",
+    Mistyped => "Mistyped",
 });
 
 impl Mode {
@@ -80,6 +88,10 @@ impl Mode {
     /// Only Smart may, and even there it announces the change and offers a
     /// one-click undo. Everywhere else a widening is *offered* with a count
     /// computed up front, and applied only when clicked (spec.md §9.6).
+    ///
+    /// `Mistyped` looks past what was typed too, and reports it the same way,
+    /// but it never touches the ladder: it does not climb a rung and is not
+    /// offered one, so this is false for it.
     #[must_use]
     pub const fn may_auto_relax(self) -> bool {
         matches!(self, Self::Smart)
@@ -102,6 +114,7 @@ mod tests {
             Mode::Regex,
             Mode::Citation,
             Mode::Instruments,
+            Mode::Mistyped,
         ] {
             assert!(!mode.may_auto_relax(), "{mode:?} must not auto-relax");
         }

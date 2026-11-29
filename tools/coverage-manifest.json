@@ -519,6 +519,32 @@
       },
       "crate": "girsa-search",
       "why": "#17: `ים` with a letter written in is `יום`. Smart applies the spellings without being asked, and the two-letter words are the commonest on any page — the floor is what stands between a search for a sea and every day in Shas."
+    },
+    {
+      "name": "A word of two letters is forgiven no mistake",
+      "source": "crates/girsa-search/src/mistyped.rs",
+      "find": "    if letters.len() < LEAST_LETTERS || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "replace": "    if letters.len() < 1 || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "test": {
+        "file": "crates/girsa-search/tests/the_other_three_modes.rs",
+        "fn": "one_mistake_is_forgiven_and_two_are_not",
+        "keyword": "every other word of two"
+      },
+      "crate": "girsa-search",
+      "why": "#17: one letter of two changed is another word, and nearly always a real one — `עת` for `את`, `אל` for `על`. The Mistyped mode with no floor answers a particle with every particle that sounds like it."
+    },
+    {
+      "name": "Alef and heh are one sound only at the end of a word",
+      "source": "crates/girsa-search/src/mistyped.rs",
+      "find": "        for meant in sounds_like(*letter, at == last) {",
+      "replace": "        for meant in sounds_like(*letter, true) {",
+      "test": {
+        "file": "crates/girsa-search/src/mistyped.rs",
+        "fn": "alef_and_heh_are_one_sound_only_at_the_end",
+        "keyword": "alef for heh in the middle of a word"
+      },
+      "crate": "girsa-search",
+      "why": "#17: the table of letters that sound alike is closed so that what the mode forgives can be said. `דוגמא` and `דוגמה` are one word; `אמר` and `המר` are two, and a pair that applied anywhere would make the second a spelling of the first."
     }
   ],
   "uncovered": [

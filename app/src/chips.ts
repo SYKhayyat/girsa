@@ -221,6 +221,7 @@ export function chipSaid(chip: string, choice: Choice): string {
 const CHOICE_WORDS: Record<string, Word> = {
   "mode/ToratEmet": "modeToratEmet",
   "mode/Smart": "modeSmart",
+  "mode/Mistyped": "modeMistyped",
   "mode/Regex": "modeRegex",
   "mode/Citation": "modeCitation",
   "mode/Instruments": "modeInstruments",
@@ -286,6 +287,12 @@ export function noteSaid(note: Note | { what: string }): string {
         added,
         rungs: rungsSaid(known.rungs),
       });
+    }
+    case "mistyped": {
+      if (known.total === 0) return known.forgave ? say("notedNothingForgiven") : "";
+      const added = known.total - known.exact;
+      if (added <= 0) return say("notedAllAsTyped");
+      return fill("notedMistyped", { total: known.total, added });
     }
     case "words": {
       const named = known.named.join(" ");
