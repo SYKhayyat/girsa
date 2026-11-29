@@ -89,6 +89,12 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   buildable and unbuilt; and the rung has been run on the test shelf only —
   its cost and its noise on the real one are unmeasured.
 - [ ] #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.
+- [ ] Found and not filed (`gh` was signed out; each is written up in
+  `FINDINGS.md` with its evidence and the test that would settle it):
+  F1 a Smart search in the window says *the action failed* where its count
+  belongs, F9 and its header is the engine's English; F3 Smart refuses every
+  phrase of four words; F4 no two rungs meet on one word; F6 the find bar
+  cannot land on a shem under the default `Shemos`.
 - [x] #2 search recall/pagination/identity bundle, #3 stale races/blocking, #7
   validation consistency — all three closed 2026-08-27; the audit's successors
   live in this plan (`#59`–`#62`).
@@ -268,6 +274,10 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   `whole_word`, and `POST /where-from`'s `in`/`wholeWord` — with a slug that is
   not on the shelf refused rather than searched. What is left is Ksav's own UI,
   in the other repository.
+- [ ] Found and not filed, the docs and tooling ones (`FINDINGS.md`): F5
+  `docs/architecture.md` §7 lists operators as the five modes; F7
+  `tools/readme-numbers.sh` writes padded numbers on macOS; F8 the window's
+  tree-walking test fails in a checkout with `.ink/` worktrees.
 - [ ] #31 companions silently short, #30 doc-gate coverage, #29 shelf-step prose rot, #27 header (closed — landed with #70; the split it also asked for is #68), #26 mcp leaf trim, #32 audit volumes distill, #36/#37/#38 interop.
 - [x] Features: #63 smart navigation — all four surfaces. `girsa_app::nav` reads
   the address; `girsa_app::meant` answers *which sefer is that name* when the

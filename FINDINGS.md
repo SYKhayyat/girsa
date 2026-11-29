@@ -1,0 +1,199 @@
+# Findings — seen while working, and not filed
+
+Things found in this tree on the way to something else. They are here because
+`gh` was signed out on the machine they were found on, so none of them could be
+opened as an issue, and a finding that lives only in a session's report is lost
+when the session ends.
+
+Each one follows the issue contract in [`AI_ISSUE_ROUTING.md`](AI_ISSUE_ROUTING.md)
+§4: the claim, where the evidence is, how it was established, and the test that
+would settle it. **How it was established matters** — *run* and *read off the
+code* are different strengths of claim, and each entry says which.
+
+When one is filed, put the issue number on its heading and its line in
+[`PLAN.md`](PLAN.md). When one is fixed, it stays here with the commit, so the
+next reader can tell *fixed* from *forgotten*.
+
+| | Finding | State |
+|---|---|---|
+| F1 | In the window a Smart search says *the action failed* where its count belongs | open |
+| F2 | `girsa-index`'s usage text left `skeleton` out of the rungs it lists | fixed, `d26ef19` |
+| F3 | Smart refuses every phrase of four words | open |
+| F4 | No two rungs meet on one word | open |
+| F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | open |
+| F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | open |
+| F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | open |
+| F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | open |
+| F9 | In the window a Smart search's header is the engine's English sentence | open |
+| F10 | `girsa-index build` refuses a personal root that holds no work index | seen, not investigated |
+
+---
+
+## F1 · In the window a Smart search says *the action failed* where its count belongs
+
+**Claim.** After every Smart search the line under the header reads
+`הפעולה נכשלה · פרטים בהצבה על ההודעה`, and the sentence spec.md §9.4 promises —
+*"43 results — 12 match other forms of כתב"* — is never shown. There is also no
+*[exact form only]* control on a Smart result; the undo is the mode chip.
+
+**Evidence.** `girsa_search::bar::Bar::smartly` puts `Answered::announcement()`
+in `Answer::Segments.note`. The shell's `find` (`app/src-tauri/src/commands/search.rs`)
+copies it to `FoundPage.note` unchanged. `SearchPanel.drawHead` in
+`app/src/search.ts` sets `note.textContent = trouble(found.note).said`, and
+`trouble()` words *refusals*: a string with no code in front of a colon and no
+known family falls through to `troubleUnknown`. The rung path beside it is
+right — `find_rung` sends a coded `Code::RungApplied`.
+
+**How established.** Run, one level down: `trouble("4 results — 2 match other
+forms (other forms, other endings)").said` evaluated in node gives the sentence
+above. Not seen in a running window — this machine cannot open one.
+
+**Resolving test.** The count is data on the wire (how many the literal query
+found, how many the widened one did, which rungs), a window test composes the
+sentence from it in both languages, and an `eyes` check draws a Smart result
+and reads the line.
+
+## F2 · `girsa-index`'s usage text left `skeleton` out of the rungs it lists
+
+**Claim.** `girsa-index` with no arguments listed `prefixes · spellings ·
+gershayim · abbreviations · proximity` under `--rung`, while the error for an
+unknown rung listed six, `skeleton` among them.
+
+**Fixed** in `d26ef19`, in the line that was being edited to add `endings`.
+The two lists are still two strings; nothing holds them to `Rung::ALL`.
+
+## F3 · Smart refuses every phrase of four words
+
+**Claim.** A Smart search for four words *one after the other* is refused with
+`TooManyForms`, whatever the words are. Three words are near the ceiling and
+some are over it.
+
+**Evidence.** Every alternative at a position multiplies the exact searches a
+phrase costs (`index.rs` `combination_count`, ceiling `MOST_EXACT_QUERIES` =
+1,024). The spellings rung alone gives a word of four letters six or seven
+alternatives — one per `ו` or `י` that could be put in or taken out — so a
+position under `Smart::baseline()` is worth about eight, and 8⁴ = 4,096.
+
+**How established.** Run, on the 28-work test shelf at `f534066`:
+
+```
+$ girsa-index find index corpus --smart --phrase "אמר רבי אליעזר שלש"
+widening those words into all their forms would take 4032 exact searches (the limit is 1024) — narrow the query, or take one rung at a time
+```
+
+`offered_not_applied.rs` has the three-word *near* case as an expected refusal;
+nothing says a four-word phrase should answer.
+
+**Resolving test.** A four-word phrase that is on the shelf is found by Smart.
+The way there is fewer alternatives, not a higher ceiling: the forms of one
+word that are one pattern can be one alternative.
+
+## F4 · No two rungs meet on one word
+
+**Claim.** Smart applies every form rung and reaches each rung's forms
+separately. A word that needs two of them is missed: `כהן` reaches `הכהן` and
+`כוהן` and not `הכוהן`. A reader cannot predict that from a header that says
+*other forms, other spellings*.
+
+**Evidence.** `ladder.rs` `Widened::position` pushes each rung's alternatives
+from the typed word only. Since `d26ef19` the prefixes and the endings are the
+one exception (`Rule::Affixed`).
+
+**How established.** Run: `Widening::matches_word` over `כהן` with the prefix
+and spellings rungs says yes to `הכהנ` and `כוהנ`, no to `הכוהנ`.
+
+**Resolving test.** One line holding `והכוהנים` is found by Smart from `כהן`.
+
+## F5 · `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology
+
+**Claim.** The table under *Five modes* has the rows Torat Emet, `--contains`,
+`--phrase`, `--near N`, `--regex`. Three of those are chips, not modes; Smart,
+Citation and Instruments are missing from it; and the first row says the
+default mode is *"Hebrew morphology — `קדש` finds `קידוש`"*, which is the
+`--letters` operator and the opposite of what the literal mode promises.
+
+**Evidence.** `docs/architecture.md` §7 against `girsa_search::Mode` and
+spec.md §9.3. `girsa-index find index corpus קדש` asks for the word `קדש`.
+
+**How established.** Read. The mode count in spec.md is a marked, recounted
+number; this table is prose and nothing recounts it.
+
+**Resolving test.** The table's first column is `Mode`'s variants, held the way
+spec.md §9.3's count is.
+
+## F6 · The find bar cannot land on a shem under the default `Shemos::Changed`
+
+**Claim.** `Ctrl+F` for a shem finds the segments and lands on nothing: the
+page draws `אלקים`, the engine's word is `אלהים`, and the places are looked
+for in the drawn text.
+
+**Evidence.** `girsa_app::inside::where_marked` folds
+`shemos::written(&segment.text, shemos)` and searches it for the engine's
+words. `inside::said`, written for the concordance, scans the text as written
+and does not have the defect.
+
+**How established.** Read off the code in an earlier session, in the sibling
+checkout; the function is unchanged here. Not reproduced in a test.
+
+**Resolving test.** `where_marked` over a fixture segment holding a shem
+returns one place under `Shemos::Changed`.
+
+## F7 · `tools/readme-numbers.sh` writes padded numbers on macOS
+
+**Claim.** Run on macOS it rewrites the marked numbers as `**      15**`,
+because BSD `wc -l` pads its output with spaces and the script uses it bare.
+
+**Evidence.** `tools/readme-numbers.sh`, every `"$(… | wc -l)"`.
+
+**How established.** Run, in an earlier session: it rewrote README.md,
+docs/tools.md and spec.md with padded numbers and the change had to be
+reverted by hand.
+
+**Resolving test.** The script's output for one marker has no space in it,
+asserted on the machine the test runs on.
+
+## F8 · The window's tree-walking test fails in a checkout that has `.ink/` worktrees
+
+**Claim.** `app/test/prohibitions.test.mjs` — *nothing spells the sibling
+application* — walks the repository and meets a second copy of every file
+under `.ink/worktrees.noindex/`, so it fails in any checkout an Ink session has
+made a worktree in. The gate is only green on a clean copy.
+
+**Evidence.** The test's `SKIP` set names `target`, `node_modules`, `.git`,
+`dist`, `.tmp-test`, `corpus` and not `.ink`. `.gitignore` does not name it
+either.
+
+**How established.** Run, in an earlier session: 639 pass, 1 fail in such a
+checkout; green in a clone of it.
+
+**Resolving test.** The walk skips what git ignores, and `.ink/` is ignored.
+
+## F9 · In the window a Smart search's header is the engine's English sentence
+
+**Claim.** The first line over a Smart result is
+`אמר (or …אמר…, אומר, …), anywhere in a segment — other forms, other endings, …`
+in a Hebrew window. The literal mode's header was moved into the window's own
+words for exactly this reason; Smart's was left.
+
+**Evidence.** `SearchPanel.whatWasAsked` in `app/src/search.ts`:
+`if (mode !== "ToratEmet") return found.header`. The header is
+`Widening::describe()`.
+
+**How established.** Read.
+
+**Resolving test.** With F1: the rungs cross the wire by name, the window has a
+word for each already (`RUNG_WORDS`), and the header is composed from them.
+
+## F10 · `girsa-index build` refuses a personal root that holds no work index
+
+**Claim.** `girsa-index build <index> <corpus> <personal>` stops with *cannot
+read …/personal's work index — has girsa-import run?* when the personal root
+has no seforim of its own in it.
+
+**How established.** Run once, against the personal directory a test fixture
+leaves behind. **Not investigated**: whether a fresh install's personal layer
+looks like that directory is not known, and if it does not this is a fixture's
+shape and not a defect.
+
+**Resolving test.** A build over a corpus and an empty personal layer either
+succeeds or the documented shelf steps create what it needs first.
