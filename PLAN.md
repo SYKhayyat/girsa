@@ -289,7 +289,7 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   in the other repository.
 - [ ] Found and not filed, the docs and tooling ones (`FINDINGS.md`): F5
   `docs/architecture.md` §7's mode table is right by hand and held by nothing;
-  F14 the terminal says *1 results*. **Done:** F7 `tools/readme-numbers.sh`
+  **Done:** F14 the terminal said *1 results*; F7 `tools/readme-numbers.sh`
   wrote padded numbers on macOS; F8 the window's tree-walking test failed in a
   checkout with `.ink/` worktrees; F13 `docs/coverage.md` counted in words and
   a dozen of the words were stale.

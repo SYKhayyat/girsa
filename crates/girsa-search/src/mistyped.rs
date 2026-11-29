@@ -270,10 +270,11 @@ pub fn announce(total: usize, exact: usize, forgave: bool) -> String {
         };
     }
     let extra = total.saturating_sub(exact);
+    let counted = crate::smart::counted(total);
     if extra == 0 {
-        return format!("{total} results");
+        return counted;
     }
-    format!("{total} results — {extra} with one letter mistaken")
+    format!("{counted} — {extra} with one letter mistaken")
 }
 
 #[cfg(test)]
@@ -353,6 +354,11 @@ mod tests {
             "6 results — 4 with one letter mistaken"
         );
         assert_eq!(announce(3, 3, true), "3 results");
+        assert_eq!(announce(1, 1, true), "1 result");
+        assert_eq!(
+            announce(1, 0, true),
+            "1 result — 1 with one letter mistaken"
+        );
         assert_eq!(
             announce(0, 0, true),
             "no results, and none with one letter mistaken"

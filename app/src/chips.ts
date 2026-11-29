@@ -281,17 +281,18 @@ export function noteSaid(note: Note | { what: string }): string {
           : "";
       }
       const added = known.total - known.exact;
-      if (added <= 0) return say("notedNothingAdded");
-      return fill("notedWidened", {
-        total: known.total,
-        added,
-        rungs: rungsSaid(known.rungs),
-      });
+      if (added <= 0) return say(known.total === 1 ? "notedNothingAddedOne" : "notedNothingAdded");
+      const rungs = rungsSaid(known.rungs);
+      if (known.total === 1) return fill("notedWidenedOne", { rungs });
+      if (added === 1) return fill("notedWidenedOneAdded", { total: known.total, rungs });
+      return fill("notedWidened", { total: known.total, added, rungs });
     }
     case "mistyped": {
       if (known.total === 0) return known.forgave ? say("notedNothingForgiven") : "";
       const added = known.total - known.exact;
-      if (added <= 0) return say("notedAllAsTyped");
+      if (added <= 0) return say(known.total === 1 ? "notedAllAsTypedOne" : "notedAllAsTyped");
+      if (known.total === 1) return say("notedMistypedOne");
+      if (added === 1) return fill("notedMistypedOneAdded", { total: known.total });
       return fill("notedMistyped", { total: known.total, added });
     }
     case "words": {

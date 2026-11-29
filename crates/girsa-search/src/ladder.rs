@@ -176,6 +176,15 @@ impl Rung {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Nikud => "drop nikud",
+            // Not `kind.label()`, which for this one is *other forms* — the
+            // shared crate's word, and right there, where it is the only
+            // widening a reader is offered. On this ladder it is one rung of
+            // six, and *other forms* is what the Smart sentence calls all of
+            // them together: *"2 match other forms (other forms, other
+            // endings)"* opened its own list by repeating its heading. The
+            // rung puts prefixes on and takes them off, beside the one that
+            // does the same with endings.
+            Self::Forms(VariantKind::PrefixPeeled) => "other prefixes",
             Self::Forms(kind) => kind.label(),
             Self::Endings => "other endings",
             Self::Skeleton => "its letters, in order",

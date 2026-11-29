@@ -694,9 +694,24 @@ const WORDS = {
     "{total} תוצאות — {added} מהן בצורות אחרות של המילים ({rungs})",
     "{total} results — {added} of them in other forms of the words ({rungs})",
   ] as Both,
+  // One, said as one. *"1 results — 1 of them"* is what a count dropped into
+  // the plural sentence reads as, in either language, and a single result is
+  // the commonest thing a search for a rare word finds.
+  notedWidenedOneAdded: [
+    "{total} תוצאות — אחת מהן בצורה אחרת של המילים ({rungs})",
+    "{total} results — one of them in another form of the words ({rungs})",
+  ] as Both,
+  notedWidenedOne: [
+    "תוצאה אחת, בצורה אחרת של המילים ({rungs})",
+    "one result, in another form of the words ({rungs})",
+  ] as Both,
   notedNothingAdded: [
     "כולן במילים כלשונן — הצורות האחרות לא הוסיפו דבר",
     "all of them are the words as typed — the other forms added nothing",
+  ] as Both,
+  notedNothingAddedOne: [
+    "תוצאה אחת, במילים כלשונן — הצורות האחרות לא הוסיפו דבר",
+    "one result, the words as typed — the other forms added nothing",
   ] as Both,
   notedNothingWider: [
     "גם לא בצורות אחרות ({tried})",
@@ -706,7 +721,16 @@ const WORDS = {
     "{total} תוצאות — ב־{added} מהן אות אחת אחרת ממה שהקלדת",
     "{total} results — in {added} of them one letter is not the one you typed",
   ] as Both,
+  notedMistypedOneAdded: [
+    "{total} תוצאות — באחת מהן אות אחת אחרת ממה שהקלדת",
+    "{total} results — in one of them one letter is not the one you typed",
+  ] as Both,
+  notedMistypedOne: [
+    "תוצאה אחת, ובה אות אחת אחרת ממה שהקלדת",
+    "one result, and in it one letter is not the one you typed",
+  ] as Both,
   notedAllAsTyped: ["כולן כפי שהקלדת", "all of them are as you typed it"] as Both,
+  notedAllAsTypedOne: ["תוצאה אחת, כפי שהקלדת", "one result, as you typed it"] as Both,
   notedNothingForgiven: [
     "גם לא באות אחת אחרת",
     "and none with one letter different either",

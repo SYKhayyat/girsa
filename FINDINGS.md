@@ -29,7 +29,7 @@ next reader can tell *fixed* from *forgotten*.
 | F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, `2cc1cde` |
 | F12 | A rung that could not be priced never reaches the window | open |
 | F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | fixed, and it was the whole table |
-| F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | open |
+| F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | fixed, and in the window too |
 | F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | open |
 
 ---
@@ -362,6 +362,24 @@ its own word for the rung (`rungPrefixes`) and does not show this one.
 
 **Resolving test.** `announce(1, 0, …)` says *1 result*; and the prefix rung
 has a label that names prefixes, which is a change in the shared repository.
+
+**Fixed, without the shared repository.** `smart::counted` is *1 result* / *n
+results* for both sentences that open with a count (Smart's and Mistyped's),
+and one of them *matches*. The label is overridden where this ladder names its
+rungs — `Rung::label` says *other prefixes* for the prefix rung and takes the
+shared crate's word for the rest — because *other forms* is right in
+`girsa-hebrew`, where it is the only widening on offer, and wrong only on a
+ladder that has six and a sentence that calls them all that. spec.md §9.6
+already uses *other forms* for the family (*"Other forms" also includes the
+endings*), so the document did not move. The terminal's chip is now
+`[other prefixes — 7]`; `docs/record/` shows the old one, as a record should.
+Tests: `one_is_a_result_and_one_of_them_matches`,
+`no_rung_is_called_what_the_sentence_calls_all_of_them`.
+
+**Wider than first written.** The window's two sentences had the same hole in
+both languages — *"1 תוצאות — 1 מהן"*. `noteSaid` has a sentence for one
+result and one for one-of-several now, for Smart and for Mistyped, and
+`chips.test.mjs` holds that neither says a `1`.
 
 ## F15 · The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English
 

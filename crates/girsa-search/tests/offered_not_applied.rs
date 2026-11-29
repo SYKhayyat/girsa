@@ -133,7 +133,7 @@ fn a_zero_result_query_is_offered_the_ladder_with_counts_computed_up_front() {
         .find(|o| o.rung == Rung::Forms(VariantKind::PrefixPeeled))
         .expect("an offer to peel prefixes");
     assert_eq!(prefixes.count, 1, "one line, counted before any click");
-    assert_eq!(prefixes.label, "other forms");
+    assert_eq!(prefixes.label, "other prefixes");
 }
 
 #[test]

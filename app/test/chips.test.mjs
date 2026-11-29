@@ -215,6 +215,20 @@ export function run() {
     "",
   );
 
+  // One result is not *1 results*, and one of several is not *1 of them* —
+  // the terminal's sentence said the first, and these two said both.
+  for (const what of ["widened", "mistyped"]) {
+    const note = (exact, total) =>
+      noteSaid({ what, exact, total, rungs: ["endings"], tried: ["endings"], forgave: true });
+    const alone = note(0, 1);
+    ok(`${what}: a single result that was added is said, and not as a count`, alone !== "" && !/\d/u.test(alone));
+    const oneOfFive = note(4, 5);
+    ok(`${what}: one of several is one, and the several are counted`, oneOfFive.includes("5") && !oneOfFive.includes("1"));
+    ok(`${what}: which is not the sentence for two of them`, oneOfFive !== note(3, 5).replace("2", "1"));
+    const asTyped = note(1, 1);
+    ok(`${what}: a single result as typed is not called all of them`, asTyped !== "" && asTyped !== note(3, 3));
+  }
+
   const words = noteSaid({ what: "words", count: 14, named: ["תורה", "גמול"] });
   ok("an instrument's words are listed as words", words.includes("תורה") && words.includes("גמול"));
   ok("with how many there are", words.includes("14"));

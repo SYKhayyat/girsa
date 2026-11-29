@@ -235,10 +235,60 @@ pub fn announce(total: usize, exact: usize, applied: &[&str], tried: &[&str]) ->
     // Cannot go negative — see `Answered::from_other_forms`.
     let extra = total.saturating_sub(exact);
     if extra == 0 {
-        return format!("{total} results");
+        return counted(total);
     }
+    let verb = if extra == 1 { "matches" } else { "match" };
     format!(
-        "{total} results — {extra} match other forms ({})",
+        "{} — {extra} {verb} other forms ({})",
+        counted(total),
         applied.join(", ")
     )
+}
+
+/// *1 result*, *2 results* — how many, for a sentence that opens with it.
+///
+/// One place, because two sentences open this way and both said *1 results*.
+pub(crate) fn counted(total: usize) -> String {
+    if total == 1 {
+        "1 result".to_string()
+    } else {
+        format!("{total} results")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_is_a_result_and_one_of_them_matches() {
+        assert_eq!(announce(1, 1, &[], &[]), "1 result");
+        assert_eq!(
+            announce(1, 0, &["other endings"], &[]),
+            "1 result — 1 matches other forms (other endings)"
+        );
+        assert_eq!(
+            announce(2, 1, &["other endings"], &[]),
+            "2 results — 1 matches other forms (other endings)"
+        );
+        assert_eq!(
+            announce(43, 31, &["other endings", "other spellings"], &[]),
+            "43 results — 12 match other forms (other endings, other spellings)"
+        );
+        assert_eq!(announce(0, 0, &[], &[]), "no results");
+    }
+
+    #[test]
+    fn no_rung_is_called_what_the_sentence_calls_all_of_them() {
+        // *"… match other forms (other forms, other endings)"* — the list
+        // opened by repeating its own heading, because the prefix rung's chip
+        // carried the words the sentence uses for everything the ladder adds.
+        let mut seen = Vec::new();
+        for rung in crate::ladder::Rung::ALL {
+            let label = rung.label();
+            assert_ne!(label, "other forms", "{rung:?}");
+            assert!(!seen.contains(&label), "two rungs are called {label:?}");
+            seen.push(label);
+        }
+    }
 }
