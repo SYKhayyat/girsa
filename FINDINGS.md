@@ -16,21 +16,21 @@ next reader can tell *fixed* from *forgotten*.
 
 | | Finding | State |
 |---|---|---|
-| F1 | In the window a Smart search, a gematria and a scan each say *the action failed* | fixed, `e3c9468` |
-| F2 | `girsa-index`'s usage text left `skeleton` out of the rungs it lists | fixed, `d26ef19` |
-| F3 | Smart refuses every phrase of four words | fixed, `df91878` |
-| F4 | No two rungs meet on one word | fixed for the three that are put on a word, `df91878` |
-| F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | fixed: rewritten in `2cc1cde`, and held by a test since |
-| F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | fixed; F16 is what it left |
-| F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | fixed |
-| F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | fixed |
-| F9 | In the window the header of every mode but the literal one is the engine's English | fixed |
-| F10 | `girsa-index build` refuses a personal root that holds no work index | a defect, and fixed |
-| F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, `2cc1cde` |
-| F12 | A rung that could not be priced never reaches the window | fixed |
-| F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | fixed, and it was the whole table |
-| F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | fixed, and in the window too |
-| F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | fixed |
+| F1 | In the window a Smart search, a gematria and a scan each say *the action failed* | fixed, `5148c99` |
+| F2 | `girsa-index`'s usage text left `skeleton` out of the rungs it lists | fixed, `655282f` |
+| F3 | Smart refuses every phrase of four words | fixed, `a3abd8f` |
+| F4 | No two rungs meet on one word | fixed for the three that are put on a word, `a3abd8f` |
+| F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | fixed: rewritten in `a1c0abb`, and held by a test since `1b994bf` |
+| F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | fixed, `0b491eb`; F16 is what it left |
+| F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | fixed, `2e6d36b` |
+| F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | fixed, `2e6d36b` |
+| F9 | In the window the header of every mode but the literal one is the engine's English | fixed, `3987ca5` |
+| F10 | `girsa-index build` refuses a personal root that holds no work index | a defect, and fixed, `1b994bf` |
+| F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, `a1c0abb` |
+| F12 | A rung that could not be priced never reaches the window | fixed, `3987ca5` |
+| F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | fixed, `2e6d36b`, and it was the whole table |
+| F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | fixed, `49c664e`, and in the window too |
+| F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | fixed, `7f5cdd7` |
 | F16 | A shem typed the way the page draws it is searched for the way it was typed | open — it wants a ruling |
 
 ---
@@ -82,7 +82,7 @@ in the shell**: this machine cannot open the window.
 gershayim · abbreviations · proximity` under `--rung`, while the error for an
 unknown rung listed six, `skeleton` among them.
 
-**Fixed** in `d26ef19`, in the line that was being edited to add `endings`.
+**Fixed** in `655282f`, in the line that was being edited to add `endings`.
 The two lists are still two strings; nothing holds them to `Rung::ALL`.
 
 ## F3 · Smart refuses every phrase of four words
@@ -127,7 +127,7 @@ separately. A word that needs two of them is missed: `כהן` reaches `הכהן`
 *other forms, other spellings*.
 
 **Evidence.** `ladder.rs` `Widened::position` pushes each rung's alternatives
-from the typed word only. Since `d26ef19` the prefixes and the endings are the
+from the typed word only. Since `655282f` the prefixes and the endings are the
 one exception (`Rule::Affixed`).
 
 **How established.** Run: `Widening::matches_word` over `כהן` with the prefix
@@ -160,7 +160,7 @@ number; this table is prose and nothing recounts it.
 **Resolving test.** The table's first column is `Mode`'s variants, held the way
 spec.md §9.3's count is.
 
-**Rewritten** in `2cc1cde`, when a sixth mode made the heading wrong as well
+**Rewritten** in `a1c0abb`, when a sixth mode made the heading wrong as well
 as the rows: the table is the six modes with their flags, and the three
 operators are described under it as chips. **The resolving test was not
 written**, so the table is right today by hand and by nothing else —
@@ -237,7 +237,7 @@ made a worktree in. The gate is only green on a clean copy.
 `dist`, `.tmp-test`, `corpus` and not `.ink`. `.gitignore` does not name it
 either.
 
-**How established.** Run, in this checkout at `2cc1cde`: 714 pass, 1 fail,
+**How established.** Run, in this checkout at `a1c0abb`: 714 pass, 1 fail,
 and the failure lists the three test files under each of five worktrees; 715
 pass in a clone of it with no `.ink/`.
 
@@ -408,7 +408,7 @@ recounted.
 `ls app/src/*.ts`, `ls app/test/*.test.mjs` and the last line of
 `node test/run.mjs`.
 
-**How established.** Counted, at `2cc1cde`.
+**How established.** Counted, at `a1c0abb`.
 
 **Resolving test.** The numbers are marked and `docs/coverage.md` joins the
 pages `the_numbers_in_the_readme_are_measurements.rs` recounts — the page's
