@@ -212,6 +212,9 @@ const CODED: Record<string, (doing: string) => string> = {
   // wrong* to somebody who pressed Ctrl+C with nothing highlighted is a lie
   // about their own machine.
   "nothing-chosen": () => say("codeNothingChosen"),
+  // Not a failure either, and not the same step: the reader did highlight
+  // something, and it was a phrase where one word is what a concordance counts.
+  "not-one-word": () => say("codeNotOneWord"),
   offline: () => say("codeOffline"),
   // Not a refusal either — the ladder announcing what it applied. It is in this
   // table because the window says it, and everything the window says comes from

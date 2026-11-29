@@ -147,6 +147,10 @@ body {
    * and a short title, not a paragraph of evidence. */
   --toc-wide: min(420px, 38vw);
   --suspects-wide: min(560px, 46vw);
+  /* A word and its places (#48). A column of short rows — an address and the
+   * few words either side of one word — so it is the narrowest of the lists:
+   * the page beside it is the other half of the answer and wants the room. */
+  --concordance-wide: min(460px, 40vw);
   --yours-wide: min(680px, 55vw);
   --lane-wide: min(560px, 46vw);
   /* What is left of a docked panel when it is minimised: a strip wide enough to
@@ -1955,6 +1959,139 @@ body {
   white-space: nowrap;
   font-family: var(--hebrew);
   font-size: 13px;
+}
+
+/* --- a word, and every place it is said (#48) ---------------------------
+ *
+ * A column beside the reading, like the queue above it and for the same
+ * reason: every row that is opened puts the word on the page next to the list,
+ * and the word is already lit on the page the reader started from.
+ */
+.concordance {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 0;
+  overflow: hidden;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--page-raised);
+  transition: width 0.12s ease-out;
+}
+
+/* The rule down its edge belongs to the open column. On the closed one it is
+ * the only thing with any width, and a column that is shut is then a hairline
+ * down the side of the window. */
+.concordance.is-open {
+  width: var(--concordance-wide);
+  border-inline-end: 1px solid var(--rule);
+}
+
+.concordance-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px 6px;
+}
+
+.concordance-title {
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
+/* The word itself, as the sefer writes it — the largest thing in the column,
+ * because it is what every row below is about. */
+.concordance-word {
+  flex: 1;
+  font-family: var(--hebrew);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.concordance-scope {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px;
+}
+
+.concordance-scope .tool[aria-pressed="true"] {
+  border-color: var(--mark);
+  color: var(--ink);
+}
+
+/* The count is the answer, so it is not set as a footnote. */
+.concordance-count {
+  margin: 8px 14px 0;
+  font-family: var(--plain);
+  font-size: 13px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.concordance-note {
+  margin: 0 14px;
+  font-family: var(--plain);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.concordance-note:empty {
+  display: none;
+}
+
+.concordance-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+/* A sefer's name, once, above its places — and still on screen while the
+ * reader is forty rows into it. */
+.concordance-sefer {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 6px 14px;
+  background: var(--page-raised);
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 60%, transparent);
+  font-family: var(--hebrew);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.concordance-place {
+  display: block;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 60%, transparent);
+  color: var(--ink);
+  text-align: start;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+
+.concordance-place:hover,
+.concordance-place:focus-visible {
+  background: color-mix(in srgb, var(--mark) 8%, transparent);
+}
+
+.concordance-where {
+  display: block;
+  font-family: var(--plain);
+  font-size: 11px;
+  color: var(--ink-quiet);
+}
+
+.concordance-text {
+  display: block;
+  font-family: var(--hebrew);
+  font-size: 17px;
+  line-height: 1.7;
 }
 
 /* The correction box: it opens where the words are, with the words in it. */
@@ -4538,7 +4675,10 @@ body {
 :root.is-english-ui .link-sefer summary,
 /* And the two trees of sefer names a reader picks from. */
 :root.is-english-ui .scope-tree,
-:root.is-english-ui .scope-found {
+:root.is-english-ui .scope-found,
+/* A concordance's list is corpus text from top to bottom: a sefer's name, an
+ * address in its own letters, and a line of it. */
+:root.is-english-ui .concordance-list {
   direction: rtl;
 }
 

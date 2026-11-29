@@ -22,6 +22,7 @@ import {
   type Mefarshim,
   type PaneId,
   type Presence,
+  type SaidPlace,
   type SuspectRow,
   type Tab,
   // Named apart from the DOM's `Text`, which is a global and would otherwise
@@ -34,6 +35,7 @@ import { build } from "./layout.ts";
 import { ChainView } from "./chainview.ts";
 import { TocView } from "./tocview.ts";
 import { FindHere } from "./findhere.ts";
+import { ConcordanceView } from "./concordanceview.ts";
 import { NavBox, intentOf } from "./navbox.ts";
 import { SheetView } from "./sheetview.ts";
 import { printSection } from "./printview.ts";
@@ -95,6 +97,9 @@ const settingsview = new SettingsView();
 // per pane: the reader is looking for a phrase, not opening a tool, and two
 // bars with two counts in two panes is a question nobody asked.
 const findhere = new FindHere();
+// A highlighted word, and every place it is said (#48). One column, like the
+// bar above: the reader is asking about one word at a time.
+const concordance = new ConcordanceView();
 const navbox = new NavBox();
 const sheetview = new SheetView();
 const desksview = new DesksView();
@@ -205,6 +210,8 @@ async function main(): Promise<void> {
     switchInterfaceTo(language);
   });
   suspects.onOpen(openSuspect);
+  concordance.onOpen((place, where) => tap(openSaid(place, where)));
+  concordance.onClose(unlight);
   linksview.onOpen(openFound);
   chainview.onOpen(openFound);
   // The one box (#63, Ctrl+G) asks the same question a citation in a document
@@ -775,6 +782,12 @@ async function draw(): Promise<void> {
     // `girsa://` link from Ksav takes, because it is the same question.
     view.whenCiting((reference) => void goToCitation(reference));
     view.setMefarshim(read.mefarshim.marked, tickedCount(read.mefarshim));
+    // A pane built while a word is lit is lit too (#48). The marks live on the
+    // pane and a pane does not outlive its tab, so a reader who followed a
+    // place to another sefer and came back would otherwise come back to a page
+    // that had stopped answering the question still open beside it.
+    const form = concordance.form;
+    if (form !== null) tap(lightUp(view, form));
   }
 }
 
@@ -1646,6 +1659,105 @@ function correct(): void {
   );
 }
 
+/** The panes a word has been lit on, so closing the panel takes it off them. */
+const lit = new Set<PaneView>();
+/** One answer sequence per pane: a pane is lit when it is built and again when
+ * a place is landed on, and only the newer of the two may paint. */
+const lighting = new WeakMap<PaneView, Latest>();
+
+/**
+ * Light a word wherever it stands in one pane's sefer (#48).
+ *
+ * `at` is a place the reader has just been landed on: the pane goes to the
+ * word there and it is drawn one shade stronger, which is the acceptance's
+ * *a hit is never a bare jump to a line with no position*. Which characters
+ * those are is Rust's answer (`girsa_app::inside::said`); a place the list was
+ * cut before reaching is simply not standing anywhere.
+ */
+async function lightUp(view: PaneView, form: string, at?: string): Promise<void> {
+  let draws = lighting.get(view);
+  if (!draws) lighting.set(view, (draws = new Latest()));
+  const ticket = draws.take();
+  const said = await api.seferSaid(view.slug, form);
+  if (!ticket.current()) return;
+  const standing = at === undefined ? -1 : said.places.findIndex((place) => place.id === at);
+  const place = said.places[standing];
+  if (place) await view.goToWords(place.id, place.from, place.to);
+  if (!ticket.current()) return;
+  view.markHeld(said.places, place ? standing : null);
+  lit.add(view);
+}
+
+/** Take the word off every pane it was lit on — the panel has closed, and
+ * marks that outlive the question read as *this sefer is marked here*. */
+function unlight(): void {
+  for (const view of lit) view.clearHeld();
+  lit.clear();
+}
+
+/**
+ * Every place the highlighted word is said (#48).
+ *
+ * Two things, and the page comes first: the word is lit in the sefer in front
+ * of the reader, which needs no index and is the half that answers before
+ * anything else can, and then the column opens beside it with the shelf.
+ *
+ * The word is read back **from the sefer** rather than off the page, because
+ * the page is a drawing — the pointing the reader asked for, the shemos
+ * rewritten — and the shelf holds neither.
+ */
+async function everyPlace(): Promise<void> {
+  const open = tab();
+  const view = open ? views.get(open.focused) : undefined;
+  if (!view) {
+    announce(say("findHereNothingOpen"), true);
+    return;
+  }
+  const chosen = view.selection();
+  if (chosen === "elsewhere") {
+    announce(say("highlightElsewhere"), true);
+    return;
+  }
+  // Nothing highlighted, or a highlight across lines. A word is inside one
+  // line; said here because Rust would have to be asked about two segments to
+  // say the same thing.
+  if (chosen === "none" || chosen.from !== chosen.to) {
+    announce(say("concordanceNoWord"), false);
+    return;
+  }
+  try {
+    const form = await api.seferWord(chosen.from, chosen.fromChar, chosen.toChar);
+    // The word asked about before this one comes off every pane it was lit
+    // on: the column is about to say something else, and a page still marked
+    // for the last word would be answering a question nobody is asking.
+    unlight();
+    // A phrase is refused here, by name, before a column opens on it.
+    await lightUp(view, form);
+    // …and then every other sefer on screen. The Rashi beside the daf says
+    // the word too, and a column that lists it while the pane next to it
+    // stays blank is two answers to one question, side by side.
+    for (const other of views.values()) {
+      if (other !== view) tap(lightUp(other, form));
+    }
+    await concordance.show(form, view.slug);
+  } catch (e) {
+    const t = trouble(e, "general");
+    announce(t.said, true, t.detail);
+  }
+}
+
+/** A place in the list, opened — and the word lit on the page it lands on. */
+async function openSaid(place: SaidPlace, where: "tab" | "here" | "fresh"): Promise<void> {
+  const form = concordance.form;
+  // The word goes with it for the one landing that is not a reading pane: a
+  // page of a scan is marked with a rectangle on the photograph, by word.
+  await openFound(place.work, place.id, form === null ? undefined : [form], where);
+  if (form === null) return;
+  const pane = tab()?.panes.find((p) => p.slug === place.work);
+  const view = pane ? views.get(pane.id) : undefined;
+  if (view) await lightUp(view, form, place.id);
+}
+
 /**
  * Open a candidate from the queue (W21).
  *
@@ -2228,6 +2340,10 @@ const PANELS: readonly Held[] = Object.freeze([
     // daf.
     { panel: yoursview, keyboard: "typing", escape: "anywhere" },
     { panel: suspects, keyboard: "reading", escape: "anywhere" },
+    // A column beside the reading, and the reading is half of its answer: the
+    // word is lit on the page while the list stands next to it, so the
+    // shortcuts that turn the page stay the reader's.
+    { panel: concordance, keyboard: "reading", escape: "anywhere" },
     // Places while they are over the reading — a typed letter goes into them —
     // and columns beside it once the reader has gone through them (W47, W48).
     // Docked, they own only what is typed into their own boxes: the reader is
@@ -2308,6 +2424,10 @@ function shortcut(event: KeyboardEvent): void {
       findhere.openOn(pane);
       return;
     }
+    case "every-place":
+      event.preventDefault();
+      tap(everyPlace());
+      return;
     case "go-to-place": {
       event.preventDefault();
       const open = tab();

@@ -41,7 +41,7 @@ runs.
 | girsa-plain | plaintext reading and normalization | unit tests in the crate |
 | girsa-personal | the personal layer: append-only logs, tombstones, compaction, six stores | unit tests in the crate, including M2/M3 |
 | girsa-corpus | import, continuity, sections, taxonomy, work, redirects | six integration files, including the re-import invariants |
-| girsa-search | the index, citation, facets, the widening ladder, proximity | thirteen integration files |
+| girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | fifteen integration files |
 | girsa-link | the link graph, inbound caches, repair | four integration files |
 | girsa-fix | corrections and their application | unit and integration |
 | girsa-note | notes, marks, saved queries, two people's layers | one integration file and unit tests |
@@ -51,7 +51,7 @@ runs.
 | girsa-export | fixed seforim out to text and word files | one integration file |
 | girsa-nearby | adjacency and what you have not seen | one integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate |
-| girsa-mcp | the MCP server and its tool surface | two integration files and unit tests |
+| girsa-mcp | the MCP server and its tool surface | three integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
 | girsa-fixture | the test shelf every other crate stands on | unit tests in the crate |
 | app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | no test files; held by shell clippy, shell fmt, the wire tests and the twenty-two gates |
 | app/src (the window) | thirty-five TypeScript modules | twenty-four window test files, about five hundred and thirty-eight tests |
@@ -82,6 +82,8 @@ runs.
 | A list that reaches the caches reaches the companions step | `docs/the-libraries.md` — the fourth line of the shelf block | `a_list_that_reaches_the_caches_reaches_companions` |
 | The lexicon the link importer needs is written by the import | `crates/girsa-corpus/src/bin/girsa-import.rs` — `beside::write(&root.join("lexicon.tsv"), built.tsv)?` | `the_work_index_is_written_beside_and_renamed` |
 | The OCR harness makes words the way the crate does | `tools/degraded-ocr.mjs` — `FINAL[character]` | `the_agreed_listing_has_the_nikud_off_and_the_final_forms_folded` |
+| A word inside another word is not that word | `crates/girsa-app/src/inside.rs` — `if word != form` | `a_word_inside_another_word_is_not_that_word` |
+| A concordance row holds the word it is listed under | `crates/girsa-app/src/enough.rs` — `at.saturating_sub(width / 4)` | `a_long_line_is_cut_around_the_word_and_not_from_its_opening` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

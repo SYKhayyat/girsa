@@ -113,6 +113,20 @@ pub struct Place {
     /// highlights when it lands — the acceptance of #48 is that a concordance hit
     /// is never a bare jump to a verse with no position.
     pub marks: Vec<(usize, usize)>,
+    /// The segment as printed — what [`Place::marks`] are offsets into.
+    ///
+    /// For a caller that **draws** the place rather than printing it. `shown`
+    /// is a rendering: brackets added, a window cut by characters. A window
+    /// that wants the match in a run of its own cannot get that back out of
+    /// the string — the corpus is full of square brackets that are not marks —
+    /// and a second cut of the same segment made somewhere else would be a
+    /// second answer to *which words are these*. So the text rides along and
+    /// the marks stay true of it.
+    ///
+    /// Not serialized: a program reading the answer has `shown`, and five
+    /// hundred whole segments is not what it asked for.
+    #[serde(skip)]
+    pub text: String,
 }
 
 /// What the shelf has to say about a form.
@@ -194,6 +208,65 @@ impl Found {
     }
 }
 
+/// Why what was asked is not a form.
+///
+/// A type and not a sentence, because two callers have to tell these apart
+/// without reading Hebrew prose: a terminal prints the sentence, and the window
+/// looks its own up by name (`girsa_app::trouble`) — *you have not highlighted
+/// anything* and *that is a phrase* send a reader to two different places.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotAForm {
+    /// Nothing was asked: no words, or nothing but marks and punctuation.
+    Nothing,
+    /// A phrase. This many words, where a form is one.
+    Words(usize),
+}
+
+impl std::fmt::Display for NotAForm {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Nothing => f.write_str("אין מה לחפש — קונקורדנציה היא מילה אחת"),
+            Self::Words(words) => write!(
+                f,
+                "קונקורדנציה היא מילה אחת, וזו {words} מילים — לביטוי יש `find` ו־`where-from`"
+            ),
+        }
+    }
+}
+
+/// The one form these words are, as the index holds it.
+///
+/// **The words, not the string.** The split is the same rule the index was
+/// built under, so `בית־המקדש` is two words here for the same reason it is two
+/// terms in the index. Words whose token count is not one are a phrase, and
+/// phrases have their own two commands.
+///
+/// Its own function because the question is asked before there is an index to
+/// ask: the page marks every place a form stands in the sefer in front of the
+/// reader (`girsa_app::inside::said`), which needs no index at all, and it has
+/// to be the same form the list beside it was asked about.
+///
+/// # Errors
+///
+/// [`NotAForm`], saying which way it is not one.
+pub fn one_form(asked: &str) -> Result<String, NotAForm> {
+    // Counted by walking and not by collecting — `prohibitions.test.mjs` has the
+    // rule and `tokenizer.rs` the reason: a span rule that collects its words is a
+    // span rule that allocates one string per token of a 1.27M-character segment.
+    // Nothing here needs the words themselves, only how many there are.
+    let mut words = 0usize;
+    girsa_hebrew::for_each_token(asked, |word, _from, _to| {
+        if !word.is_empty() {
+            words += 1;
+        }
+    });
+    match words {
+        0 => Err(NotAForm::Nothing),
+        1 => Ok(girsa_hebrew::normalize(asked)),
+        more => Err(NotAForm::Words(more)),
+    }
+}
+
 /// Every place the shelf says this form.
 ///
 /// # Errors
@@ -202,30 +275,7 @@ impl Found {
 /// the sentence says which two commands answer sentences instead.
 pub fn concordance(bar: &Bar, form: &str, asking: Asking) -> Result<Found, String> {
     let form = form.trim();
-    if form.is_empty() {
-        return Err("אין מה לחפש — קונקורדנציה היא מילה אחת".to_string());
-    }
-    // **The words, not the string.** The split is the same rule the index was
-    // built under, so `בית־המקדש` is two words here for the same reason it is two
-    // terms in the index. A form whose token count is not one is a phrase, and
-    // phrases have their own two commands.
-    //
-    // Counted by walking and not by collecting — `prohibitions.test.mjs` has the
-    // rule and `tokenizer.rs` the reason: a span rule that collects its words is a
-    // span rule that allocates one string per token of a 1.27M-character segment.
-    // Nothing here needs the words themselves, only how many there are.
-    let mut words = 0usize;
-    girsa_hebrew::for_each_token(form, |word, _from, _to| {
-        if !word.is_empty() {
-            words += 1;
-        }
-    });
-    if words != 1 {
-        return Err(format!(
-            "קונקורדנציה היא מילה אחת, וזו {words} מילים — לביטוי יש `find` ו־`where-from`"
-        ));
-    }
-    let indexed = girsa_hebrew::normalize(form);
+    let indexed = one_form(form).map_err(|not| not.to_string())?;
 
     let bound = asking.bound();
     let chips = Chips {
@@ -276,6 +326,7 @@ pub fn concordance(bar: &Bar, form: &str, asking: Asking) -> Result<Found, Strin
                         shown: crate::snippet::of(&hit.text, &results.marker.marks(hit)).text,
                         characters: hit.text.chars().count(),
                         marks: results.marker.marks(hit),
+                        text: hit.text.clone(),
                     });
                 }
                 if seen >= total {

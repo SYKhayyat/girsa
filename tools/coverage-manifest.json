@@ -36,6 +36,7 @@
         "crates/girsa-search/tests/a_sefer_of_yours_is_citable.rs",
         "crates/girsa-search/tests/a_sefer_that_arrives_later_is_readable.rs",
         "crates/girsa-search/tests/a_typo_you_fixed_is_findable_by_the_word.rs",
+        "crates/girsa-search/tests/a_word_and_every_place_it_is_said.rs",
         "crates/girsa-search/tests/narrow_on_the_second_try.rs",
         "crates/girsa-search/tests/offered_not_applied.rs",
         "crates/girsa-search/tests/one_index_two_places.rs",
@@ -128,6 +129,7 @@
       "tests": [
         "crates/girsa-mcp/tests/a_program_can_write_into_your_own_layer.rs",
         "crates/girsa-mcp/tests/a_program_gets_the_same_engine.rs",
+        "crates/girsa-mcp/tests/the_page_and_the_list_say_the_same_places.rs",
         "crates/girsa-mcp/src/protocol.rs"
       ],
       "note": "the tool surface the audit said was 'sampled, not swept'; the read-only door is pinned"
@@ -437,6 +439,32 @@
       },
       "crate": "girsa-app",
       "why": "what the shelf thinks a name means is a suggestion; navigating on it unseen is the wrong-page guess `nav` exists to prevent (#63)."
+    },
+    {
+      "name": "A word inside another word is not that word",
+      "source": "crates/girsa-app/src/inside.rs",
+      "find": "            if word != form {",
+      "replace": "            if !word.contains(form) {",
+      "test": {
+        "file": "crates/girsa-app/src/inside.rs",
+        "fn": "a_word_inside_another_word_is_not_that_word",
+        "keyword": "looks inside"
+      },
+      "crate": "girsa-app",
+      "why": "#48: the page lights a word wherever it stands and the column beside it counts the places. The find bar looks inside words on purpose; a concordance that did would mark `ויאמר` under `אמר` and show a reader a count the list beside it does not have — a wrong number that looks like a right one."
+    },
+    {
+      "name": "A concordance row holds the word it is listed under",
+      "source": "crates/girsa-app/src/enough.rs",
+      "find": "    let from = first_hit.map_or(0, |at| at.saturating_sub(width / 4));",
+      "replace": "    let from = first_hit.map_or(0, |at| at.saturating_sub(at));",
+      "test": {
+        "file": "crates/girsa-app/src/enough.rs",
+        "fn": "a_long_line_is_cut_around_the_word_and_not_from_its_opening",
+        "keyword": "does not contain the word"
+      },
+      "crate": "girsa-app",
+      "why": "#48: `girsa_search::snippet` exists because a row once showed the opening of a segment whose match was half a megabyte away. The window cuts its own rows, out of runs rather than out of stored text, and the same failure is one constant away: a list of every place a word is said in which the rows do not say it."
     }
   ],
   "uncovered": [
