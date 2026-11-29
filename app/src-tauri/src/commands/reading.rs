@@ -256,10 +256,9 @@ pub(crate) fn sefer_find(
     };
     let mut state = shared.lock().map_err(|_| State::poisoned())?;
     let pointing = state.session.pointing;
-    let shemos = state.session.shemos;
     let style = state.session.cite;
     let (sefer, _) = state.reading(&slug)?;
-    let found = girsa_app::inside::where_marked(sefer, &hits, pointing, shemos, style);
+    let found = girsa_app::inside::where_marked(sefer, &hits, pointing, style);
     Ok(FoundHere {
         places: found.places,
         total: found.total,
