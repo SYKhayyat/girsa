@@ -86,6 +86,103 @@ impl Marker {
     }
 }
 
+/// What a search did beyond finding its hits, **as what happened** — a kind,
+/// numbers, names — and not as a sentence about it.
+///
+/// It was a `String`, in English, and it was right for the one reader it was
+/// written for: a terminal prints it. The window is a second reader with its
+/// own language and its own words for a rung, and it was handed the sentence.
+/// It gave it to the function that words *refusals* — the only thing it had
+/// for a string from the engine — which had never heard of it, and so every
+/// Smart search, every gematria and every scan was announced as *the action
+/// failed* (FINDINGS.md F1). [`Note::said`] is the terminal's sentence, as it
+/// was; nothing else should call it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "what", rename_all = "snake_case")]
+pub enum Note {
+    /// Smart looked for other forms of the words (spec.md §9.4: *"43 results —
+    /// 12 match other forms of כתב"*).
+    Widened {
+        /// How many the words as typed find by themselves. The query that
+        /// finds them is the one-click undo.
+        exact: usize,
+        /// How many were found with the other forms among them.
+        total: usize,
+        /// The rungs that were applied, by the names an offer travels under
+        /// ([`crate::ladder::Rung::name`]).
+        rungs: Vec<&'static str>,
+        /// Every rung reached for, including ones that changed nothing — what
+        /// a zero has to own up to having tried.
+        tried: Vec<&'static str>,
+    },
+    /// The words of the corpus an instrument reached.
+    Words {
+        /// How many there are.
+        count: usize,
+        /// The first [`WORDS_NAMED`] of them. What is cut is `count` less
+        /// these, and is counted rather than dropped.
+        named: Vec<String>,
+    },
+    /// The answer was read off the text of this many seforim, not the index.
+    ReadThrough { seforim: usize },
+    /// One rung of the ladder, applied by a click on its offer.
+    Rung { rung: &'static str },
+}
+
+impl Note {
+    /// What Smart did, off the answer it gave.
+    #[must_use]
+    pub fn widened(answered: &crate::smart::Answered) -> Self {
+        Self::Widened {
+            exact: answered.exact_total,
+            total: answered.found.total,
+            rungs: answered.applied.iter().map(|r| r.name()).collect(),
+            tried: answered.climbed.iter().map(|r| r.name()).collect(),
+        }
+    }
+
+    /// The line a terminal prints. One renderer's English, and only that
+    /// renderer's: a window composes its own from the fields.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let labels = |names: &[&'static str]| -> Vec<&'static str> {
+            names
+                .iter()
+                .map(|name| crate::ladder::Rung::named(name).map_or(*name, |rung| rung.label()))
+                .collect()
+        };
+        match self {
+            Self::Widened {
+                exact,
+                total,
+                rungs,
+                tried,
+            } => crate::smart::announce(*total, *exact, &labels(rungs), &labels(tried)),
+            Self::Words { count, named } => {
+                let rest = count.saturating_sub(named.len());
+                format!(
+                    "{count} word{} of the corpus: {}{}",
+                    if *count == 1 { "" } else { "s" },
+                    named.join(" "),
+                    if rest > 0 {
+                        format!(" … and {rest} more")
+                    } else {
+                        String::new()
+                    }
+                )
+            }
+            Self::ReadThrough { seforim } => format!(
+                "read through {seforim} sefer{} of text, not the index",
+                if *seforim == 1 { "" } else { "im" }
+            ),
+            Self::Rung { rung } => format!(
+                "{} — search again without it to go back",
+                labels(&[*rung]).first().copied().unwrap_or(rung)
+            ),
+        }
+    }
+}
+
 /// One page of results, whatever mode found them.
 #[derive(Debug, Clone)]
 pub struct Results {
@@ -107,13 +204,9 @@ pub enum Answer {
         /// the literal mode on a zero (spec.md §9.6).
         offers: Offers,
         /// What the mode did, where it did something worth announcing: Smart's
-        /// widening, or the words a gematria added up.
-        note: Option<String>,
-        /// Which ladder rungs a Smart search actually applied, by the same
-        /// names an offer carries — **data, not a sentence**. The announcement
-        /// below is one renderer's English; every surface that says *widened*
-        /// composes its own words around these names.
-        rungs: Vec<crate::ladder::Rung>,
+        /// widening, the words a gematria added up, a scan saying it was one.
+        /// **Data, not a sentence** — see [`Note`].
+        note: Option<Note>,
         /// A place the words also read as, **offered and not taken**.
         ///
         /// # The best thing in this engine was behind a sigil
@@ -291,13 +384,11 @@ impl Bar {
                 results,
                 offers,
                 note,
-                rungs,
                 landing: _,
             }) => Answer::Segments {
                 results,
                 offers,
                 note,
-                rungs,
                 // The words were searched for and the count is honest. If they
                 // also read as a place, that is put in front of the reader as
                 // an **offer** — see the field's note. `Regex` is left out
@@ -353,7 +444,6 @@ impl Bar {
             results: Box::new(results),
             offers,
             note: None,
-            rungs: Vec::new(),
             landing: None,
         })
     }
@@ -376,20 +466,14 @@ impl Bar {
             .as_ref()
             .map_or_else(|| answered.found.asked.describe(), Widening::describe);
         let results = self.results(header, &answered.found, Some(prepared))?;
-        // The rungs go through as themselves. The announcement is for a
-        // terminal line; `How::Widened` used to be fed the whole sentence and
-        // then rendered it inside a Hebrew clause — counts twice, English
-        // mid-sentence.
-        let rungs = answered
-            .found
-            .widening
-            .as_ref()
-            .map_or_else(Vec::new, |w| w.applied.clone());
         Ok(Answer::Segments {
             results: Box::new(results),
             offers: Offers::default(),
-            note: Some(answered.announcement()),
-            rungs,
+            // The counts and the rungs go through as themselves. A sentence
+            // is for a terminal line; `How::Widened` was once fed the whole of
+            // it and rendered it inside a Hebrew clause — counts twice,
+            // English mid-sentence — and the window did worse.
+            note: Some(Note::widened(&answered)),
             landing: None,
         })
     }
@@ -412,7 +496,6 @@ impl Bar {
             )?),
             offers: Offers::default(),
             note: None,
-            rungs: Vec::new(),
             landing: None,
         })
     }
@@ -483,25 +566,9 @@ impl Bar {
         let (hits, total) = self.index.page(&sounded.prepared, paging).map_err(say)?;
         // Which words of the corpus came to the number is half the answer, and
         // for gematria it is the more interesting half.
-        let note = (!sounded.words.is_empty()).then(|| {
-            let named = sounded
-                .words
-                .iter()
-                .take(WORDS_NAMED)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(" ");
-            let rest = sounded.words.len().saturating_sub(WORDS_NAMED);
-            format!(
-                "{} word{} of the corpus: {named}{}",
-                sounded.words.len(),
-                if sounded.words.len() == 1 { "" } else { "s" },
-                if rest > 0 {
-                    format!(" … and {rest} more")
-                } else {
-                    String::new()
-                }
-            )
+        let note = (!sounded.words.is_empty()).then(|| Note::Words {
+            count: sounded.words.len(),
+            named: sounded.words.iter().take(WORDS_NAMED).cloned().collect(),
         });
         let marker = Marker::Words(sounded.words.clone());
         Ok(Answer::Segments {
@@ -514,7 +581,6 @@ impl Bar {
             )?),
             offers: Offers::default(),
             note,
-            rungs: Vec::new(),
             landing: None,
         })
     }
@@ -579,12 +645,9 @@ impl Bar {
         Ok(Answer::Segments {
             results: Box::new(self.assembled(instrument.describe(), hits, total, marker, None)?),
             offers: Offers::default(),
-            note: Some(format!(
-                "read through {} sefer{} of text, not the index",
-                seforim.len(),
-                if seforim.len() == 1 { "" } else { "im" }
-            )),
-            rungs: Vec::new(),
+            note: Some(Note::ReadThrough {
+                seforim: seforim.len(),
+            }),
             landing: None,
         })
     }

@@ -389,6 +389,7 @@ async function windowCode() {
         export { connect } from "./api.ts";
         export { PaneView } from "./pane.ts";
         export { ConcordanceView } from "./concordanceview.ts";
+        export { SearchView } from "./search.ts";
       `,
       resolveDir: path.join(APP, "src"),
       loader: "ts",
@@ -1935,6 +1936,130 @@ async function main() {
       "a stretch that will not come leaves the places that did, and the way to ask again",
       walk.refused.rows === 3 && walk.refused.more && walk.refused.trouble,
       JSON.stringify(walk.refused),
+    );
+
+    // ----------------------------- what a search did, over its results (#17, F1)
+    //
+    // `SearchView` itself, with a shell that answers the way the real one
+    // does. The engine's *so many, so many of them other forms* was a sentence
+    // and the panel drew it through `trouble()`: every Smart search, gematria
+    // and scan was headed *the action failed*. What is read here is the head of
+    // a drawn result — the line, the button beside it, and what the button asks.
+    const head = await eye.look(`(async () => {
+      const chips = (mode) => [
+        { key: 'mode', choices: ['ToratEmet', 'Smart'].map((key) => ({ key, label: key, sigil: null, chosen: key === mode })) },
+        { key: 'match', choices: [{ key: 'Word', label: 'the word', sigil: null, chosen: true }] },
+        { key: 'together', choices: [{ key: 'Anywhere', label: 'anywhere', sigil: null, chosen: true }] },
+      ];
+      const page = (mode, total, note) => ({
+        header: 'ENGLISH FROM THE ENGINE', note, hits: [], total, page: 1, pages: 1,
+        facets: null, chips: chips(mode), offers: [], refused: null, landing: null,
+      });
+      let mode = 'Smart';
+      let note = { what: 'widened', exact: 2, total: 6,
+                   rungs: ['prefixes', 'endings', 'spellings'], tried: ['prefixes', 'endings', 'spellings'] };
+      window.asked.length = 0;
+      window.shell = {
+        find: (args) => args.query === '' ? page(mode, 0, null)
+          : mode === 'Smart' ? page('Smart', note.total ?? 1, note) : page('ToratEmet', 2, null),
+        find_chip: (args) => { if (args.chip === 'mode') mode = args.key; },
+        find_scope: () => ({ said: '', steps: [], everything: true, seforim: 0, shelf: 0 }),
+        lane_state: () => ({ state: 'off', said: null, coverage: '', model: null, may_fetch: false,
+                             everything: true, chosen: [], outside: 0 }),
+        scan_gap: () => null,
+        shelf_tree: () => [],
+      };
+      const view = new girsaWindow.SearchView();
+      document.body.append(view.element);
+      const drawn = async () => {
+        for (let tries = 0; tries < 50; tries += 1) {
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        return {
+          said: view.element.querySelector('.find-said')?.textContent ?? null,
+          notes: [...view.element.querySelectorAll('.find-note')].map((n) => n.textContent),
+          buttons: [...view.element.querySelectorAll('.find-head .find-offer, .find-offer')].map((b) => b.textContent),
+          trouble: view.element.querySelector('.find-said')?.parentElement.classList.contains('is-trouble') ?? null,
+        };
+      };
+      await view.showPhrase(() => {}, 'אמר');
+      const smart = await drawn();
+
+      // The same answer with nothing added by the other forms: a line, and no
+      // button — there is nothing for *exact form only* to take away.
+      note = { what: 'widened', exact: 6, total: 6, rungs: ['prefixes'], tried: ['prefixes'] };
+      await view.showPhrase(() => {}, 'אמר');
+      const same = await drawn();
+
+      // An instrument's words, and a scan.
+      note = { what: 'words', count: 14, named: ['תורה', 'גמול'] };
+      await view.showPhrase(() => {}, 'אמר');
+      const words = await drawn();
+      note = { what: 'read_through', seforim: 3 };
+      await view.showPhrase(() => {}, 'אמר');
+      const scan = await drawn();
+
+      // And the click.
+      note = { what: 'widened', exact: 2, total: 6, rungs: ['prefixes'], tried: ['prefixes'] };
+      await view.showPhrase(() => {}, 'אמר');
+      await drawn();
+      window.asked.length = 0;
+      const exact = [...view.element.querySelectorAll('.find-offer')].find((b) => b.textContent === 'רק כלשונן');
+      exact?.click();
+      const literal = await drawn();
+      const asked = window.asked.map((a) => a.cmd + (a.cmd === 'find_chip' ? ':' + a.args.chip + '=' + a.args.key : ''));
+      view.element.remove();
+      return { smart, same, words, scan, literal, asked, clicked: Boolean(exact) };
+    })()`);
+
+    const failedSentence = "הפעולה נכשלה";
+    seen(
+      "a Smart result says how many it found and how many the other forms added",
+      head.smart.notes.length === 1 &&
+        head.smart.notes[0].includes("6") &&
+        head.smart.notes[0].includes("4") &&
+        head.smart.notes[0].includes("כתיב מלא וחסר") &&
+        !head.smart.notes[0].includes(failedSentence) &&
+        head.smart.trouble === false,
+      JSON.stringify(head.smart),
+    );
+    seen(
+      "and its header is the window's own words, not the engine's English",
+      head.smart.said !== null &&
+        !head.smart.said.includes("ENGLISH") &&
+        head.smart.said.includes("אמר") &&
+        head.smart.said.includes("מרחיב"),
+      JSON.stringify(head.smart.said),
+    );
+    seen(
+      "with exact-form-only beside it",
+      head.smart.buttons.includes("רק כלשונן"),
+      JSON.stringify(head.smart.buttons),
+    );
+    seen(
+      "other forms that added nothing say so, and offer nothing to take away",
+      head.same.notes.length === 1 &&
+        !head.same.notes[0].includes(failedSentence) &&
+        !head.same.buttons.includes("רק כלשונן"),
+      JSON.stringify(head.same),
+    );
+    seen(
+      "an instrument's words and a scan are said as what they are",
+      head.words.notes.length === 1 &&
+        head.words.notes[0].includes("תורה") &&
+        head.words.notes[0].includes("14") &&
+        head.scan.notes.length === 1 &&
+        head.scan.notes[0].includes("3") &&
+        ![...head.words.notes, ...head.scan.notes].some((n) => n.includes(failedSentence)),
+      JSON.stringify({ words: head.words.notes, scan: head.scan.notes }),
+    );
+    seen(
+      "exact-form-only sets the mode to the literal one and searches again",
+      head.clicked &&
+        head.asked[0] === "find_chip:mode=ToratEmet" &&
+        head.asked[1] === "find" &&
+        head.literal.notes.length === 0,
+      JSON.stringify({ asked: head.asked, literal: head.literal }),
     );
   } finally {
     // **Close the browser that is actually listening**, not only the process

@@ -717,12 +717,15 @@ What it is narrower than it sounds:
   tense, not a spelling.
 - **Without nikud a consonant cannot be told from a vowel letter**, so `מצוה`
   reaches `מצה`. It always did.
-- **In the window, a Smart search names the rungs and does not give the
-  count.** The line over the results is the engine's own description, in
-  English. The sentence with the number — so many results, so many from other
-  forms — is handed to the function that words refusals, which does not know
-  it and prints *the action failed* (FINDINGS.md F1, F9). The offer chip on a
-  zero is unaffected and has Hebrew (`עם סיומות אחרות`).
+- **The window says it in its own words, and has not been seen saying it.**
+  *6 תוצאות — 4 מהן בצורות אחרות של המילים (…)*, with *[רק כלשונן]* beside it,
+  which is §9.4's *[exact form only]* and sets the mode back to the literal
+  one. Until this the engine's English sentence was handed to the function
+  that words refusals, and every Smart search — and every gematria, and every
+  scan — was headed *the action failed* (FINDINGS.md F1). What crosses now is
+  what happened (`girsa_search::bar::Note`) and the sentence is the window's.
+  It is drawn in a browser against a pretend shell by `eyes`; the shell itself
+  was not opened.
 - **Measured on the test shelf only.** No corpus was on the machine this was
   built on, so how many more hits Smart returns on the real shelf, and what
   the wider pattern costs in time there, are not known.

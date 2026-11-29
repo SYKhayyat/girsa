@@ -24,7 +24,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { check, ok } from "./harness.mjs";
-import { chipName, chipSaid } from "../.tmp-test/chips.mjs";
+import { chipName, chipSaid, noteSaid, rungSaid } from "../.tmp-test/chips.mjs";
+import { say } from "../.tmp-test/say.mjs";
+import { trouble } from "../.tmp-test/trouble.mjs";
 import { ROOT } from "../tools/paths.mjs";
 
 /** A choice off the wire, with only the fields these functions read. */
@@ -139,4 +141,80 @@ export function run() {
     const label = `Together::${key} — off the wire`;
     ok(`together/${key} has a word in this window`, chipSaid("together", choice(key, label)) !== label);
   }
+
+  // --- the ladder's rungs -----------------------------------------------------
+  //
+  // The same hole, one table over. A rung added in Rust and forgotten here
+  // falls back to the wire's English on its offer chip, in a Hebrew window.
+  // `Rung::name` is a `match`, not a `spelled!` table, so it is read as one.
+  const ladder = readFileSync(path.join(ROOT, "crates/girsa-search/src/ladder.rs"), "utf8");
+  const named = /pub const fn name\(self\)[^{]*\{([\s\S]*?)\n {4}\}/u.exec(ladder);
+  const rungs = named ? [...named[1].matchAll(/=>\s*"([a-z]+)"/gu)].map((m) => m[1]) : [];
+  ok("the ladder has rungs to check", rungs.length >= 9);
+  for (const rung of rungs) {
+    const label = `Rung::${rung} — off the wire`;
+    ok(`the rung ${rung} has a word in this window`, rungSaid({ rung, label }) !== label);
+  }
+
+  // --- what a search did, in the reader's words ------------------------------
+  //
+  // FINDINGS.md F1. The engine used to send a sentence — `4 results — 2 match
+  // other forms (…)` — and the search panel gave it to `trouble()`, which words
+  // refusals and had never heard of it. This is what that drew, after every
+  // Smart search, every gematria and every scan:
+  const failed = trouble("4 results — 2 match other forms (other forms, other endings)").said;
+
+  const widened = noteSaid({
+    what: "widened",
+    exact: 2,
+    total: 6,
+    rungs: ["prefixes", "endings", "spellings"],
+    tried: ["prefixes", "endings", "spellings"],
+  });
+  ok("a Smart search is not announced as a failure", widened !== failed);
+  ok("it says how many were found", widened.includes("6"));
+  ok("and how many of them the other forms added", widened.includes("4"));
+  for (const word of ["rungPrefixes", "rungEndings", "rungSpellings"]) {
+    ok(`and names ${word} in the window's own words`, widened.includes(say(word)));
+  }
+  ok("with none of the wire's names in it", !/prefixes|endings|spellings/u.test(widened));
+
+  const nothingAdded = noteSaid({
+    what: "widened",
+    exact: 3,
+    total: 3,
+    rungs: ["prefixes"],
+    tried: ["prefixes"],
+  });
+  ok("other forms that added nothing are said to have added nothing", nothingAdded !== "");
+  ok("which is a different sentence from the one with a number in it", nothingAdded !== widened);
+  ok("and does not claim a count of zero as a finding", !nothingAdded.includes("0"));
+
+  const none = noteSaid({ what: "widened", exact: 0, total: 0, rungs: [], tried: ["prefixes", "endings"] });
+  ok("a zero says what was tried", none.includes(say("rungPrefixes")) && none.includes(say("rungEndings")));
+  check(
+    "and a zero that tried nothing has nothing to add to *nothing was found*",
+    noteSaid({ what: "widened", exact: 0, total: 0, rungs: [], tried: [] }),
+    "",
+  );
+
+  const words = noteSaid({ what: "words", count: 14, named: ["תורה", "גמול"] });
+  ok("an instrument's words are listed as words", words.includes("תורה") && words.includes("גמול"));
+  ok("with how many there are", words.includes("14"));
+  ok("and how many are not shown", words.includes("12"));
+  ok(
+    "and nothing is said to be left over when all of them are named",
+    !/\d/u.test(noteSaid({ what: "words", count: 2, named: ["תורה", "גמול"] }).replace("2", "")),
+  );
+
+  const scan = noteSaid({ what: "read_through", seforim: 3 });
+  ok("a scan says how many seforim it read", scan.includes("3"));
+  ok("and is not a failure either", scan !== failed);
+
+  const rung = noteSaid({ what: "rung", rung: "endings" });
+  ok("a rung that was clicked is named", rung.includes(say("rungEndings")));
+
+  // A kind this window has not been taught is silence, and never the sentence
+  // for a refusal: *nothing more to say* is true and *the action failed* is not.
+  check("a note this window does not know says nothing", noteSaid({ what: "from-the-future" }), "");
 }

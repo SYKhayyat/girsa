@@ -240,8 +240,9 @@ pub(crate) fn concordance(
 pub(crate) struct FoundPage {
     /// What was searched for, read off the query that ran.
     header: String,
-    /// What the mode did, where that is worth announcing.
-    note: Option<String>,
+    /// What the search did, where that is worth announcing — the kind, the
+    /// numbers and the names, for the window to put into its own words.
+    note: Option<girsa_search::bar::Note>,
     hits: Vec<HitRow>,
     total: usize,
     page: usize,
@@ -331,7 +332,6 @@ pub(crate) fn find(
             results,
             offers,
             note,
-            rungs: _,
             landing,
         } => {
             let pages = results.total.div_ceil(size.max(1));
@@ -550,15 +550,10 @@ pub(crate) fn find_rung(
     let names = shelf.as_ref().map(|shelf| state.names(shelf));
     Ok(FoundPage {
         header,
-        // The rung that was applied, and how to go back — **coded**, not
-        // written out. A Hebrew sentence composed in the shell is the same
-        // defect as an English one: an English window would have shown it in
-        // Hebrew. `app/src/trouble.ts` says it in whichever language the reader
+        // The rung that was applied, by name. The window has a word for it
+        // and a sentence about going back, in whichever language the reader
         // is in.
-        note: Some(girsa_app::trouble::refuse(
-            girsa_app::trouble::Code::RungApplied,
-            "a rung was applied — search again without it to go back",
-        )),
+        note: Some(girsa_search::bar::Note::Rung { rung: rung.name() }),
         hits: found
             .hits
             .iter()

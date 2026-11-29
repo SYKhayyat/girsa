@@ -1146,12 +1146,11 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
             results,
             offers,
             note,
-            rungs: _,
             landing,
         } => {
             println!("searched for: {}", results.header);
             if let Some(note) = note {
-                println!("{note}");
+                println!("{}", note.said());
             }
             // The words also name a place. Offered above the hits, the same way
             // the window offers it, and taken by nothing — a reader who wanted

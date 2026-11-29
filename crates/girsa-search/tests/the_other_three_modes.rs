@@ -333,6 +333,87 @@ fn a_citation_into_a_place_that_is_not_there_offers_rather_than_lands() {
     assert!(!landing.near.is_empty(), "and it says what it did find");
 }
 
+// ── What a search did, as data ──────────────────────────────────────────────
+//
+// FINDINGS.md F1. Three kinds of search have something to say beyond their
+// hits — Smart's *so many, so many of them other forms*, an instrument's
+// words, a scan's *read off the text* — and each said it as an English
+// sentence. A terminal prints a sentence. The window handed it to the function
+// that words refusals, which had never heard of it, and every one of the three
+// came out as *the action failed*. What crosses to a window is what happened:
+// a kind, numbers, names. Each surface has its own words for those.
+
+/// What the answer says the search did, as the window receives it.
+fn noted(answer: Answer) -> serde_json::Value {
+    match answer {
+        Answer::Segments { note, .. } => serde_json::to_value(&note).expect("a note serializes"),
+        other => panic!("expected segments, got {other:?}"),
+    }
+}
+
+#[test]
+fn smart_says_what_it_added_in_numbers_and_names() {
+    // `כהן` is on this shelf only as `שהכהנים`: nothing as typed, one with a
+    // prefix and an ending on it.
+    let shelf = Shelf::new("girsa-17-note-smart");
+    let bar = shelf.bar();
+    let chips = Chips {
+        mode: Mode::Smart,
+        ..Chips::default()
+    };
+    let note = noted(ask(&bar, "כהן", &chips));
+    assert_eq!(note["what"], "widened", "{note}");
+    assert_eq!(note["exact"], 0, "{note}");
+    assert_eq!(note["total"], 1, "{note}");
+    let rungs: Vec<&str> = note["rungs"]
+        .as_array()
+        .expect("the rungs, by name")
+        .iter()
+        .filter_map(|r| r.as_str())
+        .collect();
+    assert!(rungs.contains(&"prefixes"), "{rungs:?}");
+    assert!(rungs.contains(&"endings"), "{rungs:?}");
+}
+
+#[test]
+fn an_instrument_says_which_words_it_reached_as_a_list() {
+    let shelf = Shelf::new("girsa-17-note-words");
+    let bar = shelf.bar();
+    let chips = Chips {
+        mode: Mode::Instruments,
+        sounding: Sounding::Gematria,
+        ..Chips::default()
+    };
+    let note = noted(ask(&bar, "611", &chips));
+    assert_eq!(note["what"], "words", "{note}");
+    assert!(note["count"].as_u64().is_some_and(|n| n >= 1), "{note}");
+    let named = note["named"].as_array().expect("the words, as words");
+    assert!(named.iter().any(|w| w == "תורה"), "{note}");
+}
+
+#[test]
+fn a_scan_says_how_many_seforim_it_read_through() {
+    let shelf = Shelf::new("girsa-17-note-scan");
+    let bar = shelf.bar();
+    let chips = Chips {
+        mode: Mode::Instruments,
+        sounding: Sounding::Rashei,
+        scope: Scope::everything().only(["bavli/berakhot".to_string()], "ברכות"),
+        ..Chips::default()
+    };
+    let note = noted(ask(&bar, "מקאש", &chips));
+    assert_eq!(note["what"], "read_through", "{note}");
+    assert_eq!(note["seforim"], 1, "{note}");
+}
+
+#[test]
+fn a_literal_search_has_nothing_to_add() {
+    let shelf = Shelf::new("girsa-17-note-literal");
+    let bar = shelf.bar();
+    let note = noted(ask(&bar, "כארי", &Chips::default()));
+    assert!(note.is_null(), "{note}");
+}
+
 // ── Instruments ─────────────────────────────────────────────────────────────
 
 #[test]
@@ -351,7 +432,8 @@ fn a_gematria_finds_the_words_of_the_corpus_that_come_to_the_number() {
         panic!("expected segments");
     };
     assert!(results.total >= 1, "{:?}", results.hits);
-    let note = note.expect("it says which words");
+    // The terminal's sentence, which is what this has always asserted on.
+    let note = note.expect("it says which words").said();
     assert!(note.contains("תורה"), "{note}");
     // And the highlight lands on the word it added up, not on the number.
     let marks = results.marker.marks(&results.hits[0]);
@@ -431,6 +513,7 @@ fn a_dilug_needs_a_sefer_to_read_and_says_so_rather_than_scanning_the_shelf() {
     };
     assert!(
         note.expect("it says what it read")
+            .said()
             .contains("not the index"),
         "a dilug says it read the text rather than the index"
     );

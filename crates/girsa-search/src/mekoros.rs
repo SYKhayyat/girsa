@@ -324,17 +324,18 @@ fn gather(
         paging,
         &girsa_ref::resolve::Context::default(),
     ) {
-        Answer::Segments { results, rungs, .. } => Ok(Found {
+        Answer::Segments { results, note, .. } => Ok(Found {
             phrase: phrase.to_string(),
             // The names of what actually ran — not the announcement sentence,
             // which is one renderer's English and used to be printed as
             // though it were the rung.
-            how: if rungs.is_empty() {
-                how
-            } else {
-                How::Widened {
-                    rungs: rungs.iter().map(|rung| rung.name().to_string()).collect(),
+            how: match note {
+                Some(crate::bar::Note::Widened { rungs, .. }) if !rungs.is_empty() => {
+                    How::Widened {
+                        rungs: rungs.iter().map(|rung| (*rung).to_string()).collect(),
+                    }
                 }
+                _ => how,
             },
             total: results.total,
             candidates: results

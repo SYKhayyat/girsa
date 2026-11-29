@@ -124,11 +124,6 @@ pub enum Code {
     /// that has never been on a network — which is a perfectly ordinary way to
     /// run this and is why the word is *offline* and not *failed*.
     Offline,
-    /// A widening from the ladder was applied, and here is how to go back. Not
-    /// a refusal at all — a **note** — and it is in this table because the
-    /// window says it, and everything the window says has to come from one
-    /// place.
-    RungApplied,
     /// Something is already at that name, and going ahead would replace it.
     ///
     /// A refusal that exists so that a **destructive** write cannot happen by
@@ -176,7 +171,6 @@ girsa_corpus::spelled!(Code {
     NothingChosen => "nothing-chosen",
     NotOneWord => "not-one-word",
     Offline => "offline",
-    RungApplied => "rung-applied",
     AlreadyThere => "already-there",
     AlreadyWorking => "already-working",
     NotKept => "not-kept",

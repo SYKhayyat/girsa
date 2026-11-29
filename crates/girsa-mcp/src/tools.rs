@@ -852,7 +852,6 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
             results,
             offers,
             note,
-            rungs: _,
             // The place these words also name. An agent asking this tool is
             // asking for hits; the offer is the window's affordance and there
             // is nothing here to click.
@@ -893,7 +892,9 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
                 // that there is another thing it did not search.
                 "did_not_search": girsa_nearby::Unseen::over_layer(server.unindexed(), None).said(),
                 "hits": hits,
-                "note": note,
+                // The sentence, as it has always been here. The window takes
+                // the numbers and names instead (`girsa_search::bar::Note`).
+                "note": note.map(|note| note.said()),
                 // §9.6: priced, and applied to nothing. The counts are computed
                 // from the same query a click would run.
                 "offered_and_not_applied": offers.offers.iter().map(|offer| json!({

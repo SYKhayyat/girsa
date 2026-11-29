@@ -16,7 +16,7 @@ next reader can tell *fixed* from *forgotten*.
 
 | | Finding | State |
 |---|---|---|
-| F1 | In the window a Smart search says *the action failed* where its count belongs | open |
+| F1 | In the window a Smart search, a gematria and a scan each say *the action failed* | fixed, with #17 |
 | F2 | `girsa-index`'s usage text left `skeleton` out of the rungs it lists | fixed, `d26ef19` |
 | F3 | Smart refuses every phrase of four words | fixed, with #17's spellings |
 | F4 | No two rungs meet on one word | fixed for the three that are put on a word |
@@ -24,12 +24,12 @@ next reader can tell *fixed* from *forgotten*.
 | F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | open |
 | F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | open |
 | F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | open |
-| F9 | In the window a Smart search's header is the engine's English sentence | open |
+| F9 | In the window the header of every mode but the literal one is the engine's English | fixed for Smart; open for Regex, Citation, Instruments |
 | F10 | `girsa-index build` refuses a personal root that holds no work index | seen, not investigated |
 
 ---
 
-## F1 · In the window a Smart search says *the action failed* where its count belongs
+## F1 · In the window a Smart search, a gematria and a scan each say *the action failed*
 
 **Claim.** After every Smart search the line under the header reads
 `הפעולה נכשלה · פרטים בהצבה על ההודעה`, and the sentence spec.md §9.4 promises —
@@ -52,6 +52,23 @@ above. Not seen in a running window — this machine cannot open one.
 found, how many the widened one did, which rungs), a window test composes the
 sentence from it in both languages, and an `eyes` check draws a Smart result
 and reads the line.
+
+**Wider than first written.** The same field carries two more sentences and
+both went the same way: an instrument's *"14 words of the corpus: …"* and a
+scan's *"read through 1 sefer of text, not the index"*. Three producers in
+`bar.rs`, one consumer, all three drawn as a failure.
+
+**Fixed.** `girsa_search::bar::Note` is what happened — `widened` with `exact`,
+`total` and the rungs by name, `words`, `read_through`, `rung` — and the
+sentence is `noteSaid` in `app/src/chips.ts`, out of `say.ts`. A Smart result
+that the other forms added to has *[exact form only]* beside the line, which
+sets the mode chip to the literal one. `Note::said` is the terminal's sentence,
+unchanged, and MCP still gets that. `trouble::Code::RungApplied`, which was a
+note travelling as a refusal so that `trouble()` would know it, is gone.
+Tests: four in `the_other_three_modes.rs` (three failed before), the note
+cases in `chips.test.mjs`, and six `eyes` checks that draw `SearchView` over a
+pretend shell — all six go red with the old `search.ts` put back. **Not seen
+in the shell**: this machine cannot open the window.
 
 ## F2 · `girsa-index`'s usage text left `skeleton` out of the rungs it lists
 
@@ -184,7 +201,7 @@ checkout; green in a clone of it.
 
 **Resolving test.** The walk skips what git ignores, and `.ink/` is ignored.
 
-## F9 · In the window a Smart search's header is the engine's English sentence
+## F9 · In the window the header of every mode but the literal one is the engine's English
 
 **Claim.** The first line over a Smart result is
 `אמר (or …אמר…, אומר, …), anywhere in a segment — other forms, other endings, …`
@@ -199,6 +216,14 @@ words for exactly this reason; Smart's was left.
 
 **Resolving test.** With F1: the rungs cross the wire by name, the window has a
 word for each already (`RUNG_WORDS`), and the header is composed from them.
+
+**Fixed for Smart**, with F1: the header is the literal mode's three facts and
+the mode's own name, and what was widened is the note under it. **Open for the
+other three.** Regex, Citation and Instruments still show `found.header` —
+`regex_mode::Query::describe`, `Landing::describe`, `Instrument::describe` —
+which are English sentences with the reader's words inside them
+(*"words that come to 611"*, *"… under atbash"*). Each needs its own data on
+the wire the way `Note` now is, and none was touched.
 
 ## F10 · `girsa-index build` refuses a personal root that holds no work index
 

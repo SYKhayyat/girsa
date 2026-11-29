@@ -684,6 +684,36 @@ const WORDS = {
   rungAbbreviations: ["פתיחת ראשי תיבות", "expand abbreviations"] as Both,
   rungRoot: ["לפי השורש", "match the root"] as Both,
   rungProximity: ["בכל הקטע", "widen to the same passage"] as Both,
+  // What a search did beyond finding its hits (`chips.ts` `noteSaid`). Every
+  // one of these was an English sentence composed in the engine, and the panel
+  // drew all of them as *the action failed*.
+  notedWidened: [
+    "{total} תוצאות — {added} מהן בצורות אחרות של המילים ({rungs})",
+    "{total} results — {added} of them in other forms of the words ({rungs})",
+  ] as Both,
+  notedNothingAdded: [
+    "כולן במילים כלשונן — הצורות האחרות לא הוסיפו דבר",
+    "all of them are the words as typed — the other forms added nothing",
+  ] as Both,
+  notedNothingWider: [
+    "גם לא בצורות אחרות ({tried})",
+    "and none in other forms either ({tried})",
+  ] as Both,
+  notedWords: ["מילים בספרים ({count}): {named}", "words of the corpus ({count}): {named}"] as Both,
+  notedWordsAndMore: [
+    "מילים בספרים ({count}): {named} … ועוד {rest}",
+    "words of the corpus ({count}): {named} … and {rest} more",
+  ] as Both,
+  notedReadThrough: [
+    "נקרא מתוך הטקסט עצמו ולא מן המפתח — ספרים: {seforim}",
+    "read off the text itself, not the index — seforim: {seforim}",
+  ] as Both,
+  notedRung: [
+    "הוחל: {rung} — לחזרה, חפש שוב בלי ההצעה",
+    "applied: {rung} — search again without the offer to go back",
+  ] as Both,
+  /** spec.md §9.4's *[exact form only]*: the words as typed, one click. */
+  exactOnly: ["רק כלשונן", "exact form only"] as Both,
 
   /** Before anything has been typed: not a refusal, and not a zero. */
   searchNothingAsked: [
@@ -707,10 +737,6 @@ const WORDS = {
     "that is more than one word — highlight one word, or take the phrase to the search",
   ] as Both,
   codeOffline: ["אין חיבור לרשת", "there is no network here"] as Both,
-  codeRungApplied: [
-    "החל — לחזרה, חפש שוב בלי ההצעה",
-    "applied — search again without the offer to go back",
-  ] as Both,
   codeAlreadyThere: [
     "כבר יש שם משהו — לא הוחלף",
     "something is already there — nothing was replaced",

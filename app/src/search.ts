@@ -50,10 +50,10 @@ import { LaneColumn } from "./laneview.ts";
 import { announces, button, field, glyph, region, shut, tap } from "./controls.ts";
 import { dock, isDocked, minimise, undock } from "./dock.ts";
 import { Latest } from "./latest.ts";
-import { chipRow, chipSaid } from "./chips.ts";
-import { say, type Word } from "./say.ts";
+import { chipRow, chipSaid, noteSaid, rungSaid } from "./chips.ts";
+import { say } from "./say.ts";
 import { ScopePanel } from "./scopeview.ts";
-import { sayTrouble, trouble } from "./trouble.ts";
+import { sayTrouble } from "./trouble.ts";
 
 /** Open a sefer at a segment — or, with no id, at wherever it was left.
  *
@@ -499,13 +499,35 @@ export class SearchView {
     // about the answer and not a suggestion about the query.
     this.head.append(this.gapLine());
     if (found.note) {
-      const note = document.createElement("p");
-      note.className = "find-note";
-      // The note is coded like every other sentence the shell sends: it used to
-      // be a Hebrew string written out in `lib.rs`, which an English window
-      // would have shown in Hebrew.
-      note.textContent = trouble(found.note).said;
-      this.head.append(note);
+      // What the search did, composed here from what happened — a kind,
+      // numbers, the rungs by name. It arrived as the engine's English
+      // sentence and was put through `trouble()`, which words refusals: every
+      // Smart search, gematria and scan was announced as *the action failed*.
+      const said = noteSaid(found.note);
+      if (said) {
+        const note = document.createElement("p");
+        note.className = "find-note";
+        note.textContent = said;
+        this.head.append(note);
+      }
+      // *[exact form only]* (spec.md §9.4): the undo is a query, and the query
+      // is the same words under the literal mode — so it is the mode chip, set
+      // from here, where the count that makes a reader want it is.
+      if (found.note.what === "widened" && found.note.total > found.note.exact) {
+        const exact = document.createElement("button");
+        exact.type = "button";
+        exact.className = "find-offer";
+        exact.textContent = say("exactOnly");
+        exact.addEventListener("click", () => {
+          tap((async () => {
+            await api.findChip("mode", "ToratEmet");
+            this.page = 1;
+            this.rung = null;
+            await this.run();
+          })());
+        });
+        this.head.append(exact);
+      }
     }
     // One click back to the literal query (spec.md §9.6 — reversibly).
     if (this.rung) {
@@ -560,13 +582,18 @@ export class SearchView {
       return chosen ? chipSaid(chip, chosen) : null;
     };
     const mode = found.chips.find((c) => c.key === "mode")?.choices.find((c) => c.chosen)?.key;
-    // Smart says what it *widened to*, which is a fact about the search that ran
-    // and not about the chips it ran under. Regex, Citation and Instruments
-    // describe themselves in the query itself.
-    if (mode !== "ToratEmet") return found.header || `${say("askedFor")} ${typed}`;
+    // Regex, Citation and Instruments describe themselves in the query itself,
+    // and the engine's header is what there is for them.
+    if (mode !== "ToratEmet" && mode !== "Smart") {
+      return found.header || `${say("askedFor")} ${typed}`;
+    }
+    // Smart is the same three facts and a fourth: that it is Smart. What it
+    // widened *to* is the note under this line, which has the rungs by name —
+    // the engine's own header says it too, in English, and was shown here.
+    const widening = mode === "Smart" ? set("mode") : null;
     const how = set("match");
     const where = set("together");
-    const parts = [typed, how, where].filter(Boolean);
+    const parts = [typed, widening, how, where].filter(Boolean);
     return `${say("askedFor")}: ${parts.join(" · ")}`;
   }
 
@@ -834,26 +861,6 @@ function nameOfNothing(dimension: Dimension): string {
   if (dimension === "author") return say("noAuthorRecorded");
   return say("facetUnlabelled");
 }
-
-/** What one rung of the relaxation ladder is called (spec.md §9.6). */
-function rungSaid(offer: { rung: string; label: string }): string {
-  const word = RUNG_WORDS[offer.rung];
-  return word ? say(word) : offer.label;
-}
-
-/** `Rung::name()` → the word for it. */
-const RUNG_WORDS: Record<string, Word> = {
-  nikud: "rungNikud",
-  prefixes: "rungPrefixes",
-  endings: "rungEndings",
-  spellings: "rungSpellings",
-  gershayim: "rungGershayim",
-  skeleton: "rungSkeleton",
-  abbreviations: "rungAbbreviations",
-  root: "rungRoot",
-  proximity: "rungProximity",
-};
-
 
 /** The runs of a segment, as elements — corpus text is never put in as markup.
  *

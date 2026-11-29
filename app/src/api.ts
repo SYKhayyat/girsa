@@ -2027,9 +2027,26 @@ export interface PlaceRow {
   work: string;
 }
 
+/** What a search did beyond finding its hits — `girsa_search::bar::Note`.
+ *
+ * The kind, the numbers and the names, and **not a sentence**: it was one, in
+ * English, and the panel gave it to `trouble()` — the only thing it had for a
+ * string from the engine — which worded every Smart search as a failure. What
+ * it says is `noteSaid` in `chips.ts`. */
+export type Note =
+  /** Smart looked for other forms: `total` found, `exact` of them the words
+   * as typed, by these rungs (`Rung::name`). `tried` is what a zero tried. */
+  | { what: "widened"; exact: number; total: number; rungs: string[]; tried: string[] }
+  /** The words of the corpus an instrument reached; `named` is the first few. */
+  | { what: "words"; count: number; named: string[] }
+  /** Read off the text of this many seforim, not off the index. */
+  | { what: "read_through"; seforim: number }
+  /** One rung, applied by a click on its offer. */
+  | { what: "rung"; rung: string };
+
 export interface Found {
   header: string;
-  note: string | null;
+  note: Note | null;
   hits: Hit[];
   total: number;
   page: number;
