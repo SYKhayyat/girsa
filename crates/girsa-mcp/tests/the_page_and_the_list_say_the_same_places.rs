@@ -166,3 +166,50 @@ fn a_word_the_sefer_only_says_inside_another_is_in_no_place_on_either_side() {
     let (list, total) = listed(&mut server, "ריש", slug);
     assert!(list.is_empty() && total == 0, "{list:?} {total}");
 }
+
+#[test]
+fn a_program_reaches_every_place_a_stretch_at_a_time() {
+    // The same promise the window makes, for the end with no window: `from`
+    // walks the list, and the stretches laid end to end are the list.
+    let mut server = server();
+    let ask_from = |server: &mut Server, from: u64| {
+        let answered = ask(
+            server,
+            "tools/call",
+            json!({"name": "concordance", "arguments": {"form": "כארי", "limit": 2, "from": from}}),
+        );
+        answered["result"]["structuredContent"].clone()
+    };
+    let whole = ask(
+        &mut server,
+        "tools/call",
+        json!({"name": "concordance", "arguments": {"form": "כארי", "limit": 500}}),
+    );
+    let whole: Vec<String> = whole["result"]["structuredContent"]["places"]
+        .as_array()
+        .expect("places")
+        .iter()
+        .map(|place| place["id"].as_str().expect("an id").to_string())
+        .collect();
+    assert!(whole.len() >= 5, "the fixture moved: {whole:?}");
+
+    let mut walked: Vec<String> = Vec::new();
+    let mut from = 0u64;
+    loop {
+        let found = ask_from(&mut server, from);
+        assert_eq!(found["total"].as_u64(), Some(whole.len() as u64));
+        assert_eq!(found["from"].as_u64(), Some(from));
+        let places = found["places"].as_array().expect("places");
+        if places.is_empty() {
+            break;
+        }
+        walked.extend(
+            places
+                .iter()
+                .map(|place| place["id"].as_str().expect("an id").to_string()),
+        );
+        from += places.len() as u64;
+        assert!(from <= whole.len() as u64 + 2, "the walk does not end");
+    }
+    assert_eq!(walked, whole);
+}

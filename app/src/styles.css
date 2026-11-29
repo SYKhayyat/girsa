@@ -2080,6 +2080,11 @@ body {
   background: color-mix(in srgb, var(--mark) 8%, transparent);
 }
 
+/* The way to the rest of the list. At its foot, where the reader runs out. */
+.concordance-more {
+  margin: 10px 14px;
+}
+
 .concordance-where {
   display: block;
   font-family: var(--plain);

@@ -153,8 +153,8 @@ pub(crate) fn not_a_form(not: girsa_search::concordance::NotAForm) -> String {
 /// A word, and every place the shelf says it (#48).
 ///
 /// `girsa_search::concordance` asked from the window. Not the search with a
-/// chip set: it does not rank, does not page and does not widen, and every one
-/// of those is the engine's decision and is argued there. What this adds is the
+/// chip set: it does not rank and does not widen, and both of those are the
+/// engine's decision and are argued there. What this adds is the
 /// drawing — each place named the way a result is named, and its line cut
 /// around the word (`girsa_app::enough::around`) with the word in a run of its
 /// own.
@@ -163,11 +163,16 @@ pub(crate) fn not_a_form(not: girsa_search::concordance::NotAForm) -> String {
 /// A slug that is not on the shelf is refused rather than searched: the engine
 /// would answer zero, and *this word is not in that sefer* is a different
 /// sentence from *there is no such sefer*.
+///
+/// `from` is how many places to step over: the answer is a stretch of the list
+/// in reading order, and `next` on the row is where the stretch after it
+/// starts. Absent is the start.
 #[tauri::command(async)]
 pub(crate) fn concordance(
     shared: tauri::State<'_, Shared>,
     form: String,
     within: Option<String>,
+    from: Option<usize>,
 ) -> Result<ConcordanceRow, String> {
     // Asked before the index is: a phrase is refused by name whether or not
     // there is anything to search, and a reader with no index is told about the
@@ -199,7 +204,11 @@ pub(crate) fn concordance(
     let found = girsa_search::concordance::concordance(
         &bar,
         &form,
-        girsa_search::concordance::Asking { scope, at_most: 0 },
+        girsa_search::concordance::Asking {
+            scope,
+            at_most: 0,
+            from: from.unwrap_or(0),
+        },
     )?;
 
     let state = shared.lock().map_err(|_| State::poisoned())?;
@@ -209,6 +218,8 @@ pub(crate) fn concordance(
     let names = shelf.as_ref().map(|shelf| state.names(shelf));
     Ok(ConcordanceRow {
         as_typed: found.as_typed(),
+        from: found.from,
+        next: found.next(),
         places: found
             .places
             .iter()

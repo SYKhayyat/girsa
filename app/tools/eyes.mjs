@@ -1588,8 +1588,22 @@ async function main() {
       const back = view.element.querySelectorAll('mark.line-hit').length;
       const rejoined = words('a') ? words('a').childNodes.length : -1;
       const scrolls = body.scrollHeight > body.clientHeight;
+      // Two holders of one page: a word lit by the concordance, and then the
+      // find bar asking something else over it.
+      const inked = () => [...view.element.querySelectorAll('mark.line-hit')].map((m) => m.textContent);
+      view.markHeld([{ id: 'a', from: 0, to: 5 }, { id: 'c', from: 2, to: 7 }], null, 'said');
+      const word = inked();
+      view.markHeld([{ id: 'b', from: 7, to: 12 }], 0);
+      const found = inked();
+      view.clearHeld();
+      const again = inked();
+      view.markHeld([{ id: 'b', from: 7, to: 12 }], 0);
+      view.clearHeld('said');
+      const kept = inked();
+      view.clearHeld();
+      const owners = { word, found, again, kept, none: inked().length };
       host.remove();
-      return { before, after, first, nested, twice, farBefore, far, cleared, back, rejoined,
+      return { owners, before, after, first, nested, twice, farBefore, far, cleared, back, rejoined,
                scrolls };
     })()`);
 
@@ -1660,6 +1674,18 @@ async function main() {
       `${lit.cleared} left on the page, ${lit.back} painted on lines that loaded afterwards`,
     );
     seen(
+      "a find made while a word is lit borrows the page and gives it back",
+      lit.owners.word.join("|") === "ברישא|קורין" &&
+        lit.owners.found.join("") === "קורין" &&
+        lit.owners.again.join("|") === lit.owners.word.join("|"),
+      JSON.stringify(lit.owners),
+    );
+    seen(
+      "and closing the column leaves the find bar's places alone",
+      lit.owners.kept.join("") === "קורין" && lit.owners.none === 0,
+      JSON.stringify(lit.owners),
+    );
+    seen(
       "and a line is left as few pieces as it started",
       lit.rejoined === lit.before.nodes,
       `line a is ${lit.rejoined} nodes, and was ${lit.before.nodes}`,
@@ -1678,7 +1704,7 @@ async function main() {
       ];
       window.shell.concordance = ({ form, within }) => ({
         form, indexed: 'ברישא', as_typed: true,
-        total: within ? 2 : 5, seforim: within ? 1 : 4,
+        total: within ? 2 : 5, seforim: within ? 1 : 4, from: 0, next: null,
         places: within ? all.slice(0, 2) : all,
       });
       const settle = () => new Promise((r) => setTimeout(r, 300));
@@ -1807,6 +1833,108 @@ async function main() {
       "closing it gives the room back and says so once",
       column.shut.wide === 0 && !column.shut.open && column.shut.closed === 1 && !column.shut.docked,
       JSON.stringify(column.shut),
+    );
+
+    // ------------------------------------- …every one of them, past one answer
+    //
+    // #48's acceptance is *lists every occurrence*, and an answer is a stretch
+    // of the list. Seven places handed over three at a time, the way the
+    // engine hands over five hundred: the reader has to be able to get to the
+    // seventh, in order, with the sefer that runs across a join named once.
+    const walk = await eye.look(`(async () => {
+      const place = (work, title, n) => ({
+        id: work + ':' + n, work, title, address: 'א ' + n, written: null, era: null,
+        runs: [{ text: 'ויהי ' }, { text: 'אור', hit: true }],
+      });
+      const all = [1, 2, 3, 4, 5].map((n) => place('bereshit', 'בראשית', n))
+        .concat([1, 2].map((n) => place('shemot', 'שמות', n)));
+      window.asked.length = 0;
+      window.shell.concordance = ({ form, from }) => {
+        const places = all.slice(from, from + 3);
+        const after = from + places.length;
+        return {
+          form, indexed: 'אור', as_typed: true, total: all.length, seforim: 2,
+          from, next: after < all.length ? after : null, places,
+        };
+      };
+      const settle = () => new Promise((r) => setTimeout(r, 300));
+      const view = new girsaWindow.ConcordanceView();
+      document.body.append(view.element);
+      await view.show('אור', 'bereshit');
+      await settle();
+      const q = (sel) => view.element.querySelector(sel);
+      const qa = (sel) => [...view.element.querySelectorAll(sel)];
+      const now = () => ({
+        rows: qa('.concordance-place').map((r) => r.querySelector('.concordance-where').textContent),
+        seforim: qa('.concordance-sefer').map((h) => h.textContent),
+        count: q('.concordance-count').textContent,
+        more: q('.concordance-more') ? q('.concordance-more').textContent : null,
+        last: view.element.querySelector('.concordance-list').lastElementChild.className,
+      });
+      // Pressed only if it is there: a list with no way on is a check that
+      // fails by name below, not a script that throws here.
+      const press = () => { const more = q('.concordance-more'); if (more) more.click(); };
+      const first = now();
+      press();
+      await settle();
+      const second = now();
+      press();
+      await settle();
+      const third = now();
+      const froms = window.asked.filter((a) => a.cmd === 'concordance').map((a) => a.args.from);
+      // A stretch that will not come: the places on the page stay on it.
+      window.shell.concordance = ({ form, from }) => {
+        if (from > 0) throw new Error('no-index: there is no index here');
+        return { form, indexed: 'אור', as_typed: true, total: 7, seforim: 2, from: 0, next: 3, places: all.slice(0, 3) };
+      };
+      await view.show('אור', 'bereshit');
+      await settle();
+      press();
+      await settle();
+      const refused = {
+        rows: qa('.concordance-place').length,
+        more: q('.concordance-more') !== null,
+        trouble: q('.concordance-note').classList.contains('is-trouble'),
+      };
+      view.close();
+      view.element.remove();
+      return { first, second, third, froms, refused, sevenths: all.map((p) => p.address) };
+    })()`);
+
+    seen(
+      "a list longer than one answer says how many are on the page and offers the rest",
+      walk.first.rows.length === 3 &&
+        walk.first.count.includes("7") &&
+        walk.first.count.includes("3") &&
+        walk.first.more !== null &&
+        walk.first.more.includes("4") &&
+        walk.first.last.includes("concordance-more"),
+      JSON.stringify(walk.first),
+    );
+    seen(
+      "the rest goes on the end, in order, and a sefer across the join is named once",
+      walk.second.rows.join() === walk.sevenths.slice(0, 6).join() &&
+        walk.second.seforim.join("|") === "בראשית|שמות" &&
+        walk.second.more !== null &&
+        walk.second.more.includes("1"),
+      JSON.stringify(walk.second),
+    );
+    seen(
+      "every place is reached: seven rows, nothing more offered, nothing said about a cut",
+      walk.third.rows.join() === walk.sevenths.join() &&
+        walk.third.more === null &&
+        !walk.third.count.includes("·"),
+      JSON.stringify(walk.third),
+    );
+    seen(
+      "each stretch is asked for from where the engine said the last one stopped",
+      walk.froms.join() === "0,3,6",
+      `asked from [${walk.froms.join()}]`,
+    );
+    seen(
+      "a stretch that will not come leaves the places that did, and the way to ask again",
+      walk.refused.rows === 3 && walk.refused.more && walk.refused.trouble,
+      JSON.stringify(walk.refused),
     );
   } finally {
     // **Close the browser that is actually listening**, not only the process

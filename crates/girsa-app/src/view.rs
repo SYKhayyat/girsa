@@ -1403,8 +1403,9 @@ pub struct SaidRow {
 ///
 /// `girsa_search::concordance::Found`, as the window draws it. The counts are
 /// the engine's and are carried rather than recounted here: `total` and
-/// `seforim` are about **every** place, `places` is the ones listed, and a
-/// window that printed `places.len()` would be printing the bound.
+/// `seforim` are about **every** place, `places` is one stretch of them in
+/// reading order, and a window that printed `places.len()` would be printing
+/// the bound.
 #[derive(Serialize)]
 pub struct ConcordanceRow {
     /// The word as it was asked.
@@ -1418,6 +1419,12 @@ pub struct ConcordanceRow {
     pub as_typed: bool,
     pub total: usize,
     pub seforim: usize,
+    /// How many places, in reading order, come before the first one here.
+    pub from: usize,
+    /// Where the stretch after this one starts — the engine's own answer
+    /// (`Found::next`), absent at the end. The window asks for the rest with
+    /// this number and never works one out.
+    pub next: Option<usize>,
     pub places: Vec<SaidRow>,
 }
 

@@ -1684,14 +1684,14 @@ async function lightUp(view: PaneView, form: string, at?: string): Promise<void>
   const place = said.places[standing];
   if (place) await view.goToWords(place.id, place.from, place.to);
   if (!ticket.current()) return;
-  view.markHeld(said.places, place ? standing : null);
+  view.markHeld(said.places, place ? standing : null, "said");
   lit.add(view);
 }
 
 /** Take the word off every pane it was lit on — the panel has closed, and
  * marks that outlive the question read as *this sefer is marked here*. */
 function unlight(): void {
-  for (const view of lit) view.clearHeld();
+  for (const view of lit) view.clearHeld("said");
   lit.clear();
 }
 

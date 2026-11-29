@@ -465,6 +465,19 @@
       },
       "crate": "girsa-app",
       "why": "#48: `girsa_search::snippet` exists because a row once showed the opening of a segment whose match was half a megabyte away. The window cuts its own rows, out of runs rather than out of stored text, and the same failure is one constant away: a list of every place a word is said in which the rows do not say it."
+    },
+    {
+      "name": "A stretch of a concordance is cut out of reading order",
+      "source": "crates/girsa-search/src/concordance.rs",
+      "find": "    places.sort_by(|a, b| a.id.cmp(&b.id));",
+      "replace": "    places.sort_by(|a, b| b.id.cmp(&a.id));",
+      "test": {
+        "file": "crates/girsa-search/tests/a_word_and_every_place_it_is_said.rs",
+        "fn": "every_place_is_reached_by_walking_and_none_of_them_twice",
+        "keyword": "laid end to end"
+      },
+      "crate": "girsa-search",
+      "why": "#48's acceptance is *lists every occurrence*. An answer holds five hundred places, so the list is walked a stretch at a time, and the walk reaches every place once only if each stretch is cut out of the one order. The first version cut it out of the search's ranking: five hundred places with holes between them and no way to the rest."
     }
   ],
   "uncovered": [

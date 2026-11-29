@@ -84,6 +84,7 @@ runs.
 | The OCR harness makes words the way the crate does | `tools/degraded-ocr.mjs` — `FINAL[character]` | `the_agreed_listing_has_the_nikud_off_and_the_final_forms_folded` |
 | A word inside another word is not that word | `crates/girsa-app/src/inside.rs` — `if word != form` | `a_word_inside_another_word_is_not_that_word` |
 | A concordance row holds the word it is listed under | `crates/girsa-app/src/enough.rs` — `at.saturating_sub(width / 4)` | `a_long_line_is_cut_around_the_word_and_not_from_its_opening` |
+| A stretch of a concordance is cut out of reading order | `crates/girsa-search/src/concordance.rs` — `places.sort_by(|a, b| a.id.cmp(&b.id))` | `every_place_is_reached_by_walking_and_none_of_them_twice` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

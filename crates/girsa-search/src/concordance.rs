@@ -14,9 +14,12 @@
 //! - it **does not rank**, because there is nothing to rank: every hit matched the
 //!   same form, so a "best" one would be tantamount to a claim about which verse
 //!   matters more;
-//! - it **does not page**, because *list every instance* is the question. It does
-//!   stop at [`AT_MOST`] places and says so — a bound that is printed is not the
-//!   same promise as a page that pretends there is no other;
+//! - it **does not hide the rest**, because *list every instance* is the question.
+//!   An answer is at most [`AT_MOST`] places, it says how many there are
+//!   altogether, and [`Asking::from`] reaches the ones after it — so every place
+//!   is listed by walking, and a walk never meets one twice or misses one. What
+//!   makes that true is that a stretch is cut out of **reading order** and not out
+//!   of the search's ranking (see [`concordance`]);
 //! - it **does not widen**. `ויאמר` is in ten thousand places and none of them was
 //!   matched by a prefix. An answer of zero here means the form is not in the
 //!   shelf, and the reader can take it to the search bar, which is the surface that
@@ -49,7 +52,7 @@
 
 use girsa_corpus::segment::SegmentId;
 
-use crate::bar::{Answer, Bar};
+use crate::bar::{Answer, Bar, Results};
 use crate::chips::Chips;
 use crate::index::Paging;
 use crate::scope::Scope;
@@ -75,6 +78,12 @@ pub struct Asking {
     pub scope: Option<Scope>,
     /// How many places to list. Zero means [`AT_MOST`].
     pub at_most: usize,
+    /// How many places, in reading order, come before the first one listed.
+    ///
+    /// Zero is the start. The answer to *and the rest?* is the same ask again
+    /// from [`Found::next`], and the stretches laid end to end are every place
+    /// once.
+    pub from: usize,
 }
 
 impl Asking {
@@ -147,9 +156,13 @@ pub struct Found {
     /// per sefer over everything (`Results::facets`, built from the same query the
     /// hits came from), so the number is taken from there.
     pub seforim: usize,
+    /// How many places, in reading order, come before the first one in
+    /// [`Found::places`] — [`Asking::from`], handed back.
+    pub from: usize,
     /// How many places are in [`Found::places`].
     pub shown: usize,
-    /// The places, in reading order.
+    /// The places, in reading order: the `shown` of them that follow the first
+    /// `from`, with none left out between.
     pub places: Vec<Place>,
 }
 
@@ -159,6 +172,17 @@ impl Found {
     #[must_use]
     pub fn is_cut(&self) -> bool {
         self.shown < self.total
+    }
+
+    /// Where the stretch after this one starts, when there is one.
+    ///
+    /// `None` at the end, and also when a stretch came back empty short of the
+    /// count — an index that changed under the walk — because a caller told to
+    /// ask again from the same place would ask forever.
+    #[must_use]
+    pub fn next(&self) -> Option<usize> {
+        let after = self.from + self.shown;
+        (self.shown > 0 && after < self.total).then_some(after)
     }
 
     /// Whether the reader typed the form the index holds.
@@ -202,7 +226,19 @@ impl Found {
             said.push_str(&format!(" — לפי ״{}״", self.indexed));
         }
         if self.is_cut() {
-            said.push_str(&format!(" (מוצגים {})", self.shown));
+            if self.from == 0 {
+                said.push_str(&format!(" (מוצגים {})", self.shown));
+            } else if self.shown == 1 {
+                // Which place, counted from one the way a reader counts.
+                said.push_str(&format!(" (מוצג {})", self.from + 1));
+            } else {
+                // Which stretch, the same way.
+                said.push_str(&format!(
+                    " (מוצגים {}–{})",
+                    self.from + 1,
+                    self.from + self.shown
+                ));
+            }
         }
         said
     }
@@ -267,7 +303,24 @@ pub fn one_form(asked: &str) -> Result<String, NotAForm> {
     }
 }
 
-/// Every place the shelf says this form.
+/// Every place the shelf says this form — a stretch of them, in reading order.
+///
+/// # Why a stretch is cut by sefer and not by the search's pages
+///
+/// The first version of this took its bound off the bar's pages and sorted
+/// what came back. The bar's pages are **ranked**, so that was the five hundred
+/// highest-scoring places put in reading order: a list with holes in it under a
+/// header that said *does not rank*, and no way to the places it had left out.
+/// Asked for two of five places it listed the first and the fifth.
+///
+/// Reading order is the sefer's slug and then the place's ordinal
+/// ([`SegmentId`]'s `Ord`), and the index can sort neither — the id is stored,
+/// not a column. What it can do is count per sefer over the whole set, which
+/// the facets already ask for. So the seforim are walked in order by their
+/// counts, the ones that fall wholly before the stretch are stepped over
+/// without being read, and only a sefer the stretch runs through has its places
+/// fetched — all of them, sorted, and then cut. What that costs follows the
+/// seforim on the page being drawn and not the word's count on the shelf.
 ///
 /// # Errors
 ///
@@ -277,80 +330,130 @@ pub fn concordance(bar: &Bar, form: &str, asking: Asking) -> Result<Found, Strin
     let form = form.trim();
     let indexed = one_form(form).map_err(|not| not.to_string())?;
 
-    let bound = asking.bound();
-    let chips = Chips {
-        mode: Mode::ToratEmet,
-        // One token, so *all of them anywhere* and *all of them in order* are the
-        // same query; phrase keeps this function from acquiring a second meaning
-        // the day a token stops being one token.
-        together: Together::Phrase,
-        scope: asking.scope.unwrap_or_else(Scope::everything),
-        ..Chips::default()
-    };
+    let scope = asking.scope.clone().unwrap_or_else(Scope::everything);
+    // The whole set, counted: how many places, and how many in each sefer. One
+    // hit is asked for and thrown away; the counts are what this is for.
+    let counted = said_in(bar, form, &scope, 1)?;
+    let total = counted.total;
+    // Over the whole set, from the facet column — see `Found::seforim` for
+    // what it said when this was counted from the places listed.
+    let seforim = counted.facets.sefer.len();
+    // Slug order is `SegmentId`'s order across works, so walking the seforim
+    // this way and each sefer's places by id is walking the ids in order.
+    let mut by_sefer: Vec<(&str, usize)> = counted
+        .facets
+        .sefer
+        .iter()
+        .map(|row| (row.key.as_str(), row.count))
+        .collect();
+    by_sefer.sort_unstable();
 
-    // Pages, until the bound or the end. Each ask re-runs the query, so the loop
-    // is `total`-bounded and stops on the first page that comes back short — a
-    // reader asking for 500 places of a word in 30 segments makes one request.
-    let mut places: Vec<Place> = Vec::new();
-    let mut total = 0;
-    let mut seforim = 0;
-    let mut seen = 0;
-    while places.len() < bound {
-        let want = bound - places.len();
-        match bar.ask(
-            form,
-            &chips,
-            Paging {
-                from: seen,
-                size: want,
-            },
-            &girsa_ref::resolve::Context::default(),
-        ) {
-            Answer::Segments { results, .. } => {
-                total = results.total;
-                // Over the whole set, from the facet column — see `Found::seforim`
-                // for what it said when this was counted from the page.
-                seforim = results.facets.sefer.len();
-                if results.hits.is_empty() {
-                    break;
-                }
-                seen += results.hits.len();
-                for hit in &results.hits {
-                    places.push(Place {
-                        id: hit.id.clone(),
-                        work: hit.id.work().to_string(),
-                        he_title: bar
-                            .catalogue()
-                            .facts(hit.id.work())
-                            .map_or_else(|| hit.id.work().to_string(), |f| f.title.clone()),
-                        shown: crate::snippet::of(&hit.text, &results.marker.marks(hit)).text,
-                        characters: hit.text.chars().count(),
-                        marks: results.marker.marks(hit),
-                        text: hit.text.clone(),
-                    });
-                }
-                if seen >= total {
-                    break;
-                }
-            }
-            Answer::Refused(why) => return Err(why),
-            // A citation or an instrument answer cannot come back from these
-            // chips; carrying them as "nothing" would be a lie about the form.
-            other => return Err(format!("{other:?}")),
+    let from = asking.from.min(total);
+    let until = from.saturating_add(asking.bound()).min(total);
+    let mut places: Vec<Place> = Vec::with_capacity(until - from);
+    // How many places are in the seforim already walked past.
+    let mut before = 0usize;
+    for (slug, count) in by_sefer {
+        if before >= until {
+            break;
         }
+        let after = before + count;
+        if after > from {
+            let here = every_place_in(bar, form, &scope, slug, count)?;
+            // In this sefer's own numbering. Clamped to what came back: a
+            // sefer that answered short of its count is an index that moved
+            // under the walk, and a stretch that is short is the honest
+            // answer to that — never an index out of range.
+            let first = from.saturating_sub(before).min(here.len());
+            let last = (until - before).min(here.len());
+            places.extend(here.into_iter().take(last).skip(first));
+        }
+        before = after;
     }
-
-    // Reading order, not the index's ranking. `SegmentId`'s `Ord` is ordinal
-    // order within a work and slug order across works — the shelf's own order.
-    places.sort_by(|a, b| a.id.cmp(&b.id));
-    places.dedup_by(|a, b| a.id == b.id);
 
     Ok(Found {
         form: form.to_string(),
         indexed,
         total,
         seforim,
+        from,
         shown: places.len(),
         places,
     })
+}
+
+/// One ask of the bar for this form: the literal mode, one token, this scope.
+fn said_in(bar: &Bar, form: &str, scope: &Scope, size: usize) -> Result<Box<Results>, String> {
+    let chips = Chips {
+        mode: Mode::ToratEmet,
+        // One token, so *all of them anywhere* and *all of them in order* are the
+        // same query; phrase keeps this function from acquiring a second meaning
+        // the day a token stops being one token.
+        together: Together::Phrase,
+        scope: scope.clone(),
+        ..Chips::default()
+    };
+    match bar.ask(
+        form,
+        &chips,
+        Paging { from: 0, size },
+        &girsa_ref::resolve::Context::default(),
+    ) {
+        Answer::Segments { results, .. } => Ok(results),
+        Answer::Refused(why) => Err(why),
+        // A citation or an instrument answer cannot come back from these
+        // chips; carrying them as "nothing" would be a lie about the form.
+        other => Err(format!("{other:?}")),
+    }
+}
+
+/// Every place one sefer says the form, in reading order.
+///
+/// All of them and not a page of them, because the order wanted is the sefer's
+/// and the bar's is its own: the first `n` in reading order can only be cut
+/// out of the whole of a sefer's places, sorted. `count` is how many the
+/// facets said there are, which is the size to ask for.
+fn every_place_in(
+    bar: &Bar,
+    form: &str,
+    scope: &Scope,
+    slug: &str,
+    count: usize,
+) -> Result<Vec<Place>, String> {
+    // This sefer and nothing else. The slug came out of the counts taken under
+    // `scope`, so the seforim it names are already agreed to; what has to be
+    // carried over is the part of a scope that is about a **place** and not a
+    // sefer — which links touch it.
+    let mut here = Scope::everything().only([slug.to_string()], slug);
+    for kind in scope.link_types() {
+        here = here.linked(*kind);
+    }
+    for kind in scope.excluded_link_types() {
+        here = here.unlinked(*kind);
+    }
+    let results = said_in(bar, form, &here, count.max(1))?;
+    let title = bar
+        .catalogue()
+        .facts(slug)
+        .map_or_else(|| slug.to_string(), |facts| facts.title.clone());
+    let mut places: Vec<Place> = results
+        .hits
+        .iter()
+        .map(|hit| {
+            let marks = results.marker.marks(hit);
+            Place {
+                id: hit.id.clone(),
+                work: hit.id.work().to_string(),
+                he_title: title.clone(),
+                shown: crate::snippet::of(&hit.text, &marks).text,
+                characters: hit.text.chars().count(),
+                marks,
+                text: hit.text.clone(),
+            }
+        })
+        .collect();
+    // Reading order, not the index's ranking.
+    places.sort_by(|a, b| a.id.cmp(&b.id));
+    places.dedup_by(|a, b| a.id == b.id);
+    Ok(places)
 }

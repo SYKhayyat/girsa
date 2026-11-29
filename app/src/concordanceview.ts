@@ -39,16 +39,20 @@ type Opened = (place: SaidPlace, where: "tab" | "here" | "fresh") => void;
  * The count, in the window's words.
  *
  * Three numbers and none of them is `places.length`: how many places there
- * are, how many seforim they are spread over, and — only when the list is
- * shorter than the count — how many are listed. A reader shown `500` beside a
- * word the shelf says nine thousand times has been told there are five
- * hundred.
+ * are, how many seforim they are spread over, and — only while the list is
+ * shorter than the count — how many are on the page so far. A reader shown
+ * `500` beside a word the shelf says nine thousand times has been told there
+ * are five hundred.
  *
  * Zero is a sentence of its own rather than `0 places`, and it is a different
  * sentence in one sefer than on the shelf: *not in this sefer* sends a reader
  * to widen, *in no sefer* sends them to the search.
  */
-export function countSaid(found: Concordance, scope: Scope): string {
+export function countSaid(
+  found: Concordance,
+  scope: Scope,
+  listed: number = found.places.length,
+): string {
   const parts: string[] = [];
   if (found.total === 0) {
     parts.push(say(scope === "here" ? "concordanceNoneHere" : "concordanceNone"));
@@ -69,10 +73,26 @@ export function countSaid(found: Concordance, scope: Scope): string {
   // answer to a different question than *no sefer says `וַיֹּאמֶר`*, and a
   // reader who got zero most needs to know which was asked.
   if (!found.as_typed) parts.push(fill("concordanceIndexed", { form: found.indexed }));
-  if (found.places.length < found.total) {
-    parts.push(fill("concordanceCut", { shown: found.places.length.toLocaleString("he-IL") }));
+  // `listed` and not the length of the last answer: the list is asked for a
+  // stretch at a time and this is how many are on the page altogether.
+  if (listed < found.total) {
+    parts.push(fill("concordanceCut", { shown: listed.toLocaleString("he-IL") }));
   }
   return parts.join(" · ");
+}
+
+/**
+ * How many places are not on the page yet — what the button at the foot of the
+ * list says, and whether there is a button at all.
+ *
+ * Zero when the engine says there is no stretch after this one (`next` is
+ * `null`), whatever the arithmetic says: an index that changed under a reader
+ * can leave the count ahead of the places, and a button that asked again from
+ * the same place for ever would be worse than a count that is one out.
+ */
+export function leftOf(found: Concordance, listed: number): number {
+  if (found.next === null) return 0;
+  return Math.max(0, found.total - listed);
 }
 
 /** One sefer's share of a list: its name once, and its places under it. */
@@ -119,6 +139,12 @@ export class ConcordanceView {
   private scope: Scope = "shelf";
   private opened: Opened | null = null;
   private closed: (() => void) | null = null;
+  /** Every place on the page so far, in reading order: the stretches the
+   * engine has handed over, end to end. */
+  private listed: SaidPlace[] = [];
+  /** The answer the count is read from — the newest stretch's, since the
+   * counts on every stretch are about the whole list. */
+  private found: Concordance | null = null;
   /** Two asks can be in flight — the scope changed mid-answer — and only the
    * newest may draw. See `latest.ts`. */
   private readonly draws = new Latest();
@@ -202,6 +228,8 @@ export class ConcordanceView {
     // An answer still on its way is for a panel that is no longer there.
     this.draws.take();
     this.asked = null;
+    this.listed = [];
+    this.found = null;
     this.closed?.();
   }
 
@@ -224,29 +252,81 @@ export class ConcordanceView {
     try {
       const found = await api.concordance(form, scope === "here" ? this.within : null);
       if (!ticket.current()) return;
-      this.count.textContent = countSaid(found, scope);
-      this.count.title = found.as_typed ? "" : say("concordanceIndexedWhy");
-      this.draw(found);
+      this.listed = found.places;
+      this.took(found);
     } catch (e) {
       if (!ticket.current()) return;
       // No index, a phrase, a sefer that is not on the shelf. Said in the
       // panel, where the count would have been — a column that opened and
       // stayed empty reads as *this word is said nowhere*.
       this.count.textContent = "";
+      this.listed = [];
+      this.found = null;
       this.list.replaceChildren();
       sayTrouble(this.note, e, "general");
     }
   }
 
-  private draw(found: Concordance): void {
+  /**
+   * The stretch after the ones on the page.
+   *
+   * Where it starts is the engine's number (`next`) and not `listed.length`:
+   * the engine cut the last stretch and knows where it stopped. What comes
+   * back goes on the end, because the stretches are consecutive in reading
+   * order — which is the whole of why a reader can get to every place.
+   */
+  private async more(): Promise<void> {
+    const form = this.asked;
+    const from = this.found?.next ?? null;
+    if (form === null || from === null) return;
+    const scope = this.scope;
+    clearTrouble(this.note);
+    // The same sequence as `ask`: a scope changed mid-answer makes this
+    // stretch one of another list, and it must not be put on the end of it.
+    const ticket = this.draws.take();
+    try {
+      const found = await api.concordance(form, scope === "here" ? this.within : null, from);
+      if (!ticket.current()) return;
+      this.listed = this.listed.concat(found.places);
+      this.took(found);
+    } catch (e) {
+      if (!ticket.current()) return;
+      // The places already here stay: they are still true, and the button is
+      // still there to be pressed again.
+      sayTrouble(this.note, e, "general");
+    }
+  }
+
+  /** An answer has arrived and `listed` holds what is on the page now. */
+  private took(found: Concordance): void {
+    this.found = found;
+    this.count.textContent = countSaid(found, this.scope, this.listed.length);
+    this.count.title = found.as_typed ? "" : say("concordanceIndexedWhy");
+    this.draw(leftOf(found, this.listed.length));
+  }
+
+  private draw(left: number): void {
+    // Kept across a redraw: a reader who pressed *more* at the foot of the
+    // list is standing there, and a list rebuilt under them would otherwise
+    // be a list scrolled back to its top.
+    const stood = this.list.scrollTop;
     this.list.replaceChildren();
-    for (const group of bySefer(found.places)) {
+    // From everything listed, not from the last stretch: a sefer whose places
+    // run across the join is one sefer, named once.
+    for (const group of bySefer(this.listed)) {
       const sefer = document.createElement("h3");
       sefer.className = "concordance-sefer";
       sefer.textContent = group.title;
       this.list.append(sefer);
       for (const place of group.places) this.list.append(this.row(place));
     }
+    if (left > 0) {
+      const label = fill("concordanceMore", { left: left.toLocaleString("he-IL") });
+      const more = button(label, say("concordanceMoreWhy"), () => void this.more());
+      more.classList.add("concordance-more");
+      this.list.append(more);
+    }
+    this.list.scrollTop = stood;
   }
 
   private row(place: SaidPlace): HTMLElement {
