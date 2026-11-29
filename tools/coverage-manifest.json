@@ -31,6 +31,7 @@
       "name": "girsa-search",
       "what": "the index, citation, facets, the widening ladder, proximity",
       "tests": [
+        "crates/girsa-search/tests/a_build_takes_a_personal_layer_with_no_seforim_in_it.rs",
         "crates/girsa-search/tests/a_note_is_searchable_before_the_next_rebuild.rs",
         "crates/girsa-search/tests/a_section_named_like_a_level_word.rs",
         "crates/girsa-search/tests/a_sefer_of_yours_is_citable.rs",

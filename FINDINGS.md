@@ -20,17 +20,18 @@ next reader can tell *fixed* from *forgotten*.
 | F2 | `girsa-index`'s usage text left `skeleton` out of the rungs it lists | fixed, `d26ef19` |
 | F3 | Smart refuses every phrase of four words | fixed, `df91878` |
 | F4 | No two rungs meet on one word | fixed for the three that are put on a word, `df91878` |
-| F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | rewritten, `2cc1cde`; still not held by anything |
-| F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | open |
+| F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | fixed: rewritten in `2cc1cde`, and held by a test since |
+| F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | fixed; F16 is what it left |
 | F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | fixed |
 | F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | fixed |
 | F9 | In the window the header of every mode but the literal one is the engine's English | fixed |
-| F10 | `girsa-index build` refuses a personal root that holds no work index | seen, not investigated |
+| F10 | `girsa-index build` refuses a personal root that holds no work index | a defect, and fixed |
 | F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, `2cc1cde` |
 | F12 | A rung that could not be priced never reaches the window | fixed |
 | F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | fixed, and it was the whole table |
 | F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | fixed, and in the window too |
 | F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | fixed |
+| F16 | A shem typed the way the page draws it is searched for the way it was typed | open — it wants a ruling |
 
 ---
 
@@ -166,6 +167,13 @@ written**, so the table is right today by hand and by nothing else —
 `docs/architecture.md` is not one of the pages whose numbers are recounted,
 and the page now avoids stating a count.
 
+**Held.** `the_modes_the_architecture_page_lists_are_the_modes_there_are`, in
+`the_documentation_names_things_that_exist.rs`: the first column of the table
+is `girsa_search::Mode`'s variants, each once and no other, and every flag in
+the second column is one `girsa-index` reads. Seen red twice, on a page with
+the Mistyped row taken out and on one that gave Smart a flag that does not
+exist.
+
 ## F6 · The find bar cannot land on a shem under the default `Shemos::Changed`
 
 **Claim.** `Ctrl+F` for a shem finds the segments and lands on nothing: the
@@ -182,6 +190,16 @@ checkout; the function is unchanged here. Not reproduced in a test.
 
 **Resolving test.** `where_marked` over a fixture segment holding a shem
 returns one place under `Shemos::Changed`.
+
+**Reproduced, and fixed.** The test was written first and failed as the claim
+says: the segment found, no place in it. `where_marked` looks for the engine's
+words in the line as the sefer has it, which is what `said` beside it always
+did, and no longer takes the shemos setting at all — the offsets are the
+page's either way, one letter for one letter.
+`the_engines_word_is_found_on_a_page_that_draws_the_shem_changed` holds the
+place, and that what is lit there is `אלקים` on a page that draws it so.
+
+What this does not reach is F16.
 
 ## F7 · `tools/readme-numbers.sh` writes padded numbers on macOS
 
@@ -298,6 +316,35 @@ shape and not a defect.
 
 **Resolving test.** A build over a corpus and an empty personal layer either
 succeeds or the documented shelf steps create what it needs first.
+
+**Investigated: it is a defect, and a worse one than the claim.** `personal/`
+is made by the window the first time it has something to keep — an
+arrangement, a correction, the session. `personal/works/index.jsonl` is made
+the first time a reader adds a sefer of their own or writes a note, and
+`girsa_app::Shelf::open` says in so many words that its absence is *a reader
+who has not added anything yet*. The build treated it as a corpus nobody had
+imported. So `girsa-index build index corpus personal` — the line in
+`docs/tools.md`, `docs/start-here.md`, `docs/the-libraries.md` and
+`tools/build-a-shelf.mjs` — works on a new shelf, where `personal/` is not
+there yet, and fails once the window has been used. And it failed *last*:
+the old index was thrown away, the whole corpus was indexed, and then the
+build reached `personal`, blamed `girsa-import` for a file `girsa-import`
+never writes, and exited 1 with no build report beside what it had built.
+
+**How established.** Run, as a test, on the fixture shelf, whose personal layer
+is exactly that directory: 28 works indexed, then the refusal.
+
+**Fixed.** Every catalogue is read before the old index is touched. A layer
+after the first that has no catalogue is said and passed over — *no seforim of
+your own in it, nothing to index* — as one that is not there always was. The
+first root is still held to being a corpus, and now before `rebuild` rather
+than after: the second test in the file builds an index, runs the build again
+with the two roots the wrong way round, and wants the refusal and the first
+index intact. Before the fix that run left 5 files of 56.
+
+**A change in behaviour to know about.** A first root that does not exist was
+*not there, nothing to index*, an empty index and exit 0. It is a refusal now.
+`a_build_takes_a_personal_layer_with_no_seforim_in_it.rs`.
 
 ## F11 · `girsa-index find` printed a bare zero when the ladder had nothing to offer
 
@@ -473,3 +520,34 @@ typing, on a shelf (not `too-broad`, which wants a real vocabulary, nor
 `no-lexicon`, which wants a shelf without one); `trouble.test.mjs` reads the names off `refusal.rs` and
 wants, for each, a sentence that is not the unknown one and is nobody else's.
 `docs/troubleshooting.md` has the table. **Not seen in the shell.**
+
+## F16 · A shem typed the way the page draws it is searched for the way it was typed
+
+**Claim.** By default the page draws `אלקים` where the sefer says `אלהים`
+(`Shemos::Changed`). A reader who types what they see — into the search, or
+into the find bar inside a sefer — is searching the index for `אלקים`, and the
+index holds what the sefer says. They get the seforim that were *printed*
+with the letter changed and none of the ones this application changed it in,
+with nothing on screen to tell the two apart: both are drawn the same.
+
+**Evidence.** `find` and `find_here` in the shell hand the typed text to
+`Bar::ask` as it came. `girsa_app::shemos` has `written`, which goes one way.
+Nothing goes back.
+
+**How established.** Read. Found while fixing F6, which is the other half of
+the same seam — there the engine's word was looked for on the drawn page;
+here the drawn word is looked for in the engine.
+
+**Why it was not fixed with F6.** The way back is not a function. `קל` is what
+`אֵל` is drawn as, and `קל` is also a word — *light*, *lenient* — on every
+page of Gemara. A search that quietly turned it into `אל` would be changing
+what was asked, which is the one thing spec.md §9 forbids; one that searched
+for both would be a widening nobody was told about. `אלקים` and `יקוק` have
+no such second reading and could be searched both ways without harm, but
+*which shemos, and is it said* is a decision about what the search promises,
+and it is the owner's.
+
+**Resolving test.** Under `Shemos::Changed`, a search for `אלקים` on a shelf
+that says `אלהים` finds it and says that it looked for the shem as written —
+or the ruling is that it does not, and the page says so where a reader will
+see it.

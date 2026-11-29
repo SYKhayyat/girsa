@@ -267,6 +267,13 @@ without it on purpose, which is what makes it forgettable.
 the index is older than the import. Rebuild it: the index is derived, and nothing
 in the corpus is lost by throwing it away.
 
+**If the build says `cannot read …'s work index — has girsa-import run?` and
+`nothing was built`**, the first directory after the index is not a corpus:
+a mistyped path, or `corpus` and `personal` the wrong way round. It is checked
+before the old index is thrown away, so what you had is still there. A
+`personal` with no seforim of your own in it is not that — the build says
+`no seforim of your own in it, nothing to index` and carries on.
+
 **If a hit is badged `OCR`**, that is not a failure. Text off a scan is marked
 rather than mixed in quietly, and it is dirtier than the corpus text by design.
 
