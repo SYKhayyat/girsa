@@ -934,3 +934,96 @@ fn usage_line(body: &str) -> Option<String> {
     }
     None
 }
+
+/// The table of modes in `docs/architecture.md` §7 is the modes there are.
+///
+/// It had five rows headed *Five modes*, and three of them were not modes:
+/// Torat Emet, `--contains`, `--phrase`, `--near N`, `--regex`. Smart, Citation
+/// and Instruments were missing, and the first row credited the literal mode
+/// with *"Hebrew morphology — `קדש` finds `קידוש`"*, which is another flag's
+/// behaviour and the opposite of what that mode promises. The page a
+/// contributor reads to learn what search is, wrong about what search is, for
+/// as long as nobody compared it with the enum (FINDINGS.md F5).
+///
+/// `spec.md` §9.3 has the count marked and recounted. This page states no
+/// count, so what is held here is the rows: one for each variant of
+/// `girsa_search::Mode`, no other, and every flag a row names is one
+/// `girsa-index` reads.
+///
+/// Read off the source, as `the_numbers_in_the_readme_are_measurements` reads
+/// it, because `girsa-app` does not depend on the search.
+#[test]
+fn the_modes_the_architecture_page_lists_are_the_modes_there_are() {
+    let root = repo();
+    let engine = read(&root.join("crates/girsa-search/src/lib.rs"));
+    let spelled = engine
+        .split_once("girsa_corpus::spelled!(Mode {")
+        .and_then(|(_, rest)| rest.split_once("});"))
+        .map(|(block, _)| block)
+        .unwrap_or_else(|| panic!("girsa-search spells `Mode`"));
+    let modes: BTreeSet<String> = spelled
+        .lines()
+        .filter_map(|line| line.trim().split_once(" => "))
+        .map(|(variant, _)| variant.to_string())
+        .collect();
+    assert!(modes.len() >= 5, "found only {modes:?} in `spelled!(Mode`");
+
+    let page = read(&root.join("docs/architecture.md"));
+    let table: Vec<Vec<String>> = page
+        .split_once("The modes are `girsa_search::Mode`")
+        .map(|(_, rest)| rest)
+        .unwrap_or_else(|| panic!("docs/architecture.md §7 opens by naming `girsa_search::Mode`"))
+        .lines()
+        .skip_while(|line| !line.starts_with('|'))
+        .take_while(|line| line.starts_with('|'))
+        // The header and the rule under it.
+        .skip(2)
+        .map(|line| {
+            line.trim_matches('|')
+                .split('|')
+                .map(|cell| cell.trim().to_string())
+                .collect()
+        })
+        .collect();
+
+    // `Torat Emet` is `ToratEmet`: the page writes a name and the enum an
+    // identifier, and the space is the whole of the difference.
+    let listed: BTreeSet<String> = table
+        .iter()
+        .filter_map(|row| row.first())
+        .map(|name| name.replace(' ', ""))
+        .collect();
+    assert_eq!(
+        listed, modes,
+        "docs/architecture.md §7 lists {listed:?} as the modes, and `girsa_search::Mode` is \
+         {modes:?}"
+    );
+    assert_eq!(
+        table.len(),
+        modes.len(),
+        "a mode is listed twice in docs/architecture.md §7"
+    );
+
+    // And a flag in the second column is one the program reads.
+    let program = read(&root.join("crates/girsa-search/src/bin/girsa-index.rs"));
+    let mut flags = 0;
+    for row in &table {
+        let cell = row.get(1).map_or("", String::as_str);
+        for flag in cell
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+            .filter(|word| word.starts_with("--"))
+        {
+            flags += 1;
+            assert!(
+                program.contains(&format!("\"{flag}\"")),
+                "docs/architecture.md §7 gives `{flag}` for {:?}, and girsa-index reads no such \
+                 flag",
+                row.first()
+            );
+        }
+    }
+    assert!(
+        flags >= modes.len() - 1,
+        "only {flags} flags were read off the table, which is fewer than the modes that take one"
+    );
+}

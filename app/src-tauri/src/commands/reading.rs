@@ -248,7 +248,7 @@ pub(crate) fn sefer_find(
                 .collect::<Vec<_>>(),
             None,
         ),
-        Answer::Refused(why) => (Vec::new(), Some(why)),
+        Answer::Refused(why) => (Vec::new(), Some(crate::state::search_said(&why))),
         // A mareh makom typed at a find bar. The bar is *inside one sefer* and
         // a citation is a jump somewhere else, so nothing is found — and the
         // search panel, which is where a citation belongs, is one key away.
@@ -256,10 +256,9 @@ pub(crate) fn sefer_find(
     };
     let mut state = shared.lock().map_err(|_| State::poisoned())?;
     let pointing = state.session.pointing;
-    let shemos = state.session.shemos;
     let style = state.session.cite;
     let (sefer, _) = state.reading(&slug)?;
-    let found = girsa_app::inside::where_marked(sefer, &hits, pointing, shemos, style);
+    let found = girsa_app::inside::where_marked(sefer, &hits, pointing, style);
     Ok(FoundHere {
         places: found.places,
         total: found.total,

@@ -32,11 +32,20 @@ thousands() {
 # A marker this script does not know is left alone rather than rewritten — the
 # two §2.3 counts are read back by `girsa-import` on a shelf, which is the only
 # program that can measure them.
-PAGES="README.md docs/tools.md spec.md"
+#
+# `docs/coverage.md` is the fourth. Its table of surfaces counted in words, and
+# every count on it had gone stale — the page that says which claims in this
+# tree are checked, making a dozen that were not.
+PAGES="README.md docs/tools.md spec.md docs/coverage.md"
 
 set_marked() {
   local name="$1" value
-  value="$(thousands "$2")"
+  # The spaces come off first. BSD `wc -l` right-aligns what it prints, so on
+  # macOS a count arrives as `      15` and went into the page as
+  # `**      15**` — which the test read as 15, because its reader stops at a
+  # space, and so said nothing about a page nobody would commit. Here, once,
+  # rather than at each `wc`: the next count somebody adds will use it bare too.
+  value="$(thousands "$(printf '%s' "$2" | tr -d '[:space:]')")"
   # `[0-9]` first, so the pattern cannot match the empty string between the
   # markdown emphasis and the marker and insert a second copy of the number
   # beside the one already there. It did exactly that on its first run.
@@ -104,6 +113,16 @@ set_marked rules         "$(grep -c '^#\[test\]' crates/girsa-app/tests/the_rule
 # The modes `spec.md §9.3` counts. The variants of `girsa_search::Mode`, counted
 # the way the test counts them — from the enum's own head to the brace that
 # closes it — so a sixth mode added to the rust moves the number in the document.
+# What `docs/coverage.md` counts: the window's test files beside the modules
+# they hold, and each crate's integration files. A crate is in this loop for
+# having a `tests/` directory, which is the test's rule too, so a crate that
+# gains its first integration file is counted without this script being told.
+set_marked window-tests "$(ls app/test/*.test.mjs | wc -l)"
+for tests in crates/*/tests; do
+  [ -d "$tests" ] || continue
+  crate="$(basename "$(dirname "$tests")")"
+  set_marked "integration-$crate" "$(find "$tests" -maxdepth 1 -name '*.rs' | wc -l)"
+done
 set_marked search-modes "$(sed -n '/^pub enum Mode {$/,/^}$/p' crates/girsa-search/src/lib.rs \
                            | sed '1d' \
                            | grep -cE '^[[:space:]]+[A-Z][A-Za-z0-9_]*([[:space:]]*\{.*\})?,*$')"

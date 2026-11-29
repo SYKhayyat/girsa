@@ -244,6 +244,27 @@ const CODED: Record<string, (doing: string) => string> = {
   // reader needs — permission against not-found — lives only in their own
   // words. Those fall through to `FAMILIES` below, where matching somebody
   // else's prose is honest because there is nothing else to match.
+  // The search engine's refusals: `girsa_search::refusal::Why::name`, which
+  // `trouble.test.mjs` reads off the Rust and wants a line here for each.
+  "nothing-asked": () => say("codeNothingAsked"),
+  "too-broad": () => say("codeTooBroad"),
+  "too-many-words": () => say("codeTooManyWords"),
+  "too-many-forms": () => say("codeTooManyForms"),
+  "too-many-mistakes": () => say("codeTooManyMistakes"),
+  "too-many-patterns": () => say("codeTooManyPatterns"),
+  "pattern-too-long": () => say("codePatternTooLong"),
+  "pattern-has-marks": () => say("codePatternHasMarks"),
+  "pattern-has-final": () => say("codePatternHasFinal"),
+  "pattern-anchored": () => say("codePatternAnchored"),
+  "pattern-near": () => say("codePatternNear"),
+  "pattern-will-not-compile": () => say("codePatternWillNotCompile"),
+  "not-letters": () => say("codeNotLetters"),
+  "needs-a-sefer": () => say("codeNeedsASefer"),
+  "skip-too-long": () => say("codeSkipTooLong"),
+  "skip-zero": () => say("codeSkipZero"),
+  "skip-backwards": () => say("codeSkipBackwards"),
+  "no-lexicon": () => say("codeNoLexicon"),
+
   "post-not-running": () => fill("codePostNotRunning", { ksav: KSAV }),
   "post-unreachable": (doing) => fill("codePostUnreachable", { doing }),
   "post-refused": (doing) => fill("codePostRefused", { doing }),

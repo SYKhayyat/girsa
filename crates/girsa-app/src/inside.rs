@@ -103,12 +103,20 @@ pub const THIS_SEFER: &str = "this sefer";
 /// Every occurrence of a matched word is reported, which can be more than the
 /// engine marked — a word twice in one se'if is two stops for a reader walking
 /// with the arrow keys, and it is what every find bar does.
+///
+/// # Why it does not ask how the shemos are drawn
+///
+/// It did, and looked for the engine's words in the line as the pane draws
+/// it. The engine's word is the sefer's — `אלהים` — and the pane, by default,
+/// draws `אלקים`, so a find for a shem came back with its lines and not one
+/// place to stop on in any of them. The words are looked for in the line as
+/// the sefer has it, for the reason [`said`] gives, and the offsets are still
+/// the page's: every one of those substitutions is one letter for one letter.
 #[must_use]
 pub fn where_marked(
     sefer: &Open,
     hits: &[(girsa_corpus::segment::SegmentId, Vec<String>)],
     pointing: Pointing,
-    shemos: Shemos,
     style: girsa_cite::CiteStyle,
 ) -> Inside {
     let mut places: Vec<Found> = Vec::new();
@@ -119,8 +127,7 @@ pub fn where_marked(
         let Some(segment) = sefer.segments.get(at) else {
             continue;
         };
-        let said = crate::shemos::written(&segment.text, shemos);
-        let shown = Shown::of(&said, pointing);
+        let shown = Shown::of(&segment.text, pointing);
         let folded = fold(shown.text());
         let address = crate::sending::printed_address_in(
             &sefer.work,
@@ -574,13 +581,7 @@ mod tests {
             (id(2), vec!["שהחינו".to_string()]),
             (id(1), vec!["שהחינו".to_string(), "שהחינו".to_string()]),
         ];
-        let found = where_marked(
-            &sefer,
-            &hits,
-            Pointing::Full,
-            Shemos::AsWritten,
-            CiteStyle::HebrewFull,
-        );
+        let found = where_marked(&sefer, &hits, Pointing::Full, CiteStyle::HebrewFull);
         let at: Vec<usize> = found.places.iter().map(|p| p.at).collect();
         assert_eq!(at, [1, 2], "reading order, not rank");
         assert_eq!(found.total, 2, "the same word twice is one place");
@@ -602,6 +603,35 @@ mod tests {
     }
 
     #[test]
+    fn the_engines_word_is_found_on_a_page_that_draws_the_shem_changed() {
+        // The engine's word is the sefer's: `אלהים`. The page, by default,
+        // draws `אלקים`. Looking for the one in the other found the segment
+        // and landed on nothing — the bar said how many lines there were and
+        // had no place to stop on in any of them (FINDINGS.md F6).
+        let sefer = words();
+        let hits = vec![(sefer.segments[0].id.clone(), vec!["אלהים".to_string()])];
+        let found = where_marked(&sefer, &hits, Pointing::Full, CiteStyle::HebrewFull);
+        assert_eq!(found.total, 1);
+        // The place is the same place however the page draws the shem — one
+        // letter for one letter — and what is lit there is the word as drawn.
+        let place = &found.places[0];
+        for (shemos, drawn) in [(Shemos::AsWritten, "אלהים"), (Shemos::Changed, "אלקים")]
+        {
+            let lit: String = Shown::of(
+                &crate::shemos::written(&sefer.segments[place.at].text, shemos),
+                Pointing::Full,
+            )
+            .text()
+            .chars()
+            .skip(place.from)
+            .take(place.to - place.from)
+            .filter(|c| !girsa_hebrew::is_mark(*c))
+            .collect();
+            assert_eq!(lit, drawn, "{shemos:?}");
+        }
+    }
+
+    #[test]
     fn a_hit_on_a_segment_this_sefer_does_not_have_is_left_out() {
         // The engine answers out of an index, and an index is built from a
         // corpus that may have moved under it. A place that is not here is
@@ -617,7 +647,6 @@ mod tests {
             &sefer,
             &[(elsewhere, vec!["שהחינו".to_string()])],
             Pointing::Full,
-            Shemos::AsWritten,
             CiteStyle::HebrewFull,
         );
         assert_eq!(found.total, 0);

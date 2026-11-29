@@ -400,7 +400,7 @@ fn said_in(bar: &Bar, form: &str, scope: &Scope, size: usize) -> Result<Box<Resu
         &girsa_ref::resolve::Context::default(),
     ) {
         Answer::Segments { results, .. } => Ok(results),
-        Answer::Refused(why) => Err(why),
+        Answer::Refused(why) => Err(why.said),
         // A citation or an instrument answer cannot come back from these
         // chips; carrying them as "nothing" would be a lie about the form.
         other => Err(format!("{other:?}")),

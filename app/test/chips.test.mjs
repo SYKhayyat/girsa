@@ -24,7 +24,16 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { check, ok } from "./harness.mjs";
-import { chipName, chipSaid, noteSaid, rungSaid } from "../.tmp-test/chips.mjs";
+import {
+  chipName,
+  chipSaid,
+  instrumentSaid,
+  landingSaid,
+  nearSaid,
+  noteSaid,
+  rungSaid,
+  unpricedSaid,
+} from "../.tmp-test/chips.mjs";
 import { say } from "../.tmp-test/say.mjs";
 import { trouble } from "../.tmp-test/trouble.mjs";
 import { ROOT } from "../tools/paths.mjs";
@@ -215,6 +224,20 @@ export function run() {
     "",
   );
 
+  // One result is not *1 results*, and one of several is not *1 of them* —
+  // the terminal's sentence said the first, and these two said both.
+  for (const what of ["widened", "mistyped"]) {
+    const note = (exact, total) =>
+      noteSaid({ what, exact, total, rungs: ["endings"], tried: ["endings"], forgave: true });
+    const alone = note(0, 1);
+    ok(`${what}: a single result that was added is said, and not as a count`, alone !== "" && !/\d/u.test(alone));
+    const oneOfFive = note(4, 5);
+    ok(`${what}: one of several is one, and the several are counted`, oneOfFive.includes("5") && !oneOfFive.includes("1"));
+    ok(`${what}: which is not the sentence for two of them`, oneOfFive !== note(3, 5).replace("2", "1"));
+    const asTyped = note(1, 1);
+    ok(`${what}: a single result as typed is not called all of them`, asTyped !== "" && asTyped !== note(3, 3));
+  }
+
   const words = noteSaid({ what: "words", count: 14, named: ["תורה", "גמול"] });
   ok("an instrument's words are listed as words", words.includes("תורה") && words.includes("גמול"));
   ok("with how many there are", words.includes("14"));
@@ -230,6 +253,72 @@ export function run() {
 
   const rung = noteSaid({ what: "rung", rung: "endings" });
   ok("a rung that was clicked is named", rung.includes(say("rungEndings")));
+
+  // ── what an instrument was asked, in the window's words (F9) ──────────────
+  //
+  // The header over a gematria was `words that come to 611, as תורה does` in a
+  // Hebrew window: `Instrument::describe`, an English sentence with the
+  // reader's word inside it. The instrument crosses as what it is — a kind, a
+  // number, the letters — and the sentence is made here.
+  const LATIN = /[A-Za-z]/u;
+  const instruments = [
+    [{ what: "gematria", value: 611, of: "תורה" }, ["611", "תורה"]],
+    [{ what: "gematria", value: 613, of: null }, ["613"]],
+    [{ what: "notarikon", letters: "מקאש", at: "start" }, ["מקאש"]],
+    [{ what: "notarikon", letters: "מקאש", at: "end" }, ["מקאש"]],
+    [{ what: "atbash", typed: "בבל", becomes: "ששכ" }, ["בבל", "ששכ"]],
+    [{ what: "dilug", letters: "תורה", skips: { start: 1, end: 50 } }, ["תורה", "1", "50"]],
+  ];
+  const headers = new Set();
+  for (const [instrument, holds] of instruments) {
+    const header = instrumentSaid(instrument);
+    const name = `${instrument.what}${instrument.at ? `/${instrument.at}` : ""}${instrument.of === null ? "/number" : ""}`;
+    ok(`${name}: the header holds what was asked`, holds.every((h) => header.includes(h)));
+    ok(`${name}: and is not the engine's English`, !LATIN.test(header));
+    ok(`${name}: and leaves no hole unfilled`, !header.includes("{"));
+    headers.add(header);
+  }
+  check("each instrument is said differently", headers.size, instruments.length);
+  check("an instrument this window does not know says nothing", instrumentSaid({ what: "from-the-future" }), "");
+
+  // ── a mareh makom that is not one place (F9) ──────────────────────────────
+  const place = { said: "שבת דף לא.", reference: "girsa:bavli/shabbat/31a", id: "x", work: "bavli/shabbat" };
+  check(
+    "one place is said as the place",
+    landingSaid({ typed: "שבת לא.", candidates: 1, places: [place], near: [] }),
+    "שבת דף לא.",
+  );
+  const nowhere = landingSaid({ typed: "שבת קצט.", candidates: 0, places: [], near: [] });
+  ok("no place says what was typed", nowhere.includes("שבת קצט."));
+  ok("in the window's words", !LATIN.test(nowhere));
+  const several = landingSaid({ typed: "הלכות שבת ב", candidates: 3, places: [place, place], near: [] });
+  ok("several say how many it could be", several.includes("3") && several.includes("הלכות שבת ב"));
+  ok("which counts the ones the shelf could not rule out, not only the ones here", !several.includes("2"));
+  ok("and is a different sentence from none", several !== nowhere && !LATIN.test(several));
+
+  const notThere = nearSaid({ what: "address_not_there", work: "ברכות", address: "99a" });
+  ok("a sefer that is here without that address is named, with the address", notThere.includes("ברכות") && notThere.includes("99a"));
+  const notHere = nearSaid({ what: "not_on_the_shelf", work: "ספר החינוך" });
+  ok("a sefer that is not on the shelf is named and said not to be", notHere.includes("ספר החינוך") && notHere !== notThere);
+  ok("neither is the engine's English", !/is here|would answer/u.test(notThere + notHere));
+  check("another title is the title", nearSaid({ what: "other_title", spelling: "שבת הארץ" }), "שבת הארץ");
+  check("a near miss this window does not know says nothing", nearSaid({ what: "from-the-future" }), "");
+
+  // ── a rung that could not be counted (F12) ────────────────────────────────
+  //
+  // `Offers::refused` exists so that a missing chip is not read as *nothing
+  // down that road*. The shell sent the offers and dropped these.
+  const unpriced = unpricedSaid({
+    rung: "prefixes",
+    why: "too-many-forms: widening those words into all their forms would take 4032 exact searches",
+  });
+  ok("the rung is named in the window's words", unpriced.said.includes(say("rungPrefixes")));
+  ok("with why, which is the refusal's own sentence", unpriced.said.includes(trouble("too-many-forms: x").said));
+  ok("and the engine's sentence is kept for the hover", unpriced.detail.includes("4032"));
+  ok(
+    "the mode for a wrong letter is named as the mode",
+    unpricedSaid({ rung: "mistyped", why: "too-many-mistakes: x" }).said.includes(say("modeMistyped")),
+  );
 
   // A kind this window has not been taught is silence, and never the sentence
   // for a refusal: *nothing more to say* is true and *the action failed* is not.

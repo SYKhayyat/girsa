@@ -905,8 +905,8 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
                     "rung": offer.label,
                     "would_find": offer.count,
                 })).collect::<Vec<Value>>(),
-                "could_not_be_priced": offers.refused.iter().map(|r| json!(r.why))
-                    .chain(offers.mistyped.iter().filter_map(|m| m.as_ref().err()).map(|why| json!(why)))
+                "could_not_be_priced": offers.refused.iter().map(|r| json!(r.why.said))
+                    .chain(offers.mistyped.iter().filter_map(|m| m.as_ref().err()).map(|why| json!(why.said)))
                     .collect::<Vec<Value>>(),
                 // Not a rung: what mode='mistyped' would find for these words,
                 // on a zero. Counted and not run.
@@ -921,7 +921,7 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
             "typed": landing.typed,
             "places": landing.places.iter().map(|place| named(server, &place.run.first)).collect::<Vec<Value>>(),
         })),
-        Answer::Refused(why) => Err(why),
+        Answer::Refused(why) => Err(why.said),
     }
 }
 
@@ -1028,7 +1028,7 @@ fn resolve(server: &Server, args: &Value) -> Result<Value, String> {
     };
     let landing = match server.bar.ask(&citation, &chips, Paging::first(), &context) {
         Answer::Cited(landing) => landing,
-        Answer::Refused(why) => return Err(why),
+        Answer::Refused(why) => return Err(why.said),
         Answer::Segments { .. } => return Err("that did not read as a citation".to_string()),
     };
     let places: Vec<Value> = landing

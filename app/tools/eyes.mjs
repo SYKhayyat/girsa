@@ -1947,23 +1947,27 @@ async function main() {
     // a drawn result — the line, the button beside it, and what the button asks.
     const head = await eye.look(`(async () => {
       const chips = (mode) => [
-        { key: 'mode', choices: ['ToratEmet', 'Smart', 'Mistyped'].map((key) => ({ key, label: key, sigil: null, chosen: key === mode })) },
+        { key: 'mode', choices: ['ToratEmet', 'Smart', 'Mistyped', 'Regex', 'Citation', 'Instruments'].map((key) => ({ key, label: key, sigil: null, chosen: key === mode })) },
         { key: 'match', choices: [{ key: 'Word', label: 'the word', sigil: null, chosen: true }] },
         { key: 'together', choices: [{ key: 'Anywhere', label: 'anywhere', sigil: null, chosen: true }] },
       ];
       const page = (mode, total, note) => ({
         header: 'ENGLISH FROM THE ENGINE', note, hits: [], total, page: 1, pages: 1,
-        facets: null, chips: chips(mode), offers: [], mistyped: null, refused: null, landing: null,
+        facets: null, chips: chips(mode), offers: [], mistyped: null, unpriced: [], instrument: null,
+        refused: null, landing: null,
       });
       let mode = 'Smart';
       let zero = false;
+      // What the shell answers with on top of the page, for the cases below
+      // that are about one field of it.
+      let also = {};
       let note = { what: 'widened', exact: 2, total: 6,
                    rungs: ['prefixes', 'endings', 'spellings'], tried: ['prefixes', 'endings', 'spellings'] };
       window.asked.length = 0;
       window.shell = {
         find: (args) => args.query === '' ? page(mode, 0, null)
-          : mode === 'ToratEmet' ? { ...page('ToratEmet', zero ? 0 : 2, null), mistyped: zero ? 4 : null }
-          : page(mode, note.total ?? 1, note),
+          : mode === 'ToratEmet' ? { ...page('ToratEmet', zero ? 0 : 2, null), mistyped: zero ? 4 : null, ...also }
+          : { ...page(mode, note?.total ?? 1, note), ...also },
         find_chip: (args) => { if (args.chip === 'mode') mode = args.key; },
         find_scope: () => ({ said: '', steps: [], everything: true, seforim: 0, shelf: 0 }),
         lane_state: () => ({ state: 'off', said: null, coverage: '', model: null, may_fetch: false,
@@ -1982,6 +1986,10 @@ async function main() {
           notes: [...view.element.querySelectorAll('.find-note')].map((n) => n.textContent),
           buttons: [...view.element.querySelectorAll('.find-head .find-offer, .find-offer')].map((b) => b.textContent),
           trouble: view.element.querySelector('.find-said')?.parentElement.classList.contains('is-trouble') ?? null,
+          refused: [...view.element.querySelectorAll('.is-trouble')].map((n) => ({ said: n.textContent, hover: n.title })),
+          unpriced: [...view.element.querySelectorAll('.is-unpriced')].map((n) => ({ said: n.textContent, hover: n.title })),
+          landing: view.element.querySelector('.find-landing .find-said')?.textContent ?? null,
+          near: [...view.element.querySelectorAll('.find-near')].map((n) => n.textContent),
         };
       };
       await view.showPhrase(() => {}, 'אמר');
@@ -2026,8 +2034,41 @@ async function main() {
       [...view.element.querySelectorAll('.find-offer')].find((b) => b.textContent.includes('אולי טעיתי באות'))?.click();
       const taken = await drawn();
       const took = window.asked.map((a) => a.cmd + (a.cmd === 'find_chip' ? ':' + a.args.chip + '=' + a.args.key : ''));
+
+      // A literal zero with a rung the ladder could not count (F12), the way
+      // the shell sends one: the rung by name, and a refusal with its name on.
+      mode = 'ToratEmet';
+      zero = true;
+      also = { unpriced: [{ rung: 'proximity', why: 'too-many-words: 7 words is too many to check in any order (the limit is 5)' }] };
+      await view.showPhrase(() => {}, 'אמר רבי');
+      const unpriced = await drawn();
+      zero = false;
+
+      // The engine declining (F15): its name in front, its sentence after.
+      mode = 'Smart';
+      note = null;
+      also = { refused: 'too-many-forms: widening those words into all their forms would take 4032 exact searches (the limit is 1024)' };
+      await view.showPhrase(() => {}, 'אמר רבי אליעזר');
+      const declined = await drawn();
+
+      // The three modes whose header was the engine's (F9).
+      mode = 'Regex';
+      also = {};
+      await view.showPhrase(() => {}, 'קד.*');
+      const regex = await drawn();
+      mode = 'Instruments';
+      also = { instrument: { what: 'gematria', value: 611, of: 'תורה' } };
+      await view.showPhrase(() => {}, 'תורה');
+      const instrument = await drawn();
+      mode = 'Citation';
+      also = { landing: { typed: 'ברכות צט.', candidates: 0, places: [],
+                          near: [{ what: 'address_not_there', work: 'ברכות', address: '99a' },
+                                 { what: 'not_on_the_shelf', work: 'ספר החינוך' }] } };
+      await view.showPhrase(() => {}, 'ברכות צט.');
+      const citation = await drawn();
       view.element.remove();
-      return { smart, same, words, scan, mistyped, literal, asked, clicked: Boolean(exact), offered, taken, took };
+      return { smart, same, words, scan, mistyped, literal, asked, clicked: Boolean(exact), offered, taken, took,
+               unpriced, declined, regex, instrument, citation };
     })()`);
 
     const failedSentence = "הפעולה נכשלה";
@@ -2096,6 +2137,53 @@ async function main() {
         head.asked[1] === "find" &&
         head.literal.notes.length === 0,
       JSON.stringify({ asked: head.asked, literal: head.literal }),
+    );
+    seen(
+      "a rung that could not be counted is named, with why, and the engine's sentence on the hover",
+      head.unpriced.unpriced.length === 1 &&
+        head.unpriced.unpriced[0].said.includes("בכל הקטע") &&
+        head.unpriced.unpriced[0].said.includes("יותר מדי מילים") &&
+        head.unpriced.unpriced[0].hover.includes("the limit is 5"),
+      JSON.stringify(head.unpriced.unpriced),
+    );
+    seen(
+      "the engine declining is said in the window's words and is not *the action failed*",
+      head.declined.refused.length === 1 &&
+        head.declined.refused[0].said.includes("קצר את השאלה") &&
+        !head.declined.refused[0].said.includes(failedSentence) &&
+        !/[A-Za-z]/.test(head.declined.refused[0].said) &&
+        head.declined.refused[0].hover.includes("4032"),
+      JSON.stringify(head.declined.refused),
+    );
+    seen(
+      "a pattern's header is the pattern and the mode's name, not the engine's English",
+      head.regex.said !== null &&
+        head.regex.said.includes("קד.*") &&
+        head.regex.said.includes("תבנית") &&
+        !head.regex.said.includes("ENGLISH"),
+      JSON.stringify(head.regex.said),
+    );
+    seen(
+      "an instrument's header is what it added up",
+      head.instrument.said !== null &&
+        head.instrument.said.includes("611") &&
+        head.instrument.said.includes("תורה") &&
+        !/[A-Za-z]/.test(head.instrument.said),
+      JSON.stringify(head.instrument.said),
+    );
+    seen(
+      "a mareh makom that is no place says so, and what it nearly was, in the window's words",
+      head.citation.said !== null &&
+        head.citation.said.includes("מראה מקום") &&
+        !head.citation.said.includes("ENGLISH") &&
+        head.citation.landing !== null &&
+        head.citation.landing.includes("ברכות צט.") &&
+        !/[A-Za-z]/.test(head.citation.landing) &&
+        head.citation.near.length === 2 &&
+        head.citation.near[0].includes("99a") &&
+        head.citation.near[1].includes("ספר החינוך") &&
+        !head.citation.near.some((n) => /is here|would answer/.test(n)),
+      JSON.stringify(head.citation),
     );
   } finally {
     // **Close the browser that is actually listening**, not only the process

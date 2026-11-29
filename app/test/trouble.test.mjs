@@ -8,6 +8,9 @@
 
 import { check, ok, notOk } from "./harness.mjs";
 import { codeOf, trouble, raw } from "../.tmp-test/trouble.mjs";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { ROOT } from "../tools/paths.mjs";
 
 const LATIN = /[A-Za-z]/;
 
@@ -144,6 +147,38 @@ export async function run() {
     trouble("The system cannot find the file specified. (os error 2)", "send_to_ksav").said.includes(
       "אינו נמצא",
     ),
+  );
+
+  // ── and the search engine's own refusals ──────────────────────────────────
+  //
+  // *"The index folds final letters, so `ך` in `מלך` can never match — write
+  // `כ`."* The engine declines carefully and says what to type instead, and
+  // every one of those arrived here as a sentence with no name on it — so it
+  // fell through to *the action failed*, with the advice on a hover, in
+  // English. Each has a name now (`girsa_search::refusal::Why::name`), and the
+  // list is read off the Rust rather than typed again here, so that the next
+  // refusal the engine learns to make is a red line in this file until the
+  // window has a sentence for it.
+  const engine = readFileSync(path.join(ROOT, "crates", "girsa-search", "src", "refusal.rs"), "utf8");
+  const named = [...engine.matchAll(/^\s+Self::\w+ => "([a-z-]+)",$/gmu)].map((m) => m[1]);
+  ok("the engine's refusals are named, and the names were found", named.length >= 15, `${named.length}`);
+  const nobodyKnows = trouble("something nobody has ever seen before", "general").said;
+  const said = new Map();
+  for (const name of named) {
+    const t = trouble(`${name}: whatever the engine said about it`, "general");
+    check(`${name} is read by its name`, codeOf(t.detail), name);
+    ok(`${name} has a sentence of its own, and it is not *the action failed*`, t.said !== nobodyKnows);
+    ok(`${name} says what to do, so nothing is left to the hover`, !t.said.includes("{"));
+    said.set(t.said, [...(said.get(t.said) ?? []), name]);
+  }
+  check(
+    "and no two of them are told to the reader in the same words",
+    [...said.values()].filter((names) => names.length > 1),
+    [],
+  );
+  ok(
+    "a pattern with a final letter in it is told which letter to write",
+    trouble("pattern-has-final: the index folds final letters", "general").said.includes("כ"),
   );
 
   // A colon in somebody else's message is not a code.

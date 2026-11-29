@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 use girsa_corpus::import;
 use girsa_corpus::work::{Source, Work};
 use girsa_ref::resolve::Context;
-use girsa_search::bar::{Answer, Bar, Results};
+use girsa_search::bar::{Answer, Bar, Results, Why};
 use girsa_search::chips::{Chips, Skips, Sounding};
 use girsa_search::facets::Catalogue;
 use girsa_search::index::{BuildReport, Paging, SearchIndex};
@@ -194,9 +194,125 @@ fn results(answer: Answer) -> Box<Results> {
 
 fn refusal(answer: Answer) -> String {
     match answer {
-        Answer::Refused(why) => why,
+        Answer::Refused(refusal) => refusal.said,
         other => panic!("expected a refusal, got {other:?}"),
     }
+}
+
+fn why(answer: Answer) -> Why {
+    match answer {
+        Answer::Refused(refusal) => refusal.why,
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+/// Every refusal this engine writes has a name on it.
+///
+/// A refusal was a `String`: the sentence, in English, and nothing else. That
+/// is all a terminal wants. The window has its own language and its own words,
+/// and was handed the sentence — which it could only give to the function that
+/// names refusals by the code in front of them, and these had none. So *"the
+/// index folds final letters, so `ך` can never match — write `כ`"*, which is
+/// as careful as a refusal gets, was drawn as *the action failed* with the
+/// advice on a hover (FINDINGS.md F15).
+///
+/// One case for each, reached the way a reader reaches it: by typing.
+#[test]
+fn every_refusal_the_bar_writes_has_a_name() {
+    let shelf = Shelf::new("girsa-f15-named");
+    let bar = shelf.bar();
+
+    let regex = Chips {
+        mode: Mode::Regex,
+        ..Chips::default()
+    };
+    assert_eq!(why(ask(&bar, "קָדַשׁ", &regex)), Why::PatternHasMarks);
+    assert_eq!(why(ask(&bar, "מלך", &regex)), Why::PatternHasFinal);
+    assert_eq!(why(ask(&bar, "^קדש$", &regex)), Why::PatternAnchored);
+    let many = "ק.* ".repeat(girsa_search::regex_mode::MOST_PATTERNS + 1);
+    assert_eq!(why(ask(&bar, many.trim(), &regex)), Why::TooManyPatterns);
+    let long = "ק".repeat(girsa_search::regex_mode::MOST_PATTERN_CHARS + 1);
+    assert_eq!(why(ask(&bar, &long, &regex)), Why::PatternTooLong);
+    // Not one of this engine's sentences — the regex compiler's — and still
+    // this engine's refusal: it is the one that would not run it.
+    assert_eq!(why(ask(&bar, "קד(ש", &regex)), Why::PatternWillNotCompile);
+    let near = Chips {
+        together: Together::Near { words: 5 },
+        ..regex.clone()
+    };
+    assert_eq!(why(ask(&bar, "קד.* של.*", &near)), Why::PatternNear);
+
+    let gematria = Chips {
+        mode: Mode::Instruments,
+        sounding: Sounding::Gematria,
+        ..Chips::default()
+    };
+    assert_eq!(why(ask(&bar, "abc", &gematria)), Why::NotLetters);
+
+    let dilug = Chips {
+        mode: Mode::Instruments,
+        sounding: Sounding::Dilug,
+        skips: Skips { from: 1, to: 4 },
+        ..Chips::default()
+    };
+    assert_eq!(why(ask(&bar, "תורה", &dilug)), Why::NeedsASefer);
+    let in_one = |from, to| Chips {
+        scope: Scope::everything().only(["bavli/berakhot".to_string()], "ברכות"),
+        skips: Skips { from, to },
+        ..dilug.clone()
+    };
+    assert_eq!(why(ask(&bar, "תורה", &in_one(0, 4))), Why::SkipZero);
+    assert_eq!(why(ask(&bar, "תורה", &in_one(50, 10))), Why::SkipBackwards);
+
+    // A long phrase is more exact searches than the ceiling under Smart, where
+    // a word is three or four alternatives, and under Mistyped, where it is
+    // two; each is told what to do about *its* mode.
+    let long_phrase = "אמר רבי אליעזר שלש משמרות הוי הלילה ועל משמר ומשמר יושב הקדוש ברוך";
+    let smart = Chips {
+        mode: Mode::Smart,
+        together: Together::Phrase,
+        ..Chips::default()
+    };
+    assert_eq!(why(ask(&bar, long_phrase, &smart)), Why::TooManyForms);
+    let mistyped = Chips {
+        mode: Mode::Mistyped,
+        ..smart.clone()
+    };
+    assert_eq!(why(ask(&bar, long_phrase, &mistyped)), Why::TooManyMistakes);
+
+    // Words *near* each other are tried in every order, and seven have more
+    // orders than are tried.
+    let near_words = Chips {
+        together: Together::Near { words: 3 },
+        ..Chips::default()
+    };
+    assert_eq!(
+        why(ask(
+            &bar,
+            "אמר רבי אליעזר שלש משמרות הוי הלילה",
+            &near_words
+        )),
+        Why::TooManyWords
+    );
+    assert_eq!(
+        why(ask(
+            &bar,
+            "תורה",
+            &in_one(1, girsa_search::instruments::MOST_SKIP + 1)
+        )),
+        Why::SkipTooLong
+    );
+
+    // A sigil and nothing after it: the chip was set and no question asked.
+    assert_eq!(why(ask(&bar, "  ", &Chips::default())), Why::NothingAsked);
+
+    // And the sentence is still the sentence, for the terminal that prints it.
+    let refused = ask(&bar, "מלך", &regex);
+    let Answer::Refused(refusal) = &refused else {
+        panic!("expected a refusal, got {refused:?}");
+    };
+    assert_eq!(refusal.to_string(), refusal.said);
+    assert!(refusal.said.contains("write `כ`"), "{}", refusal.said);
 }
 
 // ── Regex ───────────────────────────────────────────────────────────────────
@@ -621,6 +737,75 @@ fn a_gematria_finds_the_words_of_the_corpus_that_come_to_the_number() {
     // And the highlight lands on the word it added up, not on the number.
     let marks = results.marker.marks(&results.hits[0]);
     assert!(!marks.is_empty(), "the word is marked in the line");
+}
+
+#[test]
+fn an_instrument_is_handed_on_as_what_it_is_and_not_only_as_a_sentence() {
+    // The line over an instrument's results was `Instrument::describe` —
+    // *"words that come to 611, as תורה does"* — and a window in Hebrew showed
+    // it as it came (FINDINGS.md F9). What it is goes with the results now,
+    // and serializes as a kind and its parts, for a reader that says it itself.
+    let shelf = Shelf::new("girsa-f9-instrument");
+    let bar = shelf.bar();
+    let asked = |typed: &str, chips: &Chips| {
+        let results = results(ask(&bar, typed, chips));
+        serde_json::to_value(
+            results
+                .instrument
+                .as_ref()
+                .expect("the instrument that answered"),
+        )
+        .expect("it serializes")
+    };
+
+    let gematria = Chips {
+        mode: Mode::Instruments,
+        sounding: Sounding::Gematria,
+        ..Chips::default()
+    };
+    assert_eq!(
+        asked("תורה", &gematria),
+        serde_json::json!({"what": "gematria", "value": 611, "of": "תורה"})
+    );
+    assert_eq!(
+        asked("611", &gematria),
+        serde_json::json!({"what": "gematria", "value": 611, "of": null})
+    );
+
+    let atbash = Chips {
+        sounding: Sounding::Atbash,
+        ..gematria.clone()
+    };
+    let said = asked("בבל", &atbash);
+    assert_eq!(said["what"], "atbash");
+    assert_eq!(said["typed"], "בבל");
+    assert_eq!(said["becomes"], "ששכ");
+
+    // The two that are read off the text carry it as well.
+    let in_one = Scope::everything().only(["bavli/berakhot".to_string()], "ברכות");
+    let dilug = Chips {
+        sounding: Sounding::Dilug,
+        skips: Skips { from: 1, to: 4 },
+        scope: in_one.clone(),
+        ..gematria.clone()
+    };
+    assert_eq!(
+        asked("אמת", &dilug),
+        serde_json::json!({"what": "dilug", "letters": "אמת", "skips": {"start": 1, "end": 4}})
+    );
+    let sofei = Chips {
+        sounding: Sounding::Sofei,
+        scope: in_one,
+        ..gematria.clone()
+    };
+    let said = asked("אמת", &sofei);
+    assert_eq!(said["what"], "notarikon");
+    assert_eq!(said["at"], "end");
+
+    // And a search that is not an instrument's has none.
+    assert!(results(ask(&bar, "אמר", &Chips::default()))
+        .instrument
+        .is_none());
 }
 
 #[test]

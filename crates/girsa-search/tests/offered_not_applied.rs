@@ -133,7 +133,7 @@ fn a_zero_result_query_is_offered_the_ladder_with_counts_computed_up_front() {
         .find(|o| o.rung == Rung::Forms(VariantKind::PrefixPeeled))
         .expect("an offer to peel prefixes");
     assert_eq!(prefixes.count, 1, "one line, counted before any click");
-    assert_eq!(prefixes.label, "other forms");
+    assert_eq!(prefixes.label, "other prefixes");
 }
 
 #[test]
@@ -585,7 +585,7 @@ fn a_rung_whose_count_cannot_be_worked_out_is_named_rather_than_dropped() {
         "expected at least one rung to be refused with a reason"
     );
     for refusal in &offers.refused {
-        assert!(!refusal.why.is_empty());
+        assert!(!refusal.why.said.is_empty());
         assert!(offers.offers.iter().all(|o| o.rung != refusal.rung));
     }
 }
