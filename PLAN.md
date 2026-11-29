@@ -183,6 +183,35 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   checks in a browser. Still narrower than it sounds, and in
   `docs/record/the-shelf-and-the-search.md`: a place is a line, the seforim are
   in slug order, and only the keyboard opens it.
+- [~] #44 a sefer opens with the mefarshim you keep for its shelf — the
+  *Gedolah desk*. Columns that follow a base text, several at once, and a line
+  that says *nothing here* were already in the tree; what the issue is named
+  for was not: **it did not remember**, so Gemara with Rashi and Tosfos was
+  built again on every masechta. Now the columns beside a sefer can be kept for
+  any shelf it stands on (`girsa_app::gedolah`, `personal/mefarshim.json`), and
+  a sefer on that shelf opens with them.
+  **A class is a commentator** — `girsa_corpus::commentator::key_of`, the
+  register's own key, so `רש"י` and `רש״י` are one man and nothing is matched
+  on a title — looked up on each sefer among what the corpus places *on* it.
+  **A corpus is a shelf**, nearest first, so Shas and Tanach differ and so may
+  one seder; no list of which categories are a corpus was typed.
+  **Greyed, not deleted**, in the two places it means something here: a
+  commentator with nothing on *this sefer* is a struck chip on the strip over
+  the columns and **stays kept** when the reader keeps again from there, and a
+  column with nothing on *this line* stays put and dims.
+  A tab keeps its own copy of what it was opened with, and a sefer already open
+  is gone to rather than re-opened with columns the reader shut.
+  Four mutation-table rows, each broken by hand and seen red; the window half
+  is held in a browser against a pretend shell, and seven of those checks go
+  red with the strip and the pane broken.
+  **Left, and why the box is not ticked**: the issue's clause that the chosen
+  set *rides in the Source Packet* is a field on a cross-repository contract —
+  STOP AND ASK (BUILDER.md §0.1) — and was not made. Its item 5 (nikud, theme,
+  fonts as toggles of the desk) was already window-wide settings and was not
+  touched. A mefaresh with no author in the catalogue cannot be kept.
+  **Not verified**: the Tauri window was not opened, and the classes have met
+  the fixture shelf only — how a real catalogue's authors group is unmeasured.
+  The word *desk* is taken (`Session::desks`), so the code says `gedolah`.
 - [~] #46 the authors the corpus names, as people. **Register landed**
   (`girsa_corpus::commentator`, MCP `commentator` / `commentators`): key is
   `girsa_hebrew::normalize` so `רמב״ם` and `רמב"ם` are one man and `רמב״ן` is not,

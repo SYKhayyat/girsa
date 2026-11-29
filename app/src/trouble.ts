@@ -100,6 +100,7 @@ export type Doing =
   // name because its commonest failure is the engine's refusal to change the
   // arrangement, and the button's whole job is to change it.
   | "follow"
+  | "keep_mefarshim"
   | "general";
 
 export interface Trouble {
@@ -146,6 +147,7 @@ const DOING: Record<Doing, () => string> = {
   close_tab: () => say("doingCloseTab"),
   theme: () => say("doingTheme"),
   follow: () => say("doingFollow"),
+  keep_mefarshim: () => say("doingKeepMefarshim"),
   general: () => say("doingSomething"),
 };
 
@@ -215,6 +217,11 @@ const CODED: Record<string, (doing: string) => string> = {
   // Not a failure either, and not the same step: the reader did highlight
   // something, and it was a phrase where one word is what a concordance counts.
   "not-one-word": () => say("codeNotOneWord"),
+  // Not a failure: the reader asked to keep the mefarshim beside a sefer for
+  // its shelf and there is none there that can be found again on the next
+  // sefer. The strip does not offer the button then; this is what a click on
+  // a strip that has gone stale meets.
+  "nothing-to-keep": () => say("codeNothingToKeep"),
   offline: () => say("codeOffline"),
   // Not a failure and not a note: a **stop**, on the one write in the drawer
   // that can destroy a document the reader does not have open. The window

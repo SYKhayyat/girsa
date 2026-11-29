@@ -17,6 +17,7 @@ import {
   whenFilesRead,
   type AppState,
   type Asked,
+  type GedolahView,
   type Luach,
   type MarkRow,
   type Mefarshim,
@@ -31,6 +32,7 @@ import {
   type Unread,
 } from "./api.ts";
 import { FixBox } from "./fix.ts";
+import { strip } from "./gedolah.ts";
 import { build } from "./layout.ts";
 import { ChainView } from "./chainview.ts";
 import { TocView } from "./tocview.ts";
@@ -649,6 +651,10 @@ async function draw(): Promise<void> {
     return;
   }
 
+  // The mefarshim beside the sefer, and the shelf they are kept for (#44).
+  // Over the columns it is about, and only where Rust has something to say.
+  if (state.gedolah) chrome.append(mefarshimStrip(state.gedolah));
+
   const { root: boxes, slots } = build(open.layout, state.share_bounds, {
     onRatio: (split, ratio) => void api.setRatio(split, ratio),
     // Both redraw, because both change the shape of the tree and the tree is
@@ -854,6 +860,43 @@ async function openMefarshim(id: PaneId): Promise<void> {
     },
     tick: (work, on) => void tickMefaresh(slug, work, on),
     pair: (work, on) => void pairAlongside(slug, work, on),
+  });
+}
+
+/**
+ * The strip over the columns: who is beside the sefer, and the shelf they are
+ * kept for (#44).
+ *
+ * Everything on it comes from `state.gedolah`, and everything it does is one
+ * command and a `reload` — the strip is redrawn from what Rust says the tab is
+ * now, rather than patched to what this function expects it to have become.
+ */
+function mefarshimStrip(view: GedolahView): HTMLElement {
+  const shelfSaid = (key: string): string =>
+    view.shelves.find((shelf) => shelf.key === key)?.title ?? key;
+  return strip(view, {
+    open: (works) => openBeside(view.base, works),
+    keep: async (shelf) => {
+      try {
+        await api.keepMefarshim(shelf);
+        announce(fill("gedolahKept", { shelf: shelfSaid(shelf) }), false);
+      } catch (e) {
+        const t = trouble(e, "keep_mefarshim");
+        announce(t.said, true, t.detail);
+      }
+      await reload();
+    },
+    forget: async (shelf) => {
+      try {
+        await api.forgetMefarshim(shelf);
+        announce(fill("gedolahForgot", { shelf: shelfSaid(shelf) }), false);
+      } catch (e) {
+        const t = trouble(e, "keep_mefarshim");
+        announce(t.said, true, t.detail);
+      }
+      await reload();
+    },
+    titleOf,
   });
 }
 

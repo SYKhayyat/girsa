@@ -193,10 +193,7 @@ impl Register {
                 continue;
             }
             let written_name = work.author.as_deref().map(str::trim).unwrap_or_default();
-            let named = (!written_name.is_empty())
-                .then(|| girsa_hebrew::normalize(written_name))
-                .filter(|key| !key.is_empty());
-            let Some(key) = named else {
+            let Some(key) = key_of(work) else {
                 anonymous += 1;
                 for base in &work.commentary_on {
                     *anonymous_on.entry(base.slug.clone()).or_default() += 1;
@@ -401,12 +398,31 @@ fn only_one(counts: &BTreeMap<String, usize>) -> Option<String> {
     }
 }
 
+/// The name a work is filed under in the register: its author, normalized.
+///
+/// `None` is a work the catalogue carries with no author, or with one that
+/// normalizes to nothing. Public because the question is asked from outside
+/// the register too — a desk that keeps *Rashi* for a whole shelf
+/// (`girsa_app::gedolah`) has to mean the same man the register means, and a
+/// second spelling of this rule would be a second idea of who is one person.
+#[must_use]
+pub fn key_of(work: &Work) -> Option<String> {
+    let written = work.author.as_deref().map(str::trim).unwrap_or_default();
+    (!written.is_empty())
+        .then(|| girsa_hebrew::normalize(written))
+        .filter(|key| !key.is_empty())
+}
+
 /// `Rashi on Berakhot` → `Rashi`, and `None` for a title that is not that shape.
 ///
 /// The cataloguer's English for a commentary is `<name> on <base>`; a base text's
 /// own title has no ` on ` and yields nothing, which is right — this register only
 /// reads commentaries anyway.
-fn en_stem(title: &str) -> Option<String> {
+///
+/// Public for the same reason [`key_of`] is: a desk names a class in English by
+/// the sefer it was kept from, and that has to be the stem this register reads.
+#[must_use]
+pub fn en_stem(title: &str) -> Option<String> {
     let (stem, _) = title.split_once(" on ")?;
     let stem = stem.trim();
     (!stem.is_empty()).then(|| stem.to_string())

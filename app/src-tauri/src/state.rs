@@ -101,6 +101,14 @@ pub(crate) struct State {
     pub(crate) personal: PathBuf,
     pub(crate) session: Session,
     pub(crate) session_path: PathBuf,
+    /// The mefarshim the reader keeps for each shelf (#44) —
+    /// `personal/mefarshim.json`, read once when the window opens.
+    ///
+    /// Held, because it is asked on every redraw: `state` says which shelves
+    /// above the sefer being read have any kept, and opening a sefer asks
+    /// whether it opens with columns. `girsa_app::gedolah::keep` and `forget`
+    /// write the file before they change this, so the two cannot disagree.
+    pub(crate) kept: girsa_app::gedolah::Profiles,
     /// The loopback desk (W16). Held because dropping it withdraws the endpoint
     /// file — which is exactly how presence stops being reported the moment
     /// this application stops.

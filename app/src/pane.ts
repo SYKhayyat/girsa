@@ -1195,6 +1195,12 @@ export class PaneView {
   /** Move this pane because the pane it follows moved. */
   goTo(place: Place, relation: Relation): void {
     this.note.className = "pane-note";
+    // **Greyed in place** (#44). The column stays exactly where it was — see
+    // below for why it does not slide to the nearest comment — and that left
+    // a mefaresh's last comment sitting at full strength beside a line it
+    // does not speak on, with two small words in the header to say so. The
+    // text is still there to read; it no longer looks like the answer.
+    this.element.classList.toggle("is-nothing-here", place.kind === "no_place");
     if (place.kind === "unrelated") {
       // Nothing joins these two seforim, so there is no place to go to — and
       // the column used to sit still and say nothing at all, which is what a

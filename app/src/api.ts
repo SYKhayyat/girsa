@@ -719,6 +719,14 @@ export interface Tab {
   layout: Layout;
   panes: Pane[];
   focused: PaneId;
+  /** What this tab was opened with, when it opened with the mefarshim kept
+   * for a shelf (#44) — `girsa_app::workspace::Gedolah`. The window does not
+   * read it: how each class stands is `AppState.gedolah`, worked out in Rust. */
+  gedolah?: {
+    base: PaneId;
+    shelf: string;
+    classes: { key: string; name: string; en_name?: string; works: string[] }[];
+  };
 }
 
 export interface Workspace {
@@ -978,6 +986,48 @@ export interface Luach {
   tomorrow: Limud[];
 }
 
+/** How one commentator stands in the tab being read —
+ * `girsa_app::workspace::Standing`. `absent` is *he has nothing on this
+ * sefer*, which is said and not left out. */
+export type ColumnStanding = "open" | "shut" | "absent";
+
+/** A shelf the sefer being read stands on — somewhere its mefarshim could be
+ * kept for. */
+export interface GedolahShelf {
+  key: string;
+  title: string;
+  /** Whether any are kept for it now. */
+  kept: boolean;
+}
+
+/** One commentator beside the sefer being read. */
+export interface GedolahClass {
+  class: string;
+  name: string;
+  en_name: string | null;
+  /** His seforim on this sefer; none where he is `absent`. */
+  works: string[];
+  standing: ColumnStanding;
+  /** Whether he is one of those the tab was opened with. */
+  kept: boolean;
+}
+
+/** A base text and the mefarshim beside it, and where they could be kept
+ * (#44). Everything in it is decided in `girsa_app::gedolah`; `gedolah.ts`
+ * draws it. */
+export interface GedolahView {
+  base: PaneId;
+  /** The shelf this tab was opened from; `null` for columns nobody has kept. */
+  kept: GedolahShelf | null;
+  classes: GedolahClass[];
+  /** Mefarshim open here that the catalogue names no author for, by slug. */
+  unnamed: string[];
+  /** The shelves the base stands on, nearest first. */
+  shelves: GedolahShelf[];
+  /** How many commentators keeping would keep; nought is nothing to keep. */
+  keeps: number;
+}
+
 export interface AppState {
   workspace: Workspace;
   pointing: Pointing;
@@ -1020,6 +1070,8 @@ export interface AppState {
   fixes: number;
   /** How many OCR candidates are waiting to be looked at. */
   suspects: number;
+  /** The sefer being read and the mefarshim beside it, where there are any. */
+  gedolah: GedolahView | null;
 }
 
 /**
@@ -1502,6 +1554,13 @@ export const api = {
   /** Move a tab along the strip. `to` is where it lands after being taken out. */
   moveTab: (from: number, to: number) => call<boolean>("move_tab", { from, to }),
   setPointing: (pointing: Pointing) => call<void>("set_pointing", { pointing }),
+  /** Keep the mefarshim open beside the sefer being read, for one of the
+   * shelves it stands on (#44). What is kept, and every refusal, is
+   * `girsa_app::gedolah::keep`; the result is read off `state`. */
+  keepMefarshim: (shelf: string) => call<void>("keep_mefarshim", { shelf }),
+  /** Stop keeping any for a shelf. Answers whether it had any; the columns
+   * that are open stay open. */
+  forgetMefarshim: (shelf: string) => call<boolean>("forget_mefarshim", { shelf }),
   setShemos: (shemos: Shemos) => call<void>("set_shemos", { shemos }),
   /** **The window says which day, and what time it is.** `std::time` knows
    * seconds since 1970 and nothing about this machine's timezone; `new Date()`
@@ -2240,6 +2299,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       showing: "fixed",
       fixes: 0,
       suspects: 0,
+      gedolah: null,
       // Coded, like every refusal Rust sends, so the window says it in Hebrew
       // and keeps this sentence on the hover — a browser with no fixtures is a
       // window with no shelf, and the developer's instruction is the detail.
@@ -2672,6 +2732,12 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     // keep the sefer and the place, which is what they had before.
     case "link_words":
       return [] as T;
+    // What is kept for a shelf is a file in your own layer, and there is no
+    // layer out here. Refused out loud: a button that appeared to keep them
+    // would be the browser build teaching whoever is looking that it works.
+    case "keep_mefarshim":
+    case "forget_mefarshim":
+      throw new Error("keeping mefarshim for a shelf is the shell's");
     // An arrangement is a thing the session holds and there is no session out
     // here — the browser build's workspace is a fixture. An empty list is the
     // honest answer: no desks have been named, because none can be.

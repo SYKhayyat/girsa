@@ -1499,6 +1499,133 @@ pub struct HitRow {
     pub marked: Vec<String>,
 }
 
+/// One shelf above the sefer a gedolah is built round — somewhere its columns
+/// could be kept for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GedolahShelf {
+    pub key: String,
+    /// What the bookcase calls it — [`crate::taxonomy::shelf_title`], the one
+    /// rule for naming a shelf.
+    pub title: String,
+    /// Whether any classes are kept for it now.
+    pub kept: bool,
+}
+
+/// One commentator on a gedolah, as the strip over the columns draws him.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GedolahClass {
+    pub class: String,
+    pub name: String,
+    pub en_name: Option<String>,
+    /// His seforim on this base. Empty where he has none.
+    pub works: Vec<String>,
+    /// `open`, `shut` or `absent` — [`crate::workspace::Standing`]. Worked out
+    /// here because *is this column open* is a question about the layout, and
+    /// the window was not going to be the second place that answers it.
+    pub standing: crate::workspace::Standing,
+    /// Whether he is one of the classes this gedolah was opened with. `false` is
+    /// a column the reader opened since, or one on a tab nobody has kept.
+    pub kept: bool,
+}
+
+/// The gedolah in front of the reader: a base text, the commentators beside it,
+/// and where they could be kept (#44).
+///
+/// Sent with [`Opening`] and worked out for the tab being read, because the
+/// strip it draws changes with every column opened or shut and the window
+/// already asks for the state after each of those.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GedolahView {
+    pub base: crate::PaneId,
+    /// The shelf this tab was opened from, when it was opened as a gedolah.
+    /// `None` is columns a reader built by hand and has not kept.
+    pub kept: Option<GedolahShelf>,
+    pub classes: Vec<GedolahClass>,
+    /// Columns that are mefarshim on the base and name no author, by slug.
+    /// They cannot be kept for a shelf — see [`crate::gedolah`] — and the strip
+    /// says so rather than letting *keep* quietly leave them behind.
+    pub unnamed: Vec<String>,
+    /// The shelves the base stands on, nearest first.
+    pub shelves: Vec<GedolahShelf>,
+    /// How many commentators keeping would keep. Nought is *there is nothing
+    /// here to keep* — and it is [`crate::gedolah::keeping`]'s count, so the
+    /// button is offered exactly where the command behind it would not refuse.
+    pub keeps: usize,
+}
+
+impl GedolahView {
+    /// What there is to say about one tab, or `None` where there is nothing:
+    /// a tab that is not a gedolah and has no mefaresh open beside its base.
+    #[must_use]
+    pub fn of(
+        tab: &crate::Tab,
+        shelf: &crate::shelf::Shelf,
+        profiles: &crate::gedolah::Profiles,
+    ) -> Option<Self> {
+        let base = tab.base()?;
+        let base_slug = tab.pane(base)?.slug.as_str();
+        let row = |key: &str| GedolahShelf {
+            key: key.to_string(),
+            title: crate::taxonomy::shelf_title(key, shelf.arrangement(), shelf.shipped()),
+            kept: profiles.of.contains_key(key),
+        };
+        let mut classes: Vec<GedolahClass> = tab
+            .gedolah
+            .iter()
+            .flat_map(|gedolah| &gedolah.classes)
+            .map(|class| GedolahClass {
+                class: class.key.clone(),
+                name: class.name.clone(),
+                en_name: class.en_name.clone(),
+                works: class.works.clone(),
+                standing: tab.standing(class),
+                kept: true,
+            })
+            .collect();
+        let mut unnamed = Vec::new();
+        for column in crate::gedolah::columns(tab, shelf) {
+            let Some(key) = column.class else {
+                unnamed.push(column.slug);
+                continue;
+            };
+            if let Some(known) = classes.iter_mut().find(|class| class.class == key) {
+                // A second sefer of a man already on the gedolah — opened since,
+                // or one the shelf gained. It is his column, not a new class.
+                if !known.works.contains(&column.slug) {
+                    known.works.push(column.slug);
+                    known.standing = crate::workspace::Standing::Open;
+                }
+                continue;
+            }
+            let Some((name, en_name)) = shelf.work(&column.slug).map(crate::gedolah::named) else {
+                continue;
+            };
+            classes.push(GedolahClass {
+                class: key,
+                name,
+                en_name,
+                works: vec![column.slug],
+                standing: crate::workspace::Standing::Open,
+                kept: false,
+            });
+        }
+        if tab.gedolah.is_none() && classes.is_empty() && unnamed.is_empty() {
+            return None;
+        }
+        Some(Self {
+            base,
+            kept: tab.gedolah.as_ref().map(|gedolah| row(&gedolah.shelf)),
+            classes,
+            unnamed,
+            shelves: crate::gedolah::shelves_above(shelf, base_slug)
+                .iter()
+                .map(|key| row(key))
+                .collect(),
+            keeps: crate::gedolah::keeping(tab, shelf).kept.len(),
+        })
+    }
+}
+
 /// What the window is holding when it opens, and after anything that changes
 /// the shape of it.
 ///
@@ -1542,6 +1669,9 @@ pub struct Opening {
     pub fixes: usize,
     /// How many candidates are waiting in the OCR queue.
     pub suspects: usize,
+    /// The base text and its mefarshim in the tab being read, where there
+    /// are any to keep for a shelf (#44).
+    pub gedolah: Option<GedolahView>,
 }
 
 /// The siman's title at the head of this segment, if it carries one.

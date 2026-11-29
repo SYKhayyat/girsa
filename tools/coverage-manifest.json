@@ -4,13 +4,18 @@
     {
       "name": "girsa-plain",
       "what": "plaintext reading and normalization",
-      "tests": ["crates/girsa-plain/src/lib.rs"],
+      "tests": [
+        "crates/girsa-plain/src/lib.rs"
+      ],
       "note": "unit-tested inside the crate"
     },
     {
       "name": "girsa-personal",
       "what": "the personal layer: append-only logs, tombstones, compaction, six stores",
-      "tests": ["crates/girsa-personal/src/log.rs", "crates/girsa-personal/src/store.rs"],
+      "tests": [
+        "crates/girsa-personal/src/log.rs",
+        "crates/girsa-personal/src/store.rs"
+      ],
       "note": "unit-tested inside the crate, including the durability findings M2/M3"
     },
     {
@@ -66,13 +71,19 @@
     {
       "name": "girsa-fix",
       "what": "corrections and their application",
-      "tests": ["crates/girsa-fix/tests", "crates/girsa-fix/src/lib.rs"],
+      "tests": [
+        "crates/girsa-fix/tests",
+        "crates/girsa-fix/src/lib.rs"
+      ],
       "note": "unit and integration"
     },
     {
       "name": "girsa-note",
       "what": "notes, marks, saved queries, two people's layers",
-      "tests": ["crates/girsa-note/tests/two_peoples_layers_become_one.rs", "crates/girsa-note/src/lib.rs"],
+      "tests": [
+        "crates/girsa-note/tests/two_peoples_layers_become_one.rs",
+        "crates/girsa-note/src/lib.rs"
+      ],
       "note": "merge-across-layers refusal is the hard case and is pinned"
     },
     {
@@ -104,26 +115,35 @@
     },
     {
       "name": "girsa-app",
-      "what": "the library the shell calls: sending, held, workspace, luach, view, arrangement, session",
-      "tests": ["crates/girsa-app/tests"],
+      "what": "the library the shell calls: sending, held, workspace, gedolah, luach, view, arrangement, session",
+      "tests": [
+        "crates/girsa-app/tests"
+      ],
       "note": "integration files, including the gates that read the whole tree"
     },
     {
       "name": "girsa-export",
       "what": "fixed seforim out to text and word files",
-      "tests": ["crates/girsa-export/tests/a_fixed_sefer_comes_out.rs"],
+      "tests": [
+        "crates/girsa-export/tests/a_fixed_sefer_comes_out.rs"
+      ],
       "note": "the word-file round-trip is the interop half"
     },
     {
       "name": "girsa-nearby",
       "what": "adjacency and what you have not seen",
-      "tests": ["crates/girsa-nearby/tests", "crates/girsa-nearby/src/unseen.rs"],
+      "tests": [
+        "crates/girsa-nearby/tests",
+        "crates/girsa-nearby/src/unseen.rs"
+      ],
       "note": "thin — one integration file and the unseen unit tests"
     },
     {
       "name": "girsa-desk",
       "what": "the desk: sessions, refreshing, citing, documents",
-      "tests": ["crates/girsa-desk/src"],
+      "tests": [
+        "crates/girsa-desk/src"
+      ],
       "note": "unit-tested inside the crate; no integration file"
     },
     {
@@ -140,7 +160,9 @@
     {
       "name": "girsa-fixture",
       "what": "the test shelf",
-      "tests": ["crates/girsa-fixture/src/lib.rs"],
+      "tests": [
+        "crates/girsa-fixture/src/lib.rs"
+      ],
       "note": "what every other crate's tests stand on"
     },
     {
@@ -152,7 +174,9 @@
     {
       "name": "app/src (the window)",
       "what": "the window's TypeScript modules",
-      "tests": ["app/test"],
+      "tests": [
+        "app/test"
+      ],
       "note": "the window test files, run by `node test/run.mjs`"
     }
   ],
@@ -246,7 +270,7 @@
         "keyword": "inserted"
       },
       "crate": "girsa-corpus",
-      "why": "A pin is the one placement in the links panel a reader vouched for, and it was placed by `SegmentId::covers` and by raw offsets \u2014 the two predicates this repository keeps two types for. A mutation that accepts any segment must be caught: `covers` says yes to a cut's child and to a se'if inserted beside it, and only the first is the parent's words. This is the only test that separates the two \u2014 through the panel they agree on every input it can produce, because an inserted se'if is not reachable by the link either."
+      "why": "A pin is the one placement in the links panel a reader vouched for, and it was placed by `SegmentId::covers` and by raw offsets — the two predicates this repository keeps two types for. A mutation that accepts any segment must be caught: `covers` says yes to a cut's child and to a se'if inserted beside it, and only the first is the parent's words. This is the only test that separates the two — through the panel they agree on every input it can produce, because an inserted se'if is not reachable by the link either."
     },
     {
       "name": "A broken queue is not an empty queue",
@@ -259,7 +283,7 @@
         "keyword": "QueuePoisoned"
       },
       "crate": "girsa-corpus",
-      "why": "#55: `queue.lock().ok()?` made a poisoned queue answer as an empty one, every worker stood down, and `run` returned `Ok(0)` \u2014 which `girsa-fetch` prints as *complete* and exits 0 on. The comment above that line named the failure mode and the code could not express it, which is the audit's own finding. A mutation that restores the `None` must be caught."
+      "why": "#55: `queue.lock().ok()?` made a poisoned queue answer as an empty one, every worker stood down, and `run` returned `Ok(0)` — which `girsa-fetch` prints as *complete* and exits 0 on. The comment above that line named the failure mode and the code could not express it, which is the audit's own finding. A mutation that restores the `None` must be caught."
     },
     {
       "name": "A damaged index refuses rather than answering with less",
@@ -272,17 +296,17 @@
         "keyword": "a body row that will not parse is its own reason"
       },
       "crate": "girsa-link",
-      "why": "#56 proposed skipping a row that will not parse. A row names the byte range the edges landing on one place live in, so skipping it makes the index answer with *fewer* edges than the gate \u2014 and it is the fast path, so nothing notices. That breaks the only property licensing a second read path: it may differ in speed and may not differ in answers. A mutation that skips instead of refusing must be caught, because this is the shape the proposal would have taken."
+      "why": "#56 proposed skipping a row that will not parse. A row names the byte range the edges landing on one place live in, so skipping it makes the index answer with *fewer* edges than the gate — and it is the fast path, so nothing notices. That breaks the only property licensing a second read path: it may differ in speed and may not differ in answers. A mutation that skips instead of refusing must be caught, because this is the shape the proposal would have taken."
     },
     {
       "name": "A citation resolves against the document it names",
       "source": "spec.md",
-      "find": "### 9.4 Morphology \u2014 deliberately deferred",
-      "replace": "### 9.4a Morphology \u2014 deliberately deferred",
+      "find": "### 9.4 Morphology — deliberately deferred",
+      "replace": "### 9.4a Morphology — deliberately deferred",
       "test": {
         "file": "crates/girsa-app/tests/a_citation_names_something_that_is_there.rs",
         "fn": "every_section_a_comment_cites_is_a_section",
-        "keyword": "\u00a79.4"
+        "keyword": "§9.4"
       },
       "crate": "girsa-app",
       "why": "lamdan item 11: §9.4 is cited from the search crate, the ladder and the shell, and a renumbering is the one edit no compiler sees. The citation reads like a fact for exactly as long as nobody checks it, which is item 13 in the wild."
@@ -546,6 +570,58 @@
       },
       "crate": "girsa-search",
       "why": "#17: the table of letters that sound alike is closed so that what the mode forgives can be said. `דוגמא` and `דוגמה` are one word; `אמר` and `המר` are two, and a pair that applied anywhere would make the second a spelling of the first."
+    },
+    {
+      "name": "A commentator with nothing on this sefer is absent, and is not a shut column",
+      "source": "crates/girsa-app/src/workspace.rs",
+      "find": "            return Standing::Absent;",
+      "replace": "            return Standing::Shut;",
+      "test": {
+        "file": "crates/girsa-app/tests/a_sefer_opens_with_the_mefarshim_kept_for_its_shelf.rs",
+        "fn": "a_class_with_nothing_on_this_sefer_is_still_a_class_of_its_gedolah",
+        "keyword": "Standing::Absent"
+      },
+      "crate": "girsa-app",
+      "why": "#44: the reader kept the Shach for the Shulchan Arukh and Orach Chayim has none. *Shut* offers to open a column that cannot open and is dropped by the next keep; *absent* is said on the strip and stays kept. One word apart, and the wrong one takes a commentator off every sefer of a shelf because of the one he is not on."
+    },
+    {
+      "name": "Keeping again does not drop the commentator who has nothing here",
+      "source": "crates/girsa-app/src/gedolah.rs",
+      "find": "            if tab.standing(class) != Standing::Shut {",
+      "replace": "            if tab.standing(class) == Standing::Open {",
+      "test": {
+        "file": "crates/girsa-app/tests/a_sefer_opens_with_the_mefarshim_kept_for_its_shelf.rs",
+        "fn": "keeping_again_from_a_gedolah_does_not_drop_the_class_that_has_nothing_here",
+        "keyword": "is still kept for the shelf"
+      },
+      "crate": "girsa-app",
+      "why": "#44: keeping *what is open* is the obvious rule and it is wrong for a tab that was opened from a shelf — on a sefer where one of the kept commentators has nothing, it rewrites the shelf without him. Only a column the reader shut is a column the reader gave up."
+    },
+    {
+      "name": "A sefer that is already open is gone to, and is not given its columns back",
+      "source": "crates/girsa-app/src/gedolah.rs",
+      "find": "    if workspace.tabs.len() > before {",
+      "replace": "    if workspace.tabs.len() >= before {",
+      "test": {
+        "file": "crates/girsa-app/tests/a_sefer_opens_with_the_mefarshim_kept_for_its_shelf.rs",
+        "fn": "a_sefer_that_is_already_open_is_gone_to_and_not_seated_a_second_time",
+        "keyword": "stays shut"
+      },
+      "crate": "girsa-app",
+      "why": "#44: a sefer opens with its mefarshim when a tab is made for it. Asked for again while it is open, it is gone to — and a reader who shut Rashi an hour ago did not ask for him back by clicking the shelf."
+    },
+    {
+      "name": "The nearest shelf with anything kept decides",
+      "source": "crates/girsa-app/src/gedolah.rs",
+      "find": "            .iter()\n            .find_map(|key| self.of.get(key)",
+      "replace": "            .iter()\n            .rev()\n            .find_map(|key| self.of.get(key)",
+      "test": {
+        "file": "crates/girsa-app/src/gedolah.rs",
+        "fn": "the_nearest_shelf_with_anything_kept_is_the_one_that_applies",
+        "keyword": "Seder Nashim"
+      },
+      "crate": "girsa-app",
+      "why": "#44: mefarshim are kept for a shelf and apply to everything beneath it, so a seder may differ from the rest of Shas without a second mechanism. Walked from the top instead, the widest shelf wins and the narrower one a reader set up afterwards never applies."
     }
   ],
   "uncovered": [

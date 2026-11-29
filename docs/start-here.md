@@ -164,6 +164,29 @@ at the top of it — the two printed on the page with the Gemara, in one press.
 The list under it stays in aleph-beis order, which is where you go when you want
 the Taz.
 
+And once those columns are the ones you learn with, **keep them for the
+shelf**. With a mefaresh open beside a sefer, a line appears over the columns
+naming who is there, with a box of the shelves the sefer stands on — `סדר
+זרעים`, `בבלי`, `תלמוד` — and a button, `קבע למדף` · *Keep for the shelf*.
+Choose `בבלי` and every masechta you open from then on opens with Rashi and
+Tosfos already beside it. Keep a different set standing on a Chumash and Tanach
+has its own.
+
+- **It is the commentator that is kept, not the sefer**, so *Rashi* is found on
+  each masechta. Where he has nothing — the Ran on Shabbos — his name is on
+  that line struck through, and he is still kept for the rest of the shelf.
+- **A mefaresh with no author in the catalogue cannot be kept**, because there
+  is nothing to find it by on the next sefer. The line says which.
+- **The nearest shelf decides.** Keep something else for `סדר נשים` and it
+  applies there and nowhere else.
+- **A column you shut stays shut** until you open the sefer in a new tab, and
+  its name on the line is a button that opens it again. `בטל` · *Forget* stops
+  the shelf keeping anything; what is open stays open.
+
+A column whose sefer says nothing on the line you are reading does not move —
+it never did — and now dims, so that the Rashi on the line above is not read as
+the Rashi on this one.
+
 And one about a word: highlight it — one word, inside one line — and press
 `Ctrl+Shift+A` (**כל מקום שהמילה נאמרת** · *Every place this word is said*).
 The word is lit wherever it stands in every sefer on screen, so the Rashi beside

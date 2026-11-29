@@ -284,6 +284,20 @@ is the half that reads the index.
 
 ---
 
+## A sefer opened with columns, or without the ones I keep
+
+*Kept for the shelf* · *קבועים למדף*. None of these is a failure.
+
+| What you see | Why |
+|---|---|
+| a sefer opened with mefarshim beside it that you did not ask for | a shelf it stands on keeps them. The line over the columns names the shelf; `בטל` · *Forget* there stops it, and the columns that are open stay |
+| a name on that line is struck through | he is kept for the shelf and wrote nothing on this sefer. He is still kept |
+| a name on that line is a button | he has a sefer here and you shut its column. Pressing it opens it again |
+| *no author named* (`בלי שם מחבר`) and a sefer's title | that mefaresh is open and cannot be kept: a commentator is kept by the author the catalogue names, and it names none for this one |
+| a sefer under a kept shelf opened with nothing beside it | none of the kept commentators has a sefer on it — or it was already open, and *open* goes to the tab it is in |
+| the button to keep is off | no shelf is chosen in the box beside it, or nothing open beside the sefer can be kept |
+| it opened with the set from a narrower shelf | the nearest shelf above the sefer that keeps anything decides |
+
 ## `Ctrl+Shift+A` gives a number that looks wrong
 
 *Every place this word is said* · *כל מקום שהמילה נאמרת*. None of these is a
@@ -503,6 +517,7 @@ the window's table.
 | `cycle` | a shelf cannot go inside itself | you dropped a shelf onto its own descendant |
 | `nothing-chosen` | nothing is chosen — highlight what you mean first | not a failure |
 | `not-one-word` | that is more than one word — highlight one word, or take the phrase to the search | not a failure: *every place this word is said* (`Ctrl+Shift+A`) counts one word. A phrase has a different count, and `Ctrl+Shift+F` is where it is asked |
+| `nothing-to-keep` | there is no mefaresh here to keep — open one beside the sefer first | not a failure: *keep for a shelf* keeps commentators, and nothing open beside this sefer is one the catalogue names an author for |
 | `already-there` | something is already there — nothing was replaced | a stop, not an error: the write would have destroyed a document you do not have open |
 | `already-working` | the lane is already working — stop it first, or wait for it | one long job at a time |
 | `not-kept` | the arrangement on screen has no name, so there is nowhere to put it back | name the desk first, then sit down at the other one |

@@ -74,6 +74,23 @@ export function sefer(named: Named): string {
   return titleIn(named, speaking);
 }
 
+/**
+ * What to call a commentator, in the language the seforim are named in.
+ *
+ * The same rule as a sefer's name and the same fallback: the catalogue names
+ * some of them in Hebrew only, and a chip with nothing on it is worse than one
+ * in the other language. Here rather than beside the chip, because *which of
+ * two names* is the one choice this file exists to make once.
+ */
+export function person(name: string, enName: string | null): string {
+  return personIn(name, enName, speaking);
+}
+
+/** [`person`] as a function of the language, which is what a test can hold. */
+export function personIn(name: string, enName: string | null, language: Language): string {
+  return titleIn({ he_title: name, en_title: enName ?? "" }, language);
+}
+
 /** The *other* name, for a tooltip — so the one you did not choose is a hover
  * away rather than gone. */
 export function alsoCalled(named: Named): string {

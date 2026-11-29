@@ -134,6 +134,91 @@ title, categories, author and era, and not the sefer a commentary is *on*.
 has to be re-imported for one new field is a shelf nobody will ever add a field
 to again.
 
+### The mefarshim you read with, kept for a shelf
+
+Issue #44 — *the Gedolah desk: one base text, any set of commentary classes
+you choose, per corpus*. Most of it was already here. A commentary opens in a
+column and keeps step; several open at once; a line with nothing on it says
+so. What was missing is the part the issue is named for: **it did not
+remember**. The columns were chosen on one sefer, so a reader who learns
+Gemara with Rashi and Tosfos built that arrangement again on every masechta,
+out of a list of forty.
+
+Three decisions, and each is narrower than the word it answers.
+
+**A class is a commentator, by the name the catalogue gives him.** *Rashi* on
+Berakhos is one sefer and on Shabbos another, so what is kept cannot be a
+sefer. It is `girsa_corpus::commentator::key_of` — the normalized author, the
+key the register of commentators already groups people by, so `רש"י` and
+`רש״י` are one man and nothing is matched on a title. On each sefer he is
+looked up among the seforim the corpus places **on** it. The cost is stated
+where it falls: a mefaresh the catalogue carries with no author is not a class,
+because there is nothing to find it by on the next sefer except its title. It
+still opens beside a sefer; it is not kept, and the strip names it as one that
+was not.
+
+**A corpus is a shelf.** The issue wants one set for Shas and another for
+Tanach. This tree already has a word for that grouping, and it is the reader's
+own: the bookcase, keyed so that moving or renaming a shelf does not break what
+names it. Classes are kept under a shelf key and apply to everything beneath
+it; where two shelves on the way up both keep some, the nearest decides, so
+`סדר נשים` may differ from the rest of `בבלי` without a second mechanism. Which
+shelf is the reader's to say — the box does not start on one unless the tab
+already answers it. A rule that Tanach is one corpus and Halacha is three would
+have been a list somebody typed.
+
+**A lane that has nothing is said in two places, and neither is an empty
+column.** AlHaTorah greys a lane, because its page is one unit wide. Here a
+column is a pane with a sefer in it, so:
+
+- a commentator with nothing **on this sefer** is a chip on the strip over the
+  columns, struck and quiet, with the reason on it. He was asked for. A set that
+  lost a member between Nedarim and Shabbos would read as a window that forgot.
+  And he stays kept: pressing *keep* again on a sefer where he has nothing does
+  not take him off the shelf — only a column the reader **shut** is given up;
+- a column with nothing **on this line** stays where it is, as it always did,
+  and now steps back: what it is showing is a comment on some other line, and it
+  used to sit at full strength beside a line it does not speak on with two small
+  words in the header to say so.
+
+A sefer opens with its mefarshim **when a tab is made for it**. Asked for again
+while it is open, it is gone to, and a column shut an hour ago stays shut. The
+tab keeps its own copy of what it was opened with, so an arrangement named in
+Elul does not open in Tishrei with different columns because of something kept
+while reading another sefer.
+
+What is kept is `personal/mefarshim.json` — yours, with no copy upstream, moved
+aside rather than written over if it will not read. Which tabs were opened that
+way is the session's, with the rest of the workspace.
+
+**The word.** The issue says *desk*. That is taken: `Session::desks` are the
+arrangements a reader names, `שולחנות` in the window. So the code says
+`gedolah`, after the Mikraos Gedolos, and the window says *קבועים למדף* · *kept
+for the shelf*.
+
+**What it does not do.**
+
+- **Nothing rides in the Source Packet.** The issue asks for the chosen set to
+  travel with a citation so that it opens the right companions. That is a field
+  on a cross-repository contract, which is a ruling and not a patch.
+- **A commentator is one author string.** Two spellings the normalizer does not
+  fold are two classes, and so are a man's own name and the name of his sefer —
+  the Taz is kept as `דוד הלוי סגל` where the catalogue writes that. A reader
+  thinks *the Taz*.
+- **A shelf with something kept can only be forgotten from a tab that shows
+  the strip** — a sefer with a mefaresh open beside it. There is no list of
+  every shelf that keeps something.
+- **The issue's fifth item is not touched**: nikud, te'amim, theme and fonts
+  were already settings of the window; they are not settings of one tab.
+- **None of it has been opened in the shell.** The decisions are held by
+  tests on a shelf the importer built
+  (`a_sefer_opens_with_the_mefarshim_kept_for_its_shelf.rs`), and the strip and
+  the dimmed column by checks in a browser against a pretend shell. The two
+  commands are type-checked and cross-checked, not run. And it has met the
+  fixture shelf only: how the authors of a real catalogue fall into classes —
+  how many mefarshim have none, how many men are written two ways — is not
+  measured.
+
 ### Two things the window found that the tests had not
 
 - **A segment id serialized two ways.** `SegmentId` derived its `Serialize`, so

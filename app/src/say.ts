@@ -315,6 +315,48 @@ const WORDS = {
     "this column scrolls on its own. Click to link it to the one beside it",
   ] as Both,
   following: ["גלילה עם", "scrolling with"] as Both,
+  // The mefarshim beside a sefer, and the shelf they are kept for (#44).
+  gedolah: ["המפרשים שלצד הספר", "The mefarshim beside this sefer"] as Both,
+  gedolahNotKept: ["לצד הספר, ולא נשמר למדף:", "beside it, kept for no shelf:"] as Both,
+  gedolahKeptFor: ["קבועים למדף {shelf}:", "kept for the shelf {shelf}:"] as Both,
+  gedolahWasKeptFor: [
+    "נפתחו כפי שנקבעו למדף {shelf}, שכבר אינו שומר מפרשים:",
+    "opened as they were kept for the shelf {shelf}, which keeps none now:",
+  ] as Both,
+  gedolahOpenWhy: ["העמודה שלו פתוחה", "his column is open"] as Both,
+  gedolahNewWhy: [
+    "פתוח כאן, ואינו בין הקבועים למדף",
+    "open here, and not one of those kept for the shelf",
+  ] as Both,
+  gedolahShutWhy: [
+    "יש לו ספר על הספר הזה והעמודה סגורה — לחץ כדי לפתוח",
+    "he has a sefer on this one and its column is shut — click to open it",
+  ] as Both,
+  gedolahAbsentWhy: [
+    "אין במדף ספר שלו על הספר הזה",
+    "the shelf holds nothing of his on this sefer",
+  ] as Both,
+  gedolahUnnamed: ["בלי שם מחבר: {seforim}", "no author named: {seforim}"] as Both,
+  gedolahUnnamedWhy: [
+    "מפרש נשמר למדף לפי מחברו, כדי למצוא אותו על הספר הבא. לאלה אין בקטלוג שם מחבר, ולכן הם נשארים פתוחים כאן ואינם נשמרים",
+    "a mefaresh is kept for a shelf by its author, so that it can be found on the next sefer. The catalogue names no author for these, so they stay open here and are not kept",
+  ] as Both,
+  gedolahShelf: ["המדף שלו שומרים", "The shelf to keep them for"] as Both,
+  gedolahChooseShelf: ["בחר מדף…", "choose a shelf…"] as Both,
+  gedolahShelfKept: ["{shelf} · יש קבועים", "{shelf} · has some kept"] as Both,
+  gedolahKeep: ["קבע למדף", "Keep for the shelf"] as Both,
+  gedolahKeepWhy: [
+    "כל ספר במדף הזה ייפתח עם המפרשים האלה לצדו, כל אחד במקום שיש לו ספר עליו",
+    "every sefer on this shelf will open with these beside it, each where he has a sefer on it",
+  ] as Both,
+  gedolahForget: ["בטל", "Forget"] as Both,
+  gedolahForgetWhy: [
+    "ספרים במדף הזה ייפתחו בלי מפרשים. העמודות שפתוחות עכשיו נשארות",
+    "seforim on this shelf will open with nothing beside them. The columns open now stay",
+  ] as Both,
+  gedolahKept: ["נקבעו למדף {shelf}", "kept for the shelf {shelf}"] as Both,
+  gedolahForgot: ["המדף {shelf} כבר אינו שומר מפרשים", "the shelf {shelf} keeps none now"] as Both,
+  doingKeepMefarshim: ["קביעת המפרשים למדף", "keeping the mefarshim for the shelf"] as Both,
   nothingHere: ["אין כאן", "nothing here"] as Both,
   nothingHereWhy: [
     "אין בספר הזה מה שיושב על השורה הזאת",
@@ -873,6 +915,10 @@ const WORDS = {
   codeNotOneWord: [
     "זו יותר ממילה אחת — סמן מילה אחת, או קח את הביטוי לחיפוש",
     "that is more than one word — highlight one word, or take the phrase to the search",
+  ] as Both,
+  codeNothingToKeep: [
+    "אין כאן מפרש לשמור — פתח מפרש לצד הספר קודם",
+    "there is no mefaresh here to keep — open one beside the sefer first",
   ] as Both,
   codeOffline: ["אין חיבור לרשת", "there is no network here"] as Both,
   codeAlreadyThere: [
