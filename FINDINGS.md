@@ -16,18 +16,20 @@ next reader can tell *fixed* from *forgotten*.
 
 | | Finding | State |
 |---|---|---|
-| F1 | In the window a Smart search, a gematria and a scan each say *the action failed* | fixed, with #17 |
+| F1 | In the window a Smart search, a gematria and a scan each say *the action failed* | fixed, `e3c9468` |
 | F2 | `girsa-index`'s usage text left `skeleton` out of the rungs it lists | fixed, `d26ef19` |
-| F3 | Smart refuses every phrase of four words | fixed, with #17's spellings |
-| F4 | No two rungs meet on one word | fixed for the three that are put on a word |
-| F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | open |
+| F3 | Smart refuses every phrase of four words | fixed, `df91878` |
+| F4 | No two rungs meet on one word | fixed for the three that are put on a word, `df91878` |
+| F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | rewritten, `2cc1cde`; still not held by anything |
 | F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | open |
 | F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | open |
 | F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | open |
-| F9 | In the window the header of every mode but the literal one is the engine's English | fixed for Smart; open for Regex, Citation, Instruments |
+| F9 | In the window the header of every mode but the literal one is the engine's English | fixed for Smart and Mistyped, `e3c9468`; open for Regex, Citation, Instruments |
 | F10 | `girsa-index build` refuses a personal root that holds no work index | seen, not investigated |
-| F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, with #17 |
+| F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, `2cc1cde` |
 | F12 | A rung that could not be priced never reaches the window | open |
+| F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | open |
+| F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | open |
 
 ---
 
@@ -156,6 +158,13 @@ number; this table is prose and nothing recounts it.
 **Resolving test.** The table's first column is `Mode`'s variants, held the way
 spec.md §9.3's count is.
 
+**Rewritten** in `2cc1cde`, when a sixth mode made the heading wrong as well
+as the rows: the table is the six modes with their flags, and the three
+operators are described under it as chips. **The resolving test was not
+written**, so the table is right today by hand and by nothing else —
+`docs/architecture.md` is not one of the pages whose numbers are recounted,
+and the page now avoids stating a count.
+
 ## F6 · The find bar cannot land on a shem under the default `Shemos::Changed`
 
 **Claim.** `Ctrl+F` for a shem finds the segments and lands on nothing: the
@@ -198,8 +207,9 @@ made a worktree in. The gate is only green on a clean copy.
 `dist`, `.tmp-test`, `corpus` and not `.ink`. `.gitignore` does not name it
 either.
 
-**How established.** Run, in an earlier session: 639 pass, 1 fail in such a
-checkout; green in a clone of it.
+**How established.** Run, in this checkout at `2cc1cde`: 714 pass, 1 fail,
+and the failure lists the three test files under each of five worktrees; 715
+pass in a clone of it with no `.ink/`.
 
 **Resolving test.** The walk skips what git ignores, and `.ink/` is ignored.
 
@@ -274,3 +284,44 @@ of `offers` it reads is `.offers` (and, since #17, the `Ok` of `.mistyped`).
 **Resolving test.** A proximity query long enough to refuse a rung — five
 words *near* each other — reaches the window with that rung named and its
 reason, and an `eyes` check reads it off the panel.
+
+## F13 · `docs/coverage.md` counts the window's modules and tests in words, and the words are stale
+
+**Claim.** The surface table says the window is *"thirty-five TypeScript
+modules"* held by *"twenty-four window test files, about five hundred and
+thirty-eight tests"*. There are 38 modules, 29 test files and 715 tests. The
+same row of README.md says **38**, because that one is a marked number and is
+recounted.
+
+**Evidence.** `docs/coverage.md`, the `app/src (the window)` row, against
+`ls app/src/*.ts`, `ls app/test/*.test.mjs` and the last line of
+`node test/run.mjs`.
+
+**How established.** Counted, at `2cc1cde`.
+
+**Resolving test.** The numbers are marked and `docs/coverage.md` joins the
+pages `the_numbers_in_the_readme_are_measurements.rs` recounts — the page's
+own argument, in `docs/tools.md`, is that a number spelled as a word cannot be
+checked.
+
+## F14 · The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms*
+
+**Claim.** Two small things in one line of `girsa-index find --smart`:
+
+```
+1 results — 1 match other forms (other forms, other endings, other spellings, without gershayim, expand abbreviations)
+```
+
+*1 results* is not English. And the prefix rung's label is *other forms*,
+which is also what the sentence calls everything the ladder added, so the
+list in brackets opens by repeating its own heading.
+
+**Evidence.** `girsa_search::smart::announce` formats `{total} results` for
+every total. The label is `VariantKind::PrefixPeeled.label()` in
+`girsa-hebrew`, which is `sefer-crates`' and shared with Ksav; the window has
+its own word for the rung (`rungPrefixes`) and does not show this one.
+
+**How established.** Run, on the test shelf.
+
+**Resolving test.** `announce(1, 0, …)` says *1 result*; and the prefix rung
+has a label that names prefixes, which is a change in the shared repository.
