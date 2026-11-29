@@ -5,8 +5,8 @@
 // grouping, and both have ways of being quietly wrong.
 
 import { check, ok, notOk } from "./harness.mjs";
-import { bySefer, countSaid } from "../.tmp-test/concordanceview.mjs";
-import { heldBy } from "../.tmp-test/pane.mjs";
+import { bySefer, countSaid, leftOf } from "../.tmp-test/concordanceview.mjs";
+import { heldBy, showing } from "../.tmp-test/pane.mjs";
 import { fill, say } from "../.tmp-test/say.mjs";
 
 /** A place, as `view::SaidRow` sends it. */
@@ -22,6 +22,8 @@ function found(total, seforim, listed, more = {}) {
     as_typed: true,
     total,
     seforim,
+    from: 0,
+    next: listed < total ? listed : null,
     places: Array.from({ length: listed }, (_, i) => place("bavli/berakhot", `2a:${i + 1}`)),
     ...more,
   };
@@ -124,6 +126,47 @@ export function run() {
   );
   check("nothing listed is no groups", bySefer([]), []);
 
+  // --- the rest of the list ---------------------------------------------------
+  //
+  // *Lists every occurrence* is the acceptance, and an answer holds five
+  // hundred. So the list is asked for a stretch at a time and the count line
+  // says how many are on the page **altogether** — which, once a second
+  // stretch has arrived, is not the length of the answer that brought it.
+  const second = found(1350, 3, 500, { from: 500, next: 1000 });
+  ok(
+    "after a second stretch the line says how many are on the page, not in the stretch",
+    countSaid(second, "shelf", 1000).includes(fill("concordanceCut", { shown: (1000).toLocaleString("he-IL") })),
+  );
+  const last = found(1350, 3, 350, { from: 1000, next: null });
+  notOk(
+    "and with every place on the page it says nothing about being cut",
+    countSaid(last, "shelf", 1350).includes(
+      fill("concordanceCut", { shown: (1350).toLocaleString("he-IL") }),
+    ),
+  );
+  check("what is left is the count less what is on the page", leftOf(second, 1000), 350);
+  check("nothing is left when every place is on the page", leftOf(last, 1350), 0);
+  // The engine says there is no stretch after this one. The count may still be
+  // ahead of the places — an index rebuilt under the reader — and a button that
+  // asked again from the same place would ask for ever.
+  check(
+    "nothing is offered when the engine says there is no more, whatever the count says",
+    leftOf(found(1350, 3, 0, { from: 1000, next: null }), 1000),
+    0,
+  );
+  // A sefer whose places run across the join between two stretches is one
+  // sefer. Grouped a stretch at a time it was named twice, once at the foot of
+  // one stretch and again at the head of the next.
+  const joined = [place("bereshit", "1:1"), place("bereshit", "1:2")].concat([
+    place("bereshit", "1:3"),
+    place("shemot", "1:1"),
+  ]);
+  check(
+    "a sefer that runs across two stretches is named once",
+    bySefer(joined).map((g) => [g.work, g.places.length]),
+    [["bereshit", 3], ["shemot", 1]],
+  );
+
   // --- what a pane keeps of an answer ----------------------------------------
   //
   // The page is a window of lines that moves, so the places are kept by line
@@ -149,4 +192,24 @@ export function run() {
   );
   check("an index past the list is standing nowhere", heldBy([{ id: "a", from: 0, to: 3 }], 4).current, null);
   check("no places is nothing held, not an empty answer", heldBy([], 0), null);
+
+  // --- two holders of one page ------------------------------------------------
+  //
+  // The find bar and the concordance both light words, and they had one slot:
+  // a find made while the column was open took the word off the page, and
+  // closing the bar left the page blank beside a column still counting it.
+  const word = heldBy([{ id: "a", from: 0, to: 3 }], null);
+  const bar = heldBy([{ id: "b", from: 4, to: 7 }], 0);
+  check("a word alone is what the page shows", showing(new Map([["said", word]])), word);
+  check(
+    "the find bar's places are over the word's while it has any",
+    showing(new Map([["said", word], ["find", bar]])),
+    bar,
+  );
+  check(
+    "whichever was lit first: it is the bar's page while the bar is open",
+    showing(new Map([["find", bar], ["said", word]])),
+    bar,
+  );
+  check("and nothing held is nothing shown", showing(new Map()), null);
 }

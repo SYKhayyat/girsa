@@ -203,10 +203,13 @@ pub fn catalogue(writable: bool) -> Value {
             "title": "Every place this word is said",
             "description": "\
     One word and every place in the corpus that says it, in reading order — the \
-    other direction of search. Unlike `search` it does not rank, does not page and \
-    does not climb the ladder: `total` is the count of that one form, a zero means \
-    the form is not in the corpus, and `shown` is how many are in `places` when \
-    `limit` cut the list. Each place carries `marks`, byte spans into the printed \
+    other direction of search. Unlike `search` it does not rank and does not climb \
+    the ladder: `total` is the count of that one form, a zero means the form is not \
+    in the corpus, and `shown` is how many are in `places` when `limit` cut the \
+    list. The places are a stretch of the whole list in reading order: `from` says \
+    how many come before it, and asking again with `from` set to `from + shown` \
+    gives the next stretch, so every place is reached with none repeated or \
+    skipped. Each place carries `marks`, byte spans into the printed \
     segment, so a caller that lands on one can highlight the word it asked about. \
     A phrase is refused rather than widened into a phrase search: use `where_from`.",
             "inputSchema": {
@@ -215,7 +218,9 @@ pub fn catalogue(writable: bool) -> Value {
                     "form": {"type": "string"},
                     "in_": {"type": "string", "description": "A work slug to look in, and nowhere else."},
                     "limit": {"type": "integer", "minimum": 1, "maximum": max_limit(),
-                              "description": "How many places to list. The count is the whole count either way."}
+                              "description": "How many places to list. The count is the whole count either way."},
+                    "from": {"type": "integer", "minimum": 0,
+                             "description": "How many places, in reading order, to step over first. Zero is the start."}
                 },
                 "required": ["form"]
             }
@@ -1094,6 +1099,13 @@ fn concordance(server: &Server, args: &Value) -> Result<Value, String> {
         girsa_search::concordance::Asking {
             scope,
             at_most: limit_of(args),
+            // How many places to step over. Past the end is an empty list with
+            // the count still on it, not an error: the caller asked a question
+            // about a set and the set has an answer.
+            from: args
+                .get("from")
+                .and_then(Value::as_u64)
+                .map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX)),
         },
     )?;
     Ok(serde_json::to_value(&found)

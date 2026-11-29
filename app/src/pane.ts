@@ -235,6 +235,29 @@ export interface Held {
 }
 
 /**
+ * Who has places lit on a page.
+ *
+ * Two things light words and they are two questions: the find bar (*where is
+ * this phrase next*) and the concordance (*every place this word is said*).
+ * They shared one slot, so each wiped the other — a find made while the column
+ * was open took the word off the page, and closing the bar left the page blank
+ * beside a column still counting it. Each keeps its own now.
+ */
+export type Holder = "find" | "said";
+
+/**
+ * Whose places are on the page, of the two that may be held at once.
+ *
+ * The find bar's while it has any, and the word's otherwise. One at a time
+ * because both are the same ink on the same words and two sets cut into one
+ * line are not readable as two; the bar first because it is the question being
+ * asked **now**, over the page, and it gives the page back when it closes.
+ */
+export function showing(holding: ReadonlyMap<Holder, Held>): Held | null {
+  return holding.get("find") ?? holding.get("said") ?? null;
+}
+
+/**
  * A list of places, grouped by the line each is on.
  *
  * By line because that is how a page is painted — one line's words are cut
@@ -371,7 +394,11 @@ export class PaneView {
    * sefer; what was kept of it was the part that happened to be on screen.
    * `paint` draws from this, so an edge that adds lines marks them.
    */
-  private held: Held | null = null;
+  private readonly holding = new Map<Holder, Held>();
+  /** The places that are on the page — see [`showing`]. */
+  private get held(): Held | null {
+    return showing(this.holding);
+  }
   /** Segment id → its index in `lines`, for the lines that have been loaded. */
   private byId = new Map<string, number>();
   /**
@@ -1361,7 +1388,7 @@ export class PaneView {
     // words as they stood, and painted back onto the corrected ones they would
     // be marks on whatever letters now sit there. This line says nothing until
     // the question is asked again.
-    this.held?.byId.delete(line.id);
+    for (const held of this.holding.values()) held.byId.delete(line.id);
     this.paint();
   }
 
@@ -1465,19 +1492,24 @@ export class PaneView {
    *
    * `at` is the place a bar is standing on, drawn one shade stronger; `null`
    * where nothing is standing anywhere — a word lit across a page has no
-   * *current* one.
+   * *current* one. `by` is who is asking ([`Holder`]): each keeps its own
+   * places, and neither can take the other's off the page for good.
    */
-  markHeld(places: readonly Stood[], at: number | null = 0): void {
+  markHeld(places: readonly Stood[], at: number | null = 0, by: Holder = "find"): void {
     this.liftHeld();
-    this.held = heldBy(places, at);
+    const held = heldBy(places, at);
+    if (held) this.holding.set(by, held);
+    else this.holding.delete(by);
     this.paintHeld();
   }
 
-  /** Take the marks [`PaneView.markHeld`] drew back off the page, and forget
-   * them: lines that load later are not marked either. */
-  clearHeld(): void {
+  /** Take one holder's marks back off the page, and forget them: lines that
+   * load later are not marked for it either. What the other holder has lit,
+   * if anything, is what the page shows again. */
+  clearHeld(by: Holder = "find"): void {
     this.liftHeld();
-    this.held = null;
+    this.holding.delete(by);
+    this.paintHeld();
   }
 
   /** The marks off the page, the places still held. */

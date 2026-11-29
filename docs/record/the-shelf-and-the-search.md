@@ -677,18 +677,44 @@ default it draws `אלקים` where the sefer says `אלהים`, and the index h
 the sefer says. So the highlight is taken back to the segment
 (`inside::written_at`) and the word is read there.
 
+**Every place, and what that took.** #48's acceptance is *lists every
+occurrence*, and the first version of the window half did not meet it for the
+word the issue uses as its example. Three things were wrong, all found by
+reading the commit back rather than by a test:
+
+- *The list stopped at 500 with no way to the rest.* An answer is still at most
+  500 places; it now says how many come before it, and asking again from where
+  it stopped gives the next ones.
+- *A cut list was not the first 500.* The bound was taken off the search's
+  pages, which are ranked, and sorted afterwards — five hundred places with
+  holes between them. Asked for two of the five places above, it listed the
+  first and the fifth. Reading order is the sefer and then the place, and the
+  index sorts by neither, so the seforim are walked in order by their counts —
+  which the facets already take over the whole set — and only a sefer the
+  stretch runs through has its places read, sorted and cut.
+  `every_place_is_reached_by_walking_and_none_of_them_twice` walks 1,350 places
+  through three seforim, indexed backwards and at uneven lengths so that neither
+  insert order nor rank is reading order.
+- *The page lit the first 500 places in a sefer and said nothing when it
+  stopped* — so a reader in the second half of a long sefer saw a word unlit
+  that the column counted, and a place opened past the five-hundredth landed
+  with no word marked. `inside::said` hands back every place now: 38 ms and
+  2 MB for a pretend sefer of 20,000 lines that says the word in every one.
+
+And one that was not the acceptance but broke it in ordinary use: the find bar
+and this lit words through **one** slot on the pane, so a `Ctrl+F` while the
+column was open took the word off the page and closing the bar left it off.
+Each holds its own places now; the bar's are over the word's while the bar is
+open, and the word comes back when it closes.
+
 What it is narrower than it sounds, as built:
 
 - **A place is a line.** `אור` in Bereshis 1:3 is *one place* in the list and
   two marks on the page. The test above compares lines, not marks.
-- **The list stops at 500, there is no *more*, and the 500 are not the first
-  500.** The count is always whole. But the bound is taken off the search's
-  pages, which are ranked, and only then put in reading order — so a list that
-  was cut has gaps in it. `--at-most 2` on the five places above lists the first
-  and the fifth. #48's acceptance says *lists every occurrence*, and for a word
-  the shelf says more than 500 times that is not true yet.
-- **The page lights the first 500 places in a sefer** and says nothing when it
-  stops, which is the silence `inside::MOST` was written against.
+- **The list comes 500 places at a time.** Every place is reached, by pressing
+  *more* (`--from N` on a terminal, `from` over MCP); nothing jumps to the
+  middle of a long list, and a word the shelf says thirty thousand times is
+  sixty presses from its last place. *In this sefer* is the short way.
 - **The seforim are in the order of their slugs**, not the shelf's arrangement,
   and the sefer in front of the reader is not first.
 - **One written form, not a root** — and the form is the index's, so a word

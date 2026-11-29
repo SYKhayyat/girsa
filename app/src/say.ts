@@ -167,6 +167,12 @@ const WORDS = {
   ] as Both,
   /** The list is bounded and the count is not; this says so. */
   concordanceCut: ["מוצגים {shown}", "{shown} shown"] as Both,
+  /** The way to the rest of the list — every place is reached by pressing it. */
+  concordanceMore: ["עוד מקומות — נותרו {left}", "more places — {left} left"] as Both,
+  concordanceMoreWhy: [
+    "הרשימה לפי סדר הספרים; זה מוסיף את המקומות הבאים",
+    "the list is in the order of the seforim; this adds the places that come next",
+  ] as Both,
   concordanceScopeWhy: [
     "היכן לספור: בספר שלפניך, או בכל המדף",
     "where to count: the sefer in front of you, or the whole shelf",

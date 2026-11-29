@@ -132,11 +132,20 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   old `cutRuns` and `paint` put back).
   Not done, and said: the Tauri window itself was not driven — the shell's three
   commands are type-checked and their arguments cross-checked, not run — and
-  nothing here has seen WebKit. Narrower than the acceptance, and written down
-  in `docs/record/the-shelf-and-the-search.md`: the list stops at 500 with no
-  *more*, and the 500 are the search's top-ranked rather than the first, so
-  *lists every occurrence* holds for a word the shelf says 500 times or fewer;
-  a place is a line; and only the keyboard opens it.
+  nothing here has seen WebKit.
+  **The acceptance, past 500 places** (28 November, after reading the commit
+  back): *lists every occurrence* was not true of the issue's own example. The
+  list stopped at 500 with no way on, the 500 were the search's top-ranked
+  rather than the first, and the page stopped lighting — and landing on the
+  word — after 500 places in a sefer. Now an answer is a stretch of the list in
+  reading order and `from` reaches the next one (window *more*, `--from`, MCP
+  `from`), cut by walking the seforim in order rather than off ranked pages;
+  `inside::said` marks every place; and the find bar and the concordance each
+  keep their own lit places instead of wiping each other's. Pinned by a walk of
+  1,350 places through three seforim, by `said` over 1,502, and by seven more
+  checks in a browser. Still narrower than it sounds, and in
+  `docs/record/the-shelf-and-the-search.md`: a place is a line, the seforim are
+  in slug order, and only the keyboard opens it.
 - [~] #46 the authors the corpus names, as people. **Register landed**
   (`girsa_corpus::commentator`, MCP `commentator` / `commentators`): key is
   `girsa_hebrew::normalize` so `רמב״ם` and `רמב"ם` are one man and `רמב״ן` is not,

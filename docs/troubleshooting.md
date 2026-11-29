@@ -287,8 +287,8 @@ failure, and each has been taken for one.
 | nothing opens, and a line says to highlight one word | it wants a highlight, of one word, inside one line. A highlight that runs over two lines is declined the same way |
 | *that is more than one word* (`not-one-word`) | it counts one word. A phrase is counted by the search, `Ctrl+Shift+F` |
 | more marks on the page than places in the list | a place is a **line**. A line that says the word twice is one place and two marks |
-| the list is shorter than the count (`מוצגים 500` · *500 shown*) | the count is whole and the list stops at 500. There is no *more* yet, and the 500 are not the first 500 — see [`not-yet.md`](not-yet.md) |
-| a long sefer stops being lit partway through | the page lights the first 500 places in a sefer and does not say that it stopped |
+| the list is shorter than the count (`מוצגים 500` · *500 shown*) | the count is whole and the list comes 500 places at a time, in order. The button at its foot (`עוד מקומות` · *more places*) adds the next 500 |
+| the seforim are in an order you do not recognise | they are in the order of their names in the corpus, and in reading order inside each. Not the shelf's arrangement, and the sefer you are reading is not first — `בספר הזה` · *in this sefer* is the way to it |
 | `אמר` did not count `ויאמר` | on purpose. It is that written word, however it is pointed, and never part of another word. Near forms are the search's |
 | the count says `לפי הצורה` · *by the form*, and the form ends oddly — `שמימ` | the index keeps every word with no pointing and no final letters, and that is the form it counted. Nothing is misspelled on the shelf |
 

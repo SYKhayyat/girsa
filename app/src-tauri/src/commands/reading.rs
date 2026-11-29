@@ -330,7 +330,8 @@ pub(crate) struct SaidHere {
     /// The form that was looked for — pointing off, the final folded.
     indexed: String,
     places: Vec<girsa_app::inside::Found>,
-    /// How many there are, which is not `places.len()` once the list was cut.
+    /// How many there are — and `places.len()`, because these are marks on a
+    /// page and `girsa_app::inside::said` does not cut them.
     total: usize,
 }
 

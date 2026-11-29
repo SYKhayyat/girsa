@@ -893,8 +893,8 @@ export interface FoundHere {
 export interface SaidHere {
   /** The form that was looked for: pointing off, the final letter folded. */
   indexed: string;
+  /** Every one of them: these are the marks on a page, and they are not cut. */
   places: FoundHere[];
-  /** How many there are, which is not `places.length` once the list was cut. */
   total: number;
 }
 
@@ -907,8 +907,8 @@ export interface SaidPlace extends At {
 /**
  * A word, and every place the shelf says it (#48) — `view::ConcordanceRow`.
  *
- * `total` and `seforim` are about **every** place; `places` is the ones
- * listed. The engine bounds the list and never the count.
+ * `total` and `seforim` are about **every** place; `places` is one stretch of
+ * them, in reading order. The engine bounds the stretch and never the count.
  */
 export interface Concordance {
   /** The word as it was asked. */
@@ -919,6 +919,11 @@ export interface Concordance {
   as_typed: boolean;
   total: number;
   seforim: number;
+  /** How many places, in reading order, come before the first one here. */
+  from: number;
+  /** Where the stretch after this one starts; `null` at the end. Rust's
+   * answer, so the window never works out an offset of its own. */
+  next: number | null;
   places: SaidPlace[];
 }
 
@@ -1520,8 +1525,8 @@ export const api = {
     call<SaidHere>("sefer_said", { slug, form }),
   /** A word, and every place the shelf says it — or, with `within`, every
    * place one sefer does. Not a search: unranked, unpaged, unwidened. */
-  concordance: (form: string, within: string | null) =>
-    call<Concordance>("concordance", { form, within }),
+  concordance: (form: string, within: string | null, from = 0) =>
+    call<Concordance>("concordance", { form, within, from }),
   /** Set one option on the find bar — its own chips, not the panel's. */
   findHereChip: (chip: string, key: string) =>
     call<void>("find_here_chip", { chip, key }),

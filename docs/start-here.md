@@ -181,8 +181,12 @@ forms, search. Three things to know about the number:
 
 - **A place is a line.** A line that says the word twice is one place in the
   list and two marks on the page.
-- **The count is the whole count; the list is not the whole list.** It stops at
-  500 places and says how many it is showing (`מוצגים 500` · *500 shown*).
+- **The count is the whole count, and the list comes 500 places at a time.**
+  While there are more it says how many are on the page (`מוצגים 500` ·
+  *500 shown*), and the button at its foot — `עוד מקומות — נותרו 850` · *more
+  places — 850 left* — adds the ones that come next. They go on the end, in
+  order, so pressing it until it is gone is every place the shelf says the
+  word.
 - **The list needs the search index and the marks do not.** On a shelf with no
   index yet the word still lights on the page, and the column says to build
   one.
