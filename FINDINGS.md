@@ -24,10 +24,10 @@ next reader can tell *fixed* from *forgotten*.
 | F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | open |
 | F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | fixed |
 | F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | fixed |
-| F9 | In the window the header of every mode but the literal one is the engine's English | fixed for Smart and Mistyped, `e3c9468`; open for Regex, Citation, Instruments |
+| F9 | In the window the header of every mode but the literal one is the engine's English | fixed |
 | F10 | `girsa-index build` refuses a personal root that holds no work index | seen, not investigated |
 | F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, `2cc1cde` |
-| F12 | A rung that could not be priced never reaches the window | open |
+| F12 | A rung that could not be priced never reaches the window | fixed |
 | F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | fixed, and it was the whole table |
 | F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | fixed, and in the window too |
 | F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | fixed |
@@ -259,6 +259,32 @@ which are English sentences with the reader's words inside them
 (*"words that come to 611"*, *"… under atbash"*). Each needs its own data on
 the wire the way `Note` now is, and none was touched.
 
+**Fixed for those three.** Two of them needed nothing sent: a pattern and a
+mareh makom are what was typed, under the name of the mode that read them that
+way, and the window had both already. An instrument does need it — the number
+a word came to is the engine's to know — so `Instrument` serializes as itself
+(`{"what": "gematria", "value": 611, "of": "תורה"}`), goes with the results,
+and `instrumentSaid` in `chips.ts` makes the line.
+
+**Wider than first written.** Citation mode had two more English sentences
+under its header and both are data now. The line over a landing that is not
+one place was `Landing::describe` — *"… could be 3 places"* — and
+`LandingRow` carries `typed` and `candidates` in its place. The near misses
+were written in the shell, in English, around a slug — *"bavli/berakhot is
+here, and has no 99a"* — and are `NearMissRow`s, by kind, with the sefer by
+the name on its spine where the shelf has one.
+
+`header` is still on the wire. The window shows it for a mode it does not know
+by name, and for nothing else.
+
+Tests: `an_instrument_is_handed_on_as_what_it_is_and_not_only_as_a_sentence`;
+the instrument, landing and near-miss cases in `chips.test.mjs`; three `eyes`
+checks that draw each mode over a shell whose header is the words *ENGLISH
+FROM THE ENGINE*, red with the old `search.ts` put back. `wire.test.mjs` holds
+`LandingRow`'s fields to `Landing`'s; it does not read enums, so `NearMissRow`
+against `NearMiss` is held by the window's own cases and by nothing across the
+wire. **Not seen in the shell.**
+
 ## F10 · `girsa-index build` refuses a personal root that holds no work index
 
 **Claim.** `girsa-index build <index> <corpus> <personal>` stops with *cannot
@@ -306,6 +332,22 @@ of `offers` it reads is `.offers` (and, since #17, the `Ok` of `.mistyped`).
 **Resolving test.** A proximity query long enough to refuse a rung — five
 words *near* each other — reaches the window with that rung named and its
 reason, and an `eyes` check reads it off the panel.
+
+**Fixed.** `FoundPage.unpriced` is those rungs by name, each with why, and
+`Offers::mistyped`'s `Err` beside them as `mistyped`. *Why* is a refusal like
+any other since F15 — `ladder::Unpriced` carries a `Refusal`, and it crosses
+with its name in front — so the line under the offers is the rung in the
+window's word for it and the refusal's own sentence, with the engine's on the
+hover: *בכל הקטע — לא נספר: יותר מדי מילים לבדוק בכל סדר*.
+
+`deferred` is still not sent, on purpose. It is a statement about the build
+and not about this query — the root rung is not built, for anyone, whatever
+they type — and MCP leaves it out as well. The terminal prints it.
+
+Tests: the `unpricedSaid` cases in `chips.test.mjs`, and an `eyes` check that
+draws a literal zero with one unpriced rung and reads the line and its hover.
+**The shell's half is read, not run** — nothing drives `find` — so that the
+field is filled from `offers.refused` is held by the compiler and by review.
 
 ## F13 · `docs/coverage.md` counts the window's modules and tests in words, and the words are stale
 

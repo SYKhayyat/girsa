@@ -129,7 +129,7 @@ first ones written that way rather than the last.
   **1**<!--=integration-girsa-nearby--> integration file and the unseen unit tests.
 * **girsa-desk** — unit-tested inside the crate; no integration file exercises
   it against a real shelf.
-* **app/src-tauri** — **8,486**<!--=shell-lines--> lines of shell commands held by
+* **app/src-tauri** — **8,540**<!--=shell-lines--> lines of shell commands held by
   clippy, fmt, the wire tests and the **27**<!--=rules--> source-reading checks,
   not by tests that drive the commands.
 

@@ -203,8 +203,13 @@ impl Note {
 /// One page of results, whatever mode found them.
 #[derive(Debug, Clone)]
 pub struct Results {
-    /// What was searched for, read off what ran.
+    /// What was searched for, read off what ran. **A terminal's line**: a
+    /// reader with its own language makes its own from the chips, from what
+    /// was typed, and from [`Results::instrument`].
     pub header: String,
+    /// The instrument that answered, in the Instruments mode — as itself, so
+    /// that the line over its results need not be this engine's English.
+    pub instrument: Option<Instrument>,
     pub hits: Vec<Hit>,
     pub total: usize,
     pub facets: Facets,
@@ -633,14 +638,16 @@ impl Bar {
             named: sounded.words.iter().take(WORDS_NAMED).cloned().collect(),
         });
         let marker = Marker::Words(sounded.words.clone());
+        let mut results = self.assembled(
+            instrument.describe(),
+            hits,
+            total,
+            marker,
+            Some(&sounded.prepared),
+        )?;
+        results.instrument = Some(instrument);
         Ok(Answer::Segments {
-            results: Box::new(self.assembled(
-                instrument.describe(),
-                hits,
-                total,
-                marker,
-                Some(&sounded.prepared),
-            )?),
+            results: Box::new(results),
             offers: Offers::default(),
             note,
             landing: None,
@@ -707,8 +714,10 @@ impl Bar {
             }
         }
         let total = hits.len();
+        let mut results = self.assembled(instrument.describe(), hits, total, marker, None)?;
+        results.instrument = Some(instrument.clone());
         Ok(Answer::Segments {
-            results: Box::new(self.assembled(instrument.describe(), hits, total, marker, None)?),
+            results: Box::new(results),
             offers: Offers::default(),
             note: Some(Note::ReadThrough {
                 seforim: seforim.len(),
@@ -747,6 +756,7 @@ impl Bar {
     ) -> Result<Results, Refusal> {
         Ok(Results {
             facets: self.facets_of(&hits, total, prepared)?,
+            instrument: None,
             header,
             hits,
             total,

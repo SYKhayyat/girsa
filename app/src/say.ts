@@ -735,6 +735,35 @@ const WORDS = {
     "גם לא באות אחת אחרת",
     "and none with one letter different either",
   ] as Both,
+  // A rung the ladder could not put a number on (`chips.ts` `unpricedSaid`).
+  // It was dropped on the way to the window, and a chip that is not there
+  // says *nothing down that road*.
+  offerUnpriced: ["{rung} — לא נספר: {why}", "{rung} — could not be counted: {why}"] as Both,
+  // What an instrument was asked (`chips.ts` `instrumentSaid`), and a mareh
+  // makom that is not one place (`landingSaid`, `nearSaid`). The engine said
+  // each of these in English, around the reader's own Hebrew.
+  askedGematria: ["מילים שעולות {value}", "words that come to {value}"] as Both,
+  askedGematriaOf: [
+    "מילים שעולות {value}, כמניין {word}",
+    "words that come to {value}, as {word} does",
+  ] as Both,
+  askedRashei: ["מילים שראשי התיבות שלהן {letters}", "words whose first letters spell {letters}"] as Both,
+  askedSofei: ["מילים שסופי התיבות שלהן {letters}", "words whose last letters spell {letters}"] as Both,
+  askedAtbash: ["{becomes}, שהיא {typed} בחילוף את״בש", "{becomes}, which is {typed} under atbash"] as Both,
+  askedDilug: [
+    "{letters}, בדילוג של {from} עד {to} אותיות לאורך הטקסט",
+    "{letters}, at every skip from {from} to {to} letters through the text",
+  ] as Both,
+  landingNowhere: ["{typed} — אין מקום כזה על המדף", "{typed} is not a place on this shelf"] as Both,
+  landingSeveral: [
+    "{typed} — אפשר שהכוונה לאחד מ־{count} מקומות",
+    "{typed} could be {count} places",
+  ] as Both,
+  nearAddressNotThere: ["{work} נמצא כאן, ואין בו {address}", "{work} is here, and has no {address}"] as Both,
+  nearNotOnTheShelf: [
+    "{work} היה עונה על זה, ואינו על המדף",
+    "{work} would answer it, and is not on this shelf",
+  ] as Both,
   notedWords: ["מילים בספרים ({count}): {named}", "words of the corpus ({count}): {named}"] as Both,
   notedWordsAndMore: [
     "מילים בספרים ({count}): {named} … ועוד {rest}",

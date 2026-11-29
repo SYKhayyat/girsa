@@ -112,7 +112,8 @@ pub fn atbash(text: &str) -> String {
 }
 
 /// Where the letters of a notarikon are taken from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Where {
     /// Rashei tevot — the first letter of each word.
     Start,
@@ -157,7 +158,14 @@ pub enum InstrumentError {
 }
 
 /// One instrument, ready to be used.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// It serializes as what it is — `{"what": "gematria", "value": 611, "of":
+/// "תורה"}` — for a reader that makes its own sentence of it. [`Instrument::
+/// describe`] is the terminal's, and was the only form this left the engine
+/// in: a window showed *"words that come to 611, as תורה does"* over Hebrew
+/// results (FINDINGS.md F9).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "what", rename_all = "snake_case")]
 pub enum Instrument {
     /// Every word that comes to this number.
     Gematria {

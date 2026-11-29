@@ -102,12 +102,12 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
 - [ ] #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.
 - [ ] Found and not filed (`gh` was signed out; each is written up in
   `FINDINGS.md` with its evidence and the test that would settle it):
-  F6 the find bar cannot land on a shem under the default `Shemos`; F9 the
-  window's header for Regex, Citation and Instruments is the engine's English;
-  F12 a rung that could not be priced never reaches the window.
-  (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F15
-  the engine's own refusals read *the action failed* in the window, the reason
-  on a tooltip.)
+  F6 the find bar cannot land on a shem under the default `Shemos`.
+  (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F9
+  the window's header for Regex, Citation and Instruments was the engine's
+  English; F12 a rung that could not be priced never reached the window; F15
+  the engine's own refusals read *the action failed* there, the reason on a
+  tooltip.)
 - [x] #2 search recall/pagination/identity bundle, #3 stale races/blocking, #7
   validation consistency — all three closed 2026-08-27; the audit's successors
   live in this plan (`#59`–`#62`).

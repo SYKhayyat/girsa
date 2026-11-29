@@ -2009,11 +2009,48 @@ export interface Offer {
   rung: string;
 }
 
-export interface Landing {
-  said: string;
-  places: PlaceRow[];
-  near: string[];
+/** A rung the ladder could not put a count on, and why — `ladder::Unpriced`.
+ *
+ * Named and not dropped: a chip that is missing reads as *nothing down that
+ * road*, which is a different statement from *this could not be checked*. */
+export interface Unpriced {
+  /** `Rung::name`, or `mistyped` for the mode that is priced beside the rungs. */
+  rung: string;
+  /** The refusal, the way every refusal crosses: its name, a colon, and the
+   * engine's sentence. `trouble()` reads it. */
+  why: string;
 }
+
+export interface Landing {
+  /** What was typed, for the sentence when it is not one place. */
+  typed: string;
+  /** How many places it could be: the ones here and the ones the shelf could
+   * not rule out. More than `places` when a candidate's sefer is not here. */
+  candidates: number;
+  places: PlaceRow[];
+  near: NearMiss[];
+}
+
+/** Something the reader may have meant, offered and never taken —
+ * `citation::NearMiss`, as what it is and not as a sentence about it. */
+export type NearMiss =
+  /** The sefer is on the shelf and has no such address. */
+  | { what: "address_not_there"; work: string; address: string }
+  /** The sefer would answer it, and there is no text of it here. */
+  | { what: "not_on_the_shelf"; work: string }
+  /** A title close to what was typed. */
+  | { what: "other_title"; spelling: string };
+
+/** What an instrument was asked — `instruments::Instrument`. */
+export type Instrument =
+  /** Words that come to `value`; `of` is the word it was read off, if one was. */
+  | { what: "gematria"; value: number; of: string | null }
+  /** Words whose first (`start`) or last (`end`) letters spell `letters`. */
+  | { what: "notarikon"; letters: string; at: "start" | "end" }
+  /** `becomes` is `typed` under atbash, and is what was looked for. */
+  | { what: "atbash"; typed: string; becomes: string }
+  /** `letters`, at every skip in the range, through the text of a sefer. */
+  | { what: "dilug"; letters: string; skips: { start: number; end: number } };
 
 /** One place a citation landed on. */
 export interface PlaceRow {
@@ -2060,6 +2097,12 @@ export interface Found {
   /** How many the Mistyped mode would find for these words, on a literal zero.
    * Beside the ladder and not a rung: taking it sets the mode chip. */
   mistyped: number | null;
+  /** The rungs, and that mode, whose count could not be worked out. */
+  unpriced: Unpriced[];
+  /** What the instrument was, in the Instruments mode. The header is made of
+   * it; `header` is the engine's English and is for a mode this window has not
+   * been taught. */
+  instrument: Instrument | null;
   /** A refusal is an answer and it says why — never a shorter list of results
    * with nothing attached. */
   refused: string | null;

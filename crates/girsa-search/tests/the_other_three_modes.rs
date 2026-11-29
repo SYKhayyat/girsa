@@ -740,6 +740,75 @@ fn a_gematria_finds_the_words_of_the_corpus_that_come_to_the_number() {
 }
 
 #[test]
+fn an_instrument_is_handed_on_as_what_it_is_and_not_only_as_a_sentence() {
+    // The line over an instrument's results was `Instrument::describe` —
+    // *"words that come to 611, as תורה does"* — and a window in Hebrew showed
+    // it as it came (FINDINGS.md F9). What it is goes with the results now,
+    // and serializes as a kind and its parts, for a reader that says it itself.
+    let shelf = Shelf::new("girsa-f9-instrument");
+    let bar = shelf.bar();
+    let asked = |typed: &str, chips: &Chips| {
+        let results = results(ask(&bar, typed, chips));
+        serde_json::to_value(
+            results
+                .instrument
+                .as_ref()
+                .expect("the instrument that answered"),
+        )
+        .expect("it serializes")
+    };
+
+    let gematria = Chips {
+        mode: Mode::Instruments,
+        sounding: Sounding::Gematria,
+        ..Chips::default()
+    };
+    assert_eq!(
+        asked("תורה", &gematria),
+        serde_json::json!({"what": "gematria", "value": 611, "of": "תורה"})
+    );
+    assert_eq!(
+        asked("611", &gematria),
+        serde_json::json!({"what": "gematria", "value": 611, "of": null})
+    );
+
+    let atbash = Chips {
+        sounding: Sounding::Atbash,
+        ..gematria.clone()
+    };
+    let said = asked("בבל", &atbash);
+    assert_eq!(said["what"], "atbash");
+    assert_eq!(said["typed"], "בבל");
+    assert_eq!(said["becomes"], "ששכ");
+
+    // The two that are read off the text carry it as well.
+    let in_one = Scope::everything().only(["bavli/berakhot".to_string()], "ברכות");
+    let dilug = Chips {
+        sounding: Sounding::Dilug,
+        skips: Skips { from: 1, to: 4 },
+        scope: in_one.clone(),
+        ..gematria.clone()
+    };
+    assert_eq!(
+        asked("אמת", &dilug),
+        serde_json::json!({"what": "dilug", "letters": "אמת", "skips": {"start": 1, "end": 4}})
+    );
+    let sofei = Chips {
+        sounding: Sounding::Sofei,
+        scope: in_one,
+        ..gematria.clone()
+    };
+    let said = asked("אמת", &sofei);
+    assert_eq!(said["what"], "notarikon");
+    assert_eq!(said["at"], "end");
+
+    // And a search that is not an instrument's has none.
+    assert!(results(ask(&bar, "אמר", &Chips::default()))
+        .instrument
+        .is_none());
+}
+
+#[test]
 fn atbash_searches_for_the_word_it_becomes_and_says_which_word_that_is() {
     let shelf = Shelf::new("girsa-w14-atbash");
     let bar = shelf.bar();

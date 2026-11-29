@@ -50,7 +50,16 @@ import { LaneColumn } from "./laneview.ts";
 import { announces, button, field, glyph, region, shut, tap } from "./controls.ts";
 import { dock, isDocked, minimise, undock } from "./dock.ts";
 import { Latest } from "./latest.ts";
-import { chipRow, chipSaid, noteSaid, rungSaid } from "./chips.ts";
+import {
+  chipRow,
+  chipSaid,
+  instrumentSaid,
+  landingSaid,
+  nearSaid,
+  noteSaid,
+  rungSaid,
+  unpricedSaid,
+} from "./chips.ts";
 import { say } from "./say.ts";
 import { ScopePanel } from "./scopeview.ts";
 import { sayTrouble } from "./trouble.ts";
@@ -567,6 +576,17 @@ export class SearchView {
       });
       this.head.append(chip);
     }
+    // And the rungs that could not be counted, each with why. A chip that is
+    // simply not there says *nothing down that road*, which is not what
+    // happened: the road was not looked down.
+    for (const unpriced of found.unpriced ?? []) {
+      const { said, detail } = unpricedSaid(unpriced);
+      const line = document.createElement("p");
+      line.className = "find-note is-unpriced";
+      line.textContent = said;
+      line.title = detail;
+      this.head.append(line);
+    }
     // And the mode for a word that is *wrong*, which no rung is. Counted the
     // same way and taken differently: it sets the mode chip, where the reader
     // can see it and take it back.
@@ -592,8 +612,7 @@ export class SearchView {
    *
    * Three facts and no more: what was typed, what counts as a word, and how the
    * words had to stand. Rust's own `header` is kept on the wire and is used only
-   * where the window cannot compose one — a mode whose chips do not describe it,
-   * which is Smart announcing a widening.
+   * for a mode this window does not know by name.
    */
   private whatWasAsked(found: Found): string {
     const typed = this.box.value.trim();
@@ -603,10 +622,24 @@ export class SearchView {
       return chosen ? chipSaid(chip, chosen) : null;
     };
     const mode = found.chips.find((c) => c.key === "mode")?.choices.find((c) => c.chosen)?.key;
-    // Regex, Citation and Instruments describe themselves in the query itself,
-    // and the engine's header is what there is for them.
+    // An instrument is said as what it was — the number a word came to, the
+    // letters and where they stand — and that is known to the engine, which
+    // sends it as itself. Its header was a sentence about it, in English.
+    if (mode === "Instruments") {
+      const asked = found.instrument ? instrumentSaid(found.instrument) : "";
+      return `${say("askedFor")}: ${asked || typed}`;
+    }
+    // A pattern and a mareh makom are what was typed, exactly, under the name
+    // of the mode that read them that way; a pattern has how its parts had to
+    // stand as well. No *what counts as a word*: neither mode asks the chip.
+    if (mode === "Regex" || mode === "Citation") {
+      const parts = [typed, set("mode"), mode === "Regex" ? set("together") : null];
+      return `${say("askedFor")}: ${parts.filter(Boolean).join(" · ")}`;
+    }
+    // A mode this window has not been taught. The engine's own header is what
+    // there is, and it is better than a line that leaves the mode out.
     if (mode !== "ToratEmet" && mode !== "Smart" && mode !== "Mistyped") {
-      return found.header || `${say("askedFor")} ${typed}`;
+      return found.header || `${say("askedFor")}: ${typed}`;
     }
     // Smart and Mistyped are the same three facts and a fourth: which of them
     // it is. What that found beyond the words as typed is the note under this
@@ -735,7 +768,7 @@ export class SearchView {
     box.className = "find-landing";
     const said = document.createElement("p");
     said.className = "find-said";
-    said.textContent = found.landing?.said ?? "";
+    said.textContent = found.landing ? landingSaid(found.landing) : "";
     box.append(said);
     for (const place of found.landing?.places ?? []) {
       const row = document.createElement("button");
@@ -752,9 +785,11 @@ export class SearchView {
     // Offered, never taken. Every one of these is something the shelf could not
     // rule out, or a spelling close to what was typed.
     for (const near of found.landing?.near ?? []) {
+      const said = nearSaid(near);
+      if (!said) continue;
       const note = document.createElement("p");
       note.className = "find-near";
-      note.textContent = near;
+      note.textContent = said;
       box.append(note);
     }
     return box;

@@ -1361,14 +1361,50 @@ pub struct OfferRow {
     pub rung: String,
 }
 
+/// A rung of the ladder that could not be given a count, and why.
+///
+/// `girsa_search::ladder::Offers::refused` exists so that a missing chip is
+/// not read as *there is nothing down that road*; the shell sent the offers
+/// and dropped these, and so in the window that is what a refused rung was.
+#[derive(Serialize)]
+pub struct UnpricedRow {
+    /// The rung's name, as an offer's is — or `mistyped`, for the mode that is
+    /// priced beside the rungs.
+    pub rung: String,
+    /// The refusal, named: `too-many-forms: …`. Read by `trouble.ts`.
+    pub why: String,
+}
+
 /// A mareh makom: where it lands, or what it could be.
+///
+/// **What happened, and no sentence.** This had a `said`, which for one place
+/// was the place and for anything else was `Landing::describe` — *"… could be
+/// 3 places"*, the engine's English, over a Hebrew list. The window has both
+/// sentences and makes them from these.
 #[derive(Serialize)]
 pub struct LandingRow {
-    pub said: String,
-    /// One entry per candidate the shelf could not rule out. **Never narrowed
-    /// to one by this crate** — a choice is shown as a choice.
+    /// What was typed.
+    pub typed: String,
+    /// How many places it could be: the ones here, and the ones the shelf
+    /// could not rule out because the sefer is not on it.
+    pub candidates: usize,
+    /// One entry per candidate that is really there. **Never narrowed to one
+    /// by this crate** — a choice is shown as a choice.
     pub places: Vec<PlaceRow>,
-    pub near: Vec<String>,
+    pub near: Vec<NearMissRow>,
+}
+
+/// Something the reader may have meant, offered and never taken — by kind,
+/// with the names in it, for the window to say.
+#[derive(Serialize)]
+#[serde(tag = "what", rename_all = "snake_case")]
+pub enum NearMissRow {
+    /// The sefer is on the shelf and has no such address.
+    AddressNotThere { work: String, address: String },
+    /// The sefer would answer it, and its text is not here.
+    NotOnTheShelf { work: String },
+    /// A title close to what was typed.
+    OtherTitle { spelling: String },
 }
 
 #[derive(Serialize)]
