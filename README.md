@@ -26,7 +26,7 @@ Nothing is retyped, because what gets stored is the **reference**, not a printed
 
 **A library.** Sefaria and Otzaria on one shelf, arranged how you arrange it, offline.
 
-**Search.** Torat Emet, literal, phrase, proximity, and regex search; citation lookup, gematria, roshei teivot, and dilug. Results show matching words highlighted inside the line.
+**Search.** Torat Emet, literal, phrase, proximity, and regex search; citation lookup, gematria, roshei teivot, and dilug. Results show matching words highlighted inside the line. Highlight one word and press `Ctrl+Shift+A` for a different question: the word is lit on the page, and a column lists every place the shelf says that exact word.
 
 **Reading and writing.** Open a mefaresh beside the text, follow links, create personal overlays and notes, and send a source packet to Ksav without retyping its citation.
 
@@ -35,9 +35,9 @@ Nothing is retyped, because what gets stored is the **reference**, not a printed
 ## The tree
 
 **15**<!--=crates--> crates and **16**<!--=bins--> command-line binaries, wrapped
-in a Tauri shell: a window and **140**<!--=commands--> commands,
-**37**<!--=window-modules--> TypeScript modules and one stylesheet of
-**4,935**<!--=styles-lines--> lines. The shell is **8,270**<!--=shell-lines-->
+in a Tauri shell: a window and **143**<!--=commands--> commands,
+**38**<!--=window-modules--> TypeScript modules and one stylesheet of
+**5,101**<!--=styles-lines--> lines. The shell is **8,457**<!--=shell-lines-->
 lines of Rust, and **27**<!--=rules--> checks read this repository's own source
 and fail when a rule stated in a doc comment stops being true.
 [`docs/architecture.md`](docs/architecture.md) draws the stack.

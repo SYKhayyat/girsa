@@ -111,6 +111,14 @@ pub enum Code {
     /// The reader has not chosen the thing the command needs — nothing
     /// highlighted, no folder picked. Not a failure: a step not taken.
     NothingChosen,
+    /// The reader chose a phrase where one word is what is asked for.
+    ///
+    /// A concordance is one form and every place it stands (#48); two words
+    /// have a different count and a different panel. Its own name, apart from
+    /// [`Code::NothingChosen`], because the next step is different: there the
+    /// reader highlights something, here they highlight less, or take the
+    /// phrase to the search.
+    NotOneWord,
     /// The one request this application makes, and it did not land. The
     /// network is not there, or GitHub is not, or the reader is on a machine
     /// that has never been on a network — which is a perfectly ordinary way to
@@ -166,6 +174,7 @@ girsa_corpus::spelled!(Code {
     ClipboardRefused => "clipboard-refused",
     WillNotSerialize => "will-not-serialize",
     NothingChosen => "nothing-chosen",
+    NotOneWord => "not-one-word",
     Offline => "offline",
     RungApplied => "rung-applied",
     AlreadyThere => "already-there",

@@ -30,6 +30,22 @@
 // is a check that does not run, and the two bugs above are both **the
 // stylesheet's answer to a shape**, which is exactly what this can ask about.
 //
+// # The one place it runs the window's own code
+//
+// A specimen is markup somebody typed to look like what a module builds, and
+// for one kind of defect that is the wrong instrument: when the bug is in
+// **how the module puts things into the document**. #48's marks were that. The
+// arithmetic of where a match falls was tested; the walk that applied it to a
+// line's text nodes had no test, because `app/test` has no document — and it
+// skipped every match that was the whole of its run, and the second half of
+// every match that crossed two.
+//
+// So the last section bundles `pane.ts` and `concordanceview.ts` as they are,
+// puts a real `PaneView` and a real `ConcordanceView` on the page, and answers
+// their commands from a table in the page instead of from the shell (`SHELL`
+// below). Still no shell, no corpus and no bridge — what it has that a
+// specimen does not is the module's own DOM code, run by a browser.
+//
 // Headless Edge is used because this is a WebView2 application and Edge is the
 // engine the window is already running — the same layout, not an approximation
 // of it. `EYES_BROWSER` overrides the path. Where no browser is found this says
@@ -47,6 +63,7 @@
 // no reason it should be allowed for the only check in this repository that has
 // ever seen a pixel.
 
+import { build } from "esbuild";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -357,6 +374,56 @@ const SPLIT = `
   </div>
   <div class="slot" style="flex-basis: 50%"></div>
 </div>`;
+
+/**
+ * The window's own modules, as one script a page can load.
+ *
+ * One bundle and not two, for the reason `test/run.mjs` gives about splitting:
+ * two bundles hold two copies of `api.ts`, and the copy that was connected to
+ * the pretend shell would not be the copy the panel calls.
+ */
+async function windowCode() {
+  const built = await build({
+    stdin: {
+      contents: `
+        export { connect } from "./api.ts";
+        export { PaneView } from "./pane.ts";
+        export { ConcordanceView } from "./concordanceview.ts";
+      `,
+      resolveDir: path.join(APP, "src"),
+      loader: "ts",
+    },
+    bundle: true,
+    format: "iife",
+    globalName: "girsaWindow",
+    platform: "browser",
+    write: false,
+    logLevel: "warning",
+  });
+  return built.outputFiles[0].text;
+}
+
+/**
+ * A shell that answers from a table, installed before the window's code runs.
+ *
+ * `api.ts` goes to the real shell when `__TAURI_INTERNALS__` is on the window
+ * and to its browser fixtures when it is not, and the fixtures refuse a
+ * concordance by design — there is no tokenizer out there. This is the third
+ * thing: the bridge's own entry point, answered by whatever the check puts in
+ * `shell`, with every ask written down so a check can say what was asked.
+ */
+const SHELL = `(() => {
+  window.asked = [];
+  window.shell = {};
+  window.__TAURI_INTERNALS__ = {
+    invoke: async (cmd, args) => {
+      window.asked.push({ cmd, args });
+      const answer = window.shell[cmd];
+      if (!answer) throw new Error("no-such: the pretend shell has no " + cmd);
+      return answer(args ?? {});
+    },
+  };
+})()`;
 
 const PAGE = (sheet) => `<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
@@ -1439,6 +1506,436 @@ async function main() {
       `break-inside computed to ${paper.breaking}`,
     );
     await eye.send("Emulation.setEmulatedMedia", { media: "" });
+
+    // ------------------------------------------ a word, lit on a real pane (#48)
+    //
+    // Not a specimen: `PaneView` itself, drawing lines it was handed and
+    // marking places it was told about. See *the one place it runs the
+    // window's own code*, at the top of this file.
+    await eye.look(SHELL);
+    await eye.look(await windowCode());
+    const lit = await eye.look(`(async () => {
+      document.body.classList.remove('is-printing');
+      await girsaWindow.connect();
+      const host = document.createElement('div');
+      host.style.cssText = 'width:560px;height:420px;display:flex;flex-direction:column';
+      document.body.append(host);
+      const view = new girsaWindow.PaneView(99, 'eyes/sefer', () => {}, () => {});
+      host.append(view.element);
+      const line = (id, runs) => ({ id, address: id, runs });
+      // Four shapes of line, then enough plain ones that the pane is holding a
+      // window of the sefer rather than the sefer.
+      const lines = [
+        // The word is the whole of a run (a dibur hamatchil), and again inside one.
+        line('a', [{ text: 'ברישא', style: 'opening' }, { text: ' תני דערבית ברישא' }]),
+        // The word crosses from one run into the next.
+        line('b', [{ text: 'מאימתי קו' }, { text: 'רין', style: 'quiet' }, { text: ' את שמע' }]),
+        // A character that is two UTF-16 units stands before the word.
+        line('c', [{ text: '𝄞 קורין' }]),
+        line('d', [{ text: 'אין כאן' }]),
+      ];
+      for (let n = 4; n < 900; n += 1) {
+        lines.push(line('n' + n, [{ text: n === 700 ? 'שורה רחוקה ברישא' : 'שורה ' + n }]));
+      }
+      view.show({
+        work: { slug: 'eyes/sefer', he_title: 'ספר', en_title: 'A sefer', categories: [],
+                author: null, era: null, source: 'sefaria', scan: false },
+        lines, from: 0, at: 'a', total: lines.length, has_nikud: false,
+      }, null);
+
+      const words = (id) => view.element.querySelector('.line[data-id="' + id + '"] .line-text');
+      const said = (id) => words(id)?.textContent ?? null;
+      const before = { a: said('a'), b: said('b'), c: said('c'), nodes: words('a').childNodes.length };
+      const marks = (id) => [...(words(id)?.querySelectorAll('mark.line-hit') ?? [])].map((m) => ({
+        text: m.textContent,
+        at: m.classList.contains('is-at'),
+        within: m.parentElement.className,
+        ink: getComputedStyle(m).backgroundColor,
+        wide: Math.round(m.getBoundingClientRect().width),
+      }));
+      const places = [
+        { id: 'a', from: 0, to: 5 },
+        { id: 'a', from: 17, to: 22 },
+        { id: 'b', from: 7, to: 12 },
+        { id: 'c', from: 2, to: 7 },
+        { id: 'n700', from: 11, to: 16 },
+      ];
+      view.markHeld(places, 2);
+      const first = { a: marks('a'), b: marks('b'), c: marks('c'), d: marks('d') };
+      const after = { a: said('a'), b: said('b'), c: said('c') };
+      // Twice, as the bar does on every step: the second must not nest.
+      view.markHeld(places, 2);
+      const nested = view.element.querySelectorAll('mark.line-hit mark.line-hit').length;
+      const twice = view.element.querySelectorAll('mark.line-hit').length;
+
+      // The far line is not drawn yet, so it is not marked yet. Scroll to the
+      // foot of what is drawn until the pane has loaded it.
+      const body = view.element.querySelector('.pane-body');
+      const farBefore = words('n700') !== null;
+      for (let tries = 0; tries < 40 && words('n700') === null; tries += 1) {
+        body.scrollTop = body.scrollHeight;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }
+      const far = marks('n700');
+
+      view.clearHeld();
+      const cleared = view.element.querySelectorAll('mark.line-hit').length;
+      // And a line that loads after the marks were taken off is not marked.
+      for (let tries = 0; tries < 40 && words('n4') === null; tries += 1) {
+        body.scrollTop = 0;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }
+      const back = view.element.querySelectorAll('mark.line-hit').length;
+      const rejoined = words('a') ? words('a').childNodes.length : -1;
+      const scrolls = body.scrollHeight > body.clientHeight;
+      // Two holders of one page: a word lit by the concordance, and then the
+      // find bar asking something else over it.
+      const inked = () => [...view.element.querySelectorAll('mark.line-hit')].map((m) => m.textContent);
+      view.markHeld([{ id: 'a', from: 0, to: 5 }, { id: 'c', from: 2, to: 7 }], null, 'said');
+      const word = inked();
+      view.markHeld([{ id: 'b', from: 7, to: 12 }], 0);
+      const found = inked();
+      view.clearHeld();
+      const again = inked();
+      view.markHeld([{ id: 'b', from: 7, to: 12 }], 0);
+      view.clearHeld('said');
+      const kept = inked();
+      view.clearHeld();
+      const owners = { word, found, again, kept, none: inked().length };
+      host.remove();
+      return { owners, before, after, first, nested, twice, farBefore, far, cleared, back, rejoined,
+               scrolls };
+    })()`);
+
+    const texts = (list) => list.map((m) => m.text).join('|');
+    seen(
+      "a word that is the whole of a run is marked, and so is the one inside a run",
+      texts(lit.first.a) === "ברישא|ברישא",
+      `line a carries [${texts(lit.first.a)}] — the dibur hamatchil is the first of the two`,
+    );
+    seen(
+      "the dibur hamatchil is still a dibur hamatchil under its mark",
+      lit.first.a[0]?.within.includes("run-opening"),
+      `the mark sits in ${JSON.stringify(lit.first.a[0]?.within)}`,
+    );
+    seen(
+      "a word that crosses two runs is marked in both",
+      texts(lit.first.b) === "קו|רין",
+      `line b carries [${texts(lit.first.b)}] where the word is קורין`,
+    );
+    seen(
+      "and both halves are the place the bar is standing on",
+      lit.first.b.length === 2 && lit.first.b.every((m) => m.at),
+      JSON.stringify(lit.first.b.map((m) => m.at)),
+    );
+    seen(
+      "the standing place is told apart by its shade, and only it",
+      lit.first.b[0] &&
+        lit.first.a[0] &&
+        lit.first.b[0].ink !== lit.first.a[0].ink &&
+        !lit.first.a.some((m) => m.at),
+      `standing ${lit.first.b[0]?.ink}, the rest ${lit.first.a[0]?.ink}`,
+    );
+    seen(
+      "a character of two units before the word moves the mark nowhere",
+      texts(lit.first.c) === "קורין",
+      `line c carries [${texts(lit.first.c)}]`,
+    );
+    seen(
+      "a line the word is not on carries nothing",
+      lit.first.d.length === 0,
+      `line d carries [${texts(lit.first.d)}]`,
+    );
+    seen(
+      "every mark can be seen",
+      [...lit.first.a, ...lit.first.b, ...lit.first.c].every(
+        (m) => m.wide > 0 && m.ink !== "rgba(0, 0, 0, 0)" && m.ink !== "transparent",
+      ),
+      JSON.stringify([...lit.first.a, ...lit.first.b, ...lit.first.c]),
+    );
+    seen(
+      "marking moves no letter: every line reads as it did",
+      lit.after.a === lit.before.a && lit.after.b === lit.before.b && lit.after.c === lit.before.c,
+      `${JSON.stringify(lit.before)} became ${JSON.stringify(lit.after)}`,
+    );
+    seen(
+      "marking twice does not put a mark inside a mark",
+      lit.nested === 0 && lit.twice === 5,
+      `${lit.nested} nested, ${lit.twice} marks where there are 5 on the page`,
+    );
+    seen(
+      "a place on a line that loads later is marked when it loads",
+      lit.scrolls && !lit.farBefore && texts(lit.far) === "ברישא",
+      `drawn before scrolling: ${lit.farBefore}; after, it carries [${texts(lit.far)}]`,
+    );
+    seen(
+      "taking the marks off takes them all off, and keeps none for later lines",
+      lit.cleared === 0 && lit.back === 0,
+      `${lit.cleared} left on the page, ${lit.back} painted on lines that loaded afterwards`,
+    );
+    seen(
+      "a find made while a word is lit borrows the page and gives it back",
+      lit.owners.word.join("|") === "ברישא|קורין" &&
+        lit.owners.found.join("") === "קורין" &&
+        lit.owners.again.join("|") === lit.owners.word.join("|"),
+      JSON.stringify(lit.owners),
+    );
+    seen(
+      "and closing the column leaves the find bar's places alone",
+      lit.owners.kept.join("") === "קורין" && lit.owners.none === 0,
+      JSON.stringify(lit.owners),
+    );
+    seen(
+      "and a line is left as few pieces as it started",
+      lit.rejoined === lit.before.nodes,
+      `line a is ${lit.rejoined} nodes, and was ${lit.before.nodes}`,
+    );
+
+    // ---------------------------------------- …and every place it is said (#48)
+    const column = await eye.look(`(async () => {
+      const place = (work, title, n) => ({
+        id: work + ':' + n, work, title, address: 'ב. ' + n, written: null, era: null,
+        runs: [{ text: 'תנא ' }, { text: 'ברישא', hit: true }, { text: ' תני דערבית' }],
+      });
+      const all = [
+        place('bavli/berakhot', 'ברכות', 1), place('bavli/berakhot', 'ברכות', 2),
+        place('rashi', 'רש״י על ברכות', 1), place('tosafot', 'תוספות על ברכות', 1),
+        place('mishnah-berurah', 'משנה ברורה', 1),
+      ];
+      window.shell.concordance = ({ form, within }) => ({
+        form, indexed: 'ברישא', as_typed: true,
+        total: within ? 2 : 5, seforim: within ? 1 : 4, from: 0, next: null,
+        places: within ? all.slice(0, 2) : all,
+      });
+      const settle = () => new Promise((r) => setTimeout(r, 300));
+      const view = new girsaWindow.ConcordanceView();
+      document.body.append(view.element);
+      const opened = [];
+      let closed = 0;
+      view.onOpen((at, where) => opened.push(at.id + ' ' + where));
+      view.onClose(() => { closed += 1; });
+      const hidden = Math.round(view.element.getBoundingClientRect().width);
+      await view.show('בְּרֵישָׁא', 'bavli/berakhot');
+      await settle();
+      const q = (sel) => view.element.querySelector(sel);
+      const qa = (sel) => [...view.element.querySelectorAll(sel)];
+      const mark = q('.concordance-place mark');
+      const shelf = {
+        wide: Math.round(view.element.getBoundingClientRect().width),
+        word: q('.concordance-word').textContent,
+        count: q('.concordance-count').textContent,
+        rows: qa('.concordance-place').length,
+        seforim: qa('.concordance-sefer').map((h) => h.textContent),
+        row: q('.concordance-place .concordance-text').textContent,
+        hit: mark ? mark.textContent : null,
+        ink: mark ? getComputedStyle(mark).backgroundColor : null,
+        rowTall: Math.round(q('.concordance-place').getBoundingClientRect().height),
+        listTall: Math.round(q('.concordance-list').getBoundingClientRect().height),
+        pressed: qa('.concordance-scope .tool').map((b) => b.getAttribute('aria-pressed')),
+        docked: document.documentElement.classList.contains('is-docked'),
+      };
+      q('.concordance-place').click();
+      qa('.concordance-scope .tool')[1].click();
+      await settle();
+      const here = {
+        count: q('.concordance-count').textContent,
+        rows: qa('.concordance-place').length,
+        pressed: qa('.concordance-scope .tool').map((b) => b.getAttribute('aria-pressed')),
+        within: window.asked.filter((a) => a.cmd === 'concordance').pop().args.within,
+      };
+      // No index: the engine's refusal, by name.
+      window.shell.concordance = () => { throw new Error('no-index: there is no index here'); };
+      qa('.concordance-scope .tool')[0].click();
+      await settle();
+      const note = q('.concordance-note');
+      const refused = {
+        said: note.textContent,
+        trouble: note.classList.contains('is-trouble'),
+        shown: getComputedStyle(note).display,
+        rows: qa('.concordance-place').length,
+        count: q('.concordance-count').textContent,
+      };
+      view.element.querySelector('.panel-shut').click();
+      await settle();
+      const shut = {
+        wide: Math.round(view.element.getBoundingClientRect().width),
+        open: view.isOpen,
+        closed,
+        docked: document.documentElement.classList.contains('is-docked'),
+      };
+      view.element.remove();
+      return { hidden, shelf, here, refused, shut, opened };
+    })()`);
+
+    seen(
+      "the column is not on the page until a word is asked about",
+      column.hidden === 0,
+      `it was ${column.hidden}px wide before it was opened`,
+    );
+    seen(
+      "it opens beside the reading, at the width the sheet names",
+      column.shelf.wide === 460 && column.shelf.docked,
+      `${column.shelf.wide}px wide, docked: ${column.shelf.docked}`,
+    );
+    seen(
+      "it says the word as the sefer writes it",
+      column.shelf.word === "בְּרֵישָׁא",
+      `the head reads ${JSON.stringify(column.shelf.word)}`,
+    );
+    seen(
+      "the count is the count: five places in four seforim",
+      column.shelf.count.includes("5") && column.shelf.count.includes("4"),
+      `the count reads ${JSON.stringify(column.shelf.count)}`,
+    );
+    seen(
+      "every place is a row, and every sefer is named once above its own",
+      column.shelf.rows === 5 &&
+        column.shelf.seforim.join("|") === "ברכות|רש״י על ברכות|תוספות על ברכות|משנה ברורה",
+      `${column.shelf.rows} rows under [${column.shelf.seforim.join("|")}]`,
+    );
+    seen(
+      "a row is the line around the word, with the word marked in it",
+      column.shelf.row === "תנא ברישא תני דערבית" &&
+        column.shelf.hit === "ברישא" &&
+        column.shelf.ink !== "rgba(0, 0, 0, 0)",
+      `${JSON.stringify(column.shelf.row)}, marked ${JSON.stringify(column.shelf.hit)} in ${column.shelf.ink}`,
+    );
+    seen(
+      "the rows have room to be read, and the list has room to scroll",
+      column.shelf.rowTall >= 30 && column.shelf.listTall >= 300,
+      `a row is ${column.shelf.rowTall}px and the list ${column.shelf.listTall}px`,
+    );
+    seen(
+      "which scope is counted is said on the buttons",
+      column.shelf.pressed.join() === "true,false" && column.here.pressed.join() === "false,true",
+      `shelf ${column.shelf.pressed.join()}, then ${column.here.pressed.join()}`,
+    );
+    seen(
+      "*in this sefer* asks about the sefer the word was highlighted in",
+      column.here.within === "bavli/berakhot" && column.here.rows === 2,
+      `asked within ${JSON.stringify(column.here.within)}, ${column.here.rows} rows`,
+    );
+    seen(
+      "a click on a place opens that place",
+      column.opened.join() === "bavli/berakhot:1 tab",
+      `opened [${column.opened.join()}]`,
+    );
+    seen(
+      "a refusal is said in the column, where the count would have been",
+      column.refused.trouble &&
+        column.refused.said.length > 0 &&
+        column.refused.shown !== "none" &&
+        column.refused.rows === 0 &&
+        column.refused.count === "",
+      JSON.stringify(column.refused),
+    );
+    seen(
+      "closing it gives the room back and says so once",
+      column.shut.wide === 0 && !column.shut.open && column.shut.closed === 1 && !column.shut.docked,
+      JSON.stringify(column.shut),
+    );
+
+    // ------------------------------------- …every one of them, past one answer
+    //
+    // #48's acceptance is *lists every occurrence*, and an answer is a stretch
+    // of the list. Seven places handed over three at a time, the way the
+    // engine hands over five hundred: the reader has to be able to get to the
+    // seventh, in order, with the sefer that runs across a join named once.
+    const walk = await eye.look(`(async () => {
+      const place = (work, title, n) => ({
+        id: work + ':' + n, work, title, address: 'א ' + n, written: null, era: null,
+        runs: [{ text: 'ויהי ' }, { text: 'אור', hit: true }],
+      });
+      const all = [1, 2, 3, 4, 5].map((n) => place('bereshit', 'בראשית', n))
+        .concat([1, 2].map((n) => place('shemot', 'שמות', n)));
+      window.asked.length = 0;
+      window.shell.concordance = ({ form, from }) => {
+        const places = all.slice(from, from + 3);
+        const after = from + places.length;
+        return {
+          form, indexed: 'אור', as_typed: true, total: all.length, seforim: 2,
+          from, next: after < all.length ? after : null, places,
+        };
+      };
+      const settle = () => new Promise((r) => setTimeout(r, 300));
+      const view = new girsaWindow.ConcordanceView();
+      document.body.append(view.element);
+      await view.show('אור', 'bereshit');
+      await settle();
+      const q = (sel) => view.element.querySelector(sel);
+      const qa = (sel) => [...view.element.querySelectorAll(sel)];
+      const now = () => ({
+        rows: qa('.concordance-place').map((r) => r.querySelector('.concordance-where').textContent),
+        seforim: qa('.concordance-sefer').map((h) => h.textContent),
+        count: q('.concordance-count').textContent,
+        more: q('.concordance-more') ? q('.concordance-more').textContent : null,
+        last: view.element.querySelector('.concordance-list').lastElementChild.className,
+      });
+      // Pressed only if it is there: a list with no way on is a check that
+      // fails by name below, not a script that throws here.
+      const press = () => { const more = q('.concordance-more'); if (more) more.click(); };
+      const first = now();
+      press();
+      await settle();
+      const second = now();
+      press();
+      await settle();
+      const third = now();
+      const froms = window.asked.filter((a) => a.cmd === 'concordance').map((a) => a.args.from);
+      // A stretch that will not come: the places on the page stay on it.
+      window.shell.concordance = ({ form, from }) => {
+        if (from > 0) throw new Error('no-index: there is no index here');
+        return { form, indexed: 'אור', as_typed: true, total: 7, seforim: 2, from: 0, next: 3, places: all.slice(0, 3) };
+      };
+      await view.show('אור', 'bereshit');
+      await settle();
+      press();
+      await settle();
+      const refused = {
+        rows: qa('.concordance-place').length,
+        more: q('.concordance-more') !== null,
+        trouble: q('.concordance-note').classList.contains('is-trouble'),
+      };
+      view.close();
+      view.element.remove();
+      return { first, second, third, froms, refused, sevenths: all.map((p) => p.address) };
+    })()`);
+
+    seen(
+      "a list longer than one answer says how many are on the page and offers the rest",
+      walk.first.rows.length === 3 &&
+        walk.first.count.includes("7") &&
+        walk.first.count.includes("3") &&
+        walk.first.more !== null &&
+        walk.first.more.includes("4") &&
+        walk.first.last.includes("concordance-more"),
+      JSON.stringify(walk.first),
+    );
+    seen(
+      "the rest goes on the end, in order, and a sefer across the join is named once",
+      walk.second.rows.join() === walk.sevenths.slice(0, 6).join() &&
+        walk.second.seforim.join("|") === "בראשית|שמות" &&
+        walk.second.more !== null &&
+        walk.second.more.includes("1"),
+      JSON.stringify(walk.second),
+    );
+    seen(
+      "every place is reached: seven rows, nothing more offered, nothing said about a cut",
+      walk.third.rows.join() === walk.sevenths.join() &&
+        walk.third.more === null &&
+        !walk.third.count.includes("·"),
+      JSON.stringify(walk.third),
+    );
+    seen(
+      "each stretch is asked for from where the engine said the last one stopped",
+      walk.froms.join() === "0,3,6",
+      `asked from [${walk.froms.join()}]`,
+    );
+    seen(
+      "a stretch that will not come leaves the places that did, and the way to ask again",
+      walk.refused.rows === 3 && walk.refused.more && walk.refused.trouble,
+      JSON.stringify(walk.refused),
+    );
   } finally {
     // **Close the browser that is actually listening**, not only the process
     // this file spawned. After a de-elevated handoff (see `alive` above) the

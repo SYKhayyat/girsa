@@ -65,6 +65,11 @@ pub const ACTIONS: &[Action] = &[
     // the two ship as.
     Action { id: "find-here", he: "חפש בספר הזה", en: "Find in this sefer", default: "Ctrl+F" },
     Action { id: "search", he: "חפש בכל המדף", en: "Search the whole shelf", default: "Ctrl+Shift+F" },
+    // The third question about words, and the one the other two cannot answer
+    // (#48): not *where is this phrase next* and not *what is most like this*,
+    // but *every place this word is said*. Asked of a highlighted word, so it
+    // has no box of its own to be opened by. `A` for *all of them*.
+    Action { id: "every-place", he: "כל מקום שהמילה נאמרת", en: "Every place this word is said", default: "Ctrl+Shift+A" },
     Action { id: "write", he: "פתח את הכתיבה", en: "Open the writing pane", default: "Ctrl+E" },
     Action { id: "beside", he: "מפרשים / ספר לצד", en: "Mefarshim, or a sefer alongside", default: "Ctrl+\\" },
     Action { id: "links", he: "קישורים על השורה", en: "Links on this line", default: "Ctrl+L" },

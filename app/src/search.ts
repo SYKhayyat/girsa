@@ -854,8 +854,12 @@ const RUNG_WORDS: Record<string, Word> = {
 };
 
 
-/** The runs of a segment, as elements — corpus text is never put in as markup. */
-function runs(list: Run[]): Node[] {
+/** The runs of a segment, as elements — corpus text is never put in as markup.
+ *
+ * Exported for the concordance, whose rows are the same thing — a line with
+ * the word that answered in a `<mark>` — and must not be a second drawing of
+ * it. */
+export function runs(list: Run[]): Node[] {
   return list.map((run) => {
     // Absent means plain — see `girsa_app::display::Run::style`.
     const style = run.style ?? "plain";

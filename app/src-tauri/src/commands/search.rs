@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use girsa_app::display;
 use girsa_app::shelf::Shelf;
-use girsa_app::view::{AtRow, HitRow, LandingRow, OfferRow, PlaceRow};
+use girsa_app::trouble::{refuse, Code};
+use girsa_app::view::{AtRow, ConcordanceRow, HitRow, LandingRow, OfferRow, PlaceRow, SaidRow};
 use girsa_search::bar::{Answer, Bar};
 use girsa_search::chips::{Chip, Chips};
 use girsa_search::facets::{self, Dimension, Facets, Row};
@@ -41,26 +42,33 @@ fn hit_row(
 ) -> HitRow {
     let (page, by, guessed) = scanned(hit);
     HitRow {
-        at: names.map_or_else(
-            // No shelf is a state with no rows in it; this is here so the
-            // type does not have to be an `Option` for a case that cannot
-            // happen while there are hits to draw.
-            || AtRow {
-                id: hit.id.to_string(),
-                work: hit.id.work().to_string(),
-                title: hit.id.work().to_string(),
-                address: hit.id.address(),
-                written: None,
-                era: None,
-            },
-            |names| AtRow::of(&names.of(&hit.id)),
-        ),
+        at: at_row(&hit.id, names),
         runs: shown(hit, marker, pointing, shemos),
         page,
         by,
         guessed,
         marked: marked(marker, hit),
     }
+}
+
+/// Where a row is, named. **One** of these too: a search result and a
+/// concordance row are both *a place on the shelf*, and two literals of the
+/// six fields would be the pair `hit_row` was written to end.
+fn at_row(id: &girsa_corpus::segment::SegmentId, names: Option<&girsa_app::Names<'_>>) -> AtRow {
+    names.map_or_else(
+        // No shelf is a state with no rows in it; this is here so the type
+        // does not have to be an `Option` for a case that cannot happen while
+        // there are places to draw.
+        || AtRow {
+            id: id.to_string(),
+            work: id.work().to_string(),
+            title: id.work().to_string(),
+            address: id.address(),
+            written: None,
+            era: None,
+        },
+        |names| AtRow::of(&names.of(id)),
+    )
 }
 
 /// The words a hit matched, sliced out of its own text.
@@ -78,13 +86,24 @@ fn shown(
     pointing: girsa_app::session::Pointing,
     shemos: girsa_app::shemos::Shemos,
 ) -> Vec<display::Run> {
-    // The marks are byte ranges into `hit.text`, which is why the shemos go on
+    drawn(&hit.text, &marker.marks(hit), pointing, shemos)
+}
+
+/// A segment's words as the reader asked to see them, the marked ones in runs
+/// of their own. What a search result and a concordance row are both made of.
+fn drawn(
+    text: &str,
+    marks: &[(usize, usize)],
+    pointing: girsa_app::session::Pointing,
+    shemos: girsa_app::shemos::Shemos,
+) -> Vec<display::Run> {
+    // The marks are byte ranges into `text`, which is why the shemos go on
     // **after** them and the nikud comes off after that. Every substitution is
     // one letter for one letter, so a mark placed on the text as the engine
     // saw it still covers the same word once a shem has been rewritten — which
     // is the whole reason that invariant is asserted in `girsa_app::shemos`.
     display::unpointed(
-        display::runs_marking(&hit.text, &marker.marks(hit))
+        display::runs_marking(text, marks)
             .into_iter()
             .map(|run| display::Run {
                 text: girsa_app::shemos::written(&run.text, shemos).into_owned(),
@@ -116,6 +135,104 @@ fn scanned(hit: &girsa_search::index::Hit) -> (Option<usize>, Option<String>, bo
         hit.by.as_ref().map(|by| by.name().to_string()),
         hit.is_scanned(),
     )
+}
+
+/// Why what was asked is not a form, with the name the window looks up.
+///
+/// The engine says which way it is not one (`NotAForm`) and the window has a
+/// sentence for each; this is only the two names meeting. The prose behind the
+/// name is the engine's own, for a log.
+pub(crate) fn not_a_form(not: girsa_search::concordance::NotAForm) -> String {
+    use girsa_search::concordance::NotAForm;
+    match not {
+        NotAForm::Nothing => refuse(Code::NothingChosen, not),
+        NotAForm::Words(_) => refuse(Code::NotOneWord, not),
+    }
+}
+
+/// A word, and every place the shelf says it (#48).
+///
+/// `girsa_search::concordance` asked from the window. Not the search with a
+/// chip set: it does not rank and does not widen, and both of those are the
+/// engine's decision and are argued there. What this adds is the
+/// drawing — each place named the way a result is named, and its line cut
+/// around the word (`girsa_app::enough::around`) with the word in a run of its
+/// own.
+///
+/// `within` is one sefer, for *in the sefer I am reading*; absent is the shelf.
+/// A slug that is not on the shelf is refused rather than searched: the engine
+/// would answer zero, and *this word is not in that sefer* is a different
+/// sentence from *there is no such sefer*.
+///
+/// `from` is how many places to step over: the answer is a stretch of the list
+/// in reading order, and `next` on the row is where the stretch after it
+/// starts. Absent is the start.
+#[tauri::command(async)]
+pub(crate) fn concordance(
+    shared: tauri::State<'_, Shared>,
+    form: String,
+    within: Option<String>,
+    from: Option<usize>,
+) -> Result<ConcordanceRow, String> {
+    // Asked before the index is: a phrase is refused by name whether or not
+    // there is anything to search, and a reader with no index is told about the
+    // index only when the index is what stopped them.
+    girsa_search::concordance::one_form(&form).map_err(not_a_form)?;
+    // The lock is dropped before the engine is asked — see `find`.
+    let bar = {
+        let state = shared.lock().map_err(|_| State::poisoned())?;
+        let Some(bar) = state.bar.clone() else {
+            return Err(state.no_search());
+        };
+        bar
+    };
+    let scope = match within {
+        None => None,
+        Some(slug) => {
+            if bar.catalogue().facts(&slug).is_none() {
+                return Err(refuse(
+                    Code::NoSefer,
+                    format!("{slug} is not on this shelf"),
+                ));
+            }
+            Some(
+                girsa_search::scope::Scope::everything()
+                    .only([slug], girsa_app::inside::THIS_SEFER),
+            )
+        }
+    };
+    let found = girsa_search::concordance::concordance(
+        &bar,
+        &form,
+        girsa_search::concordance::Asking {
+            scope,
+            at_most: 0,
+            from: from.unwrap_or(0),
+        },
+    )?;
+
+    let state = shared.lock().map_err(|_| State::poisoned())?;
+    let pointing = state.session.pointing;
+    let shemos = state.session.shemos;
+    let shelf = state.shelf().ok();
+    let names = shelf.as_ref().map(|shelf| state.names(shelf));
+    Ok(ConcordanceRow {
+        as_typed: found.as_typed(),
+        from: found.from,
+        next: found.next(),
+        places: found
+            .places
+            .iter()
+            .map(|place| SaidRow {
+                at: at_row(&place.id, names.as_ref()),
+                runs: girsa_app::enough::around(drawn(&place.text, &place.marks, pointing, shemos)),
+            })
+            .collect(),
+        form: found.form,
+        indexed: found.indexed,
+        total: found.total,
+        seforim: found.seforim,
+    })
 }
 
 /// What one search has to say.

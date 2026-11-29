@@ -621,6 +621,113 @@ for: the old index was refused rather than read, and rebuilt. It cost time —
 alongside the text — and 3.5 GB on disk, and both are the price of a facet that
 is a count rather than an estimate.
 
+### One word, and every place it is said
+
+*Added 28 November 2026, with #48.*
+
+Not a sixth mode, because it is not a search. **Highlight a word and press
+`Ctrl+Shift+A`** — *כל מקום שהמילה נאמרת* · *Every place this word is said* —
+and two things happen: the word is lit wherever it stands in every sefer on
+screen, and a column opens beside the reading with the count and the places.
+On a terminal it is the same question:
+
+```
+$ girsa-index concordance index corpus כָּאֲרִי
+כָּאֲרִי  —  ב־5 מקומות ב־5 ספרים — לפי ״כארי״
+  מגן אברהם                    יתגבר [כארי] - עיין בזוהר
+                               girsa:magen-avraham/1:1#1
+  משנה ברורה                   יתגבר [כארי] - כלומר שיתגבר על יצרו
+                               girsa:mishnah-berurah/1:1#1
+  …
+$ girsa-index concordance index corpus --in shulchan-arukh/orach-chayim כארי
+כארי  —  במקום אחד בספר אחד
+  שולחן ערוך, אורח חיים        יתגבר [כארי] לעמוד בבוקר לעבודת בוראו
+                               girsa:shulchan-arukh/orach-chayim/1:1#1
+$ girsa-index concordance index corpus כאריי
+כאריי  —  אין בשום ספר
+```
+
+That is the fixture shelf, which is why the numbers are small. #48 records the
+same word on a 5,000,847-segment index: 975 places in 457 seforim in a quarter
+of a second.
+
+**No second store.** The issue asked for a precomputed *form → every place*
+map. The index's term dictionary already is one, so one term read out of it is
+the map; a second copy would be a second thing to keep in step with the
+tokenizer.
+
+**It does not rank, widen or guess.** Every place matched the same form, so a
+score would say one of them matters more. `כאריי` is one letter from five
+places and answers zero: near matches counted as *the places this word is said*
+are a wrong count that looks like a right one, and the ladder is what the search
+is for. Two words are refused by name.
+
+**The page and the list are two programs.** The list reads the index
+(`girsa_search::concordance`). The marks on the page come from
+`girsa_app::inside::said`, which scans the open sefer with the tokenizer the
+index was built by and needs no index — so a fresh install lights the word
+before `girsa-index` has run. The find bar looks *inside* words on purpose; this
+must not, or the page would light `ויאמר` under `אמר` and show marks the list
+does not have. `the_page_and_the_list_say_the_same_places.rs` holds the two to
+each other for every word of every sefer on the fixture shelf — in `girsa-mcp`,
+the only crate that has both sides.
+
+**The word is read off the sefer, not off the page.** The page is a drawing: by
+default it draws `אלקים` where the sefer says `אלהים`, and the index holds what
+the sefer says. So the highlight is taken back to the segment
+(`inside::written_at`) and the word is read there.
+
+**Every place, and what that took.** #48's acceptance is *lists every
+occurrence*, and the first version of the window half did not meet it for the
+word the issue uses as its example. Three things were wrong, all found by
+reading the commit back rather than by a test:
+
+- *The list stopped at 500 with no way to the rest.* An answer is still at most
+  500 places; it now says how many come before it, and asking again from where
+  it stopped gives the next ones.
+- *A cut list was not the first 500.* The bound was taken off the search's
+  pages, which are ranked, and sorted afterwards — five hundred places with
+  holes between them. Asked for two of the five places above, it listed the
+  first and the fifth. Reading order is the sefer and then the place, and the
+  index sorts by neither, so the seforim are walked in order by their counts —
+  which the facets already take over the whole set — and only a sefer the
+  stretch runs through has its places read, sorted and cut.
+  `every_place_is_reached_by_walking_and_none_of_them_twice` walks 1,350 places
+  through three seforim, indexed backwards and at uneven lengths so that neither
+  insert order nor rank is reading order.
+- *The page lit the first 500 places in a sefer and said nothing when it
+  stopped* — so a reader in the second half of a long sefer saw a word unlit
+  that the column counted, and a place opened past the five-hundredth landed
+  with no word marked. `inside::said` hands back every place now: 38 ms and
+  2 MB for a pretend sefer of 20,000 lines that says the word in every one.
+
+And one that was not the acceptance but broke it in ordinary use: the find bar
+and this lit words through **one** slot on the pane, so a `Ctrl+F` while the
+column was open took the word off the page and closing the bar left it off.
+Each holds its own places now; the bar's are over the word's while the bar is
+open, and the word comes back when it closes.
+
+What it is narrower than it sounds, as built:
+
+- **A place is a line.** `אור` in Bereshis 1:3 is *one place* in the list and
+  two marks on the page. The test above compares lines, not marks.
+- **The list comes 500 places at a time.** Every place is reached, by pressing
+  *more* (`--from N` on a terminal, `from` over MCP); nothing jumps to the
+  middle of a long list, and a word the shelf says thirty thousand times is
+  sixty presses from its last place. *In this sefer* is the short way.
+- **The seforim are in the order of their slugs**, not the shelf's arrangement,
+  and the sefer in front of the reader is not first.
+- **One written form, not a root** — and the form is the index's, so a word
+  that ends in a final letter is reported back folded: `שמים` is counted
+  *by the form* `שמימ`.
+- **Only the keyboard reaches it.** There is no button and no menu. On a page
+  of a scan it answers *no sefer is open to find in*, which is the find bar's
+  sentence and the wrong one.
+- **It has never been opened in the shell.** The window's own code was run in a
+  browser against a pretend shell (`app/tools/eyes.mjs`); the three commands
+  behind it are type-checked and cross-checked by `tools/commands.mjs`, and no
+  test runs them.
+
 ---
 
 *← [Building it, and checking it](building-and-checking.md) · [The record](../the-record.md) · [The Ksav loop](the-ksav-loop.md) →*

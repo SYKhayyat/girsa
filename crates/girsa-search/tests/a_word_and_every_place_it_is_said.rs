@@ -22,7 +22,7 @@ use girsa_corpus::import::{Segment, SegmentKind};
 use girsa_corpus::segment::{Ordinal, SegmentId};
 use girsa_corpus::work::{Source, Work};
 use girsa_search::bar::Bar;
-use girsa_search::concordance::{concordance, Asking, AT_MOST};
+use girsa_search::concordance::{concordance, one_form, Asking, NotAForm, AT_MOST};
 use girsa_search::facets::Catalogue;
 use girsa_search::index::SearchIndex;
 use girsa_search::scope::Scope;
@@ -302,4 +302,275 @@ fn the_default_bound_is_the_one_this_module_states() {
         .bound(),
         7
     );
+}
+
+#[test]
+fn what_is_not_a_form_says_which_way_it_is_not_one() {
+    // The window looks its sentence up by name, so *nothing was highlighted* and
+    // *that is a phrase* have to arrive as two different things rather than as two
+    // Hebrew sentences somebody would have to read to tell apart.
+    assert_eq!(one_form(""), Err(NotAForm::Nothing));
+    assert_eq!(one_form("  \u{5be} , "), Err(NotAForm::Nothing));
+    assert_eq!(one_form("יתגבר כארי"), Err(NotAForm::Words(2)));
+    // A maqaf is a boundary in the index (W11), so it is one here.
+    assert_eq!(one_form("בית־המקדש"), Err(NotAForm::Words(2)));
+    // …and one word is the form the index holds: pointing off, the final folded.
+    assert_eq!(one_form("כָּאֲרִי"), Ok("כארי".to_string()));
+    assert_eq!(one_form(" שמים, "), Ok("שמימ".to_string()));
+}
+
+#[test]
+fn a_place_carries_the_text_its_marks_are_offsets_into() {
+    // A caller that draws a place needs the words and not a rendering of them:
+    // `shown` has brackets added, and the corpus has brackets of its own.
+    let shelf = shelf();
+    let found = concordance(&shelf.bar, "כארי", Asking::default()).expect("a concordance");
+    assert!(!found.places.is_empty());
+    for place in &found.places {
+        assert_eq!(place.characters, place.text.chars().count());
+        for (from, to) in &place.marks {
+            assert_eq!(
+                place.text.get(*from..*to),
+                Some("כארי"),
+                "{} marks {from}..{to} of {:?}",
+                place.id,
+                place.text
+            );
+        }
+    }
+    // Not on the wire: a program has `shown`, and did not ask for the segments.
+    let sent = serde_json::to_value(&found).expect("an answer serializes");
+    assert!(sent["places"][0].get("text").is_none(), "{sent}");
+}
+
+// ---------------------------------------------------------------------------
+// The acceptance, past the bound: *lists every occurrence*.
+//
+// Everything above is true of a word the shelf says five times. The item's own
+// example is `וַיֹּאמֶר`, which a shelf says tens of thousands of times, and for a
+// word like that the first version listed five hundred places chosen by the
+// search's ranking and had no way to the rest.
+
+/// A shelf that says `ויאמר` more often than one answer holds, in three seforim.
+///
+/// Built so that no accident makes a wrong order look right: the lines go into
+/// the index **backwards**, so insert order is the reverse of reading order,
+/// and the lines differ in length, so the search's ranking — which prefers a
+/// short line — is neither.
+fn a_long_shelf() -> (Shelf, Vec<SegmentId>) {
+    const SAID: [(&str, &str, u32); 3] = [
+        ("bereshit", "בראשית", 700),
+        ("rashi-al-bereshit", "רש״י על בראשית", 30),
+        ("shemot", "שמות", 620),
+    ];
+    let works: Vec<Work> = SAID
+        .iter()
+        .map(|(slug, title, _)| work(slug, title))
+        .collect();
+    let index = SearchIndex::in_memory().expect("an index in memory");
+    let mut writer = index.writer().expect("a writer");
+    let mut says: Vec<SegmentId> = Vec::new();
+    for (slug, _, lines) in SAID.iter().rev() {
+        for n in (1..=*lines * 2).rev() {
+            // Every other line says it; the ones between say a word that has
+            // it inside, which a concordance must not count.
+            let padding = "מילה ".repeat((n % 7) as usize);
+            let text = if n % 2 == 0 {
+                format!("{padding}ויאמר אליו {n}")
+            } else {
+                format!("{padding}ויאמרו אליו {n}")
+            };
+            let line = segment(slug, n, &text);
+            if n % 2 == 0 {
+                says.push(line.id.clone());
+            }
+            writer.add(&line, &[]).expect("adding a segment");
+        }
+    }
+    writer.commit().expect("committing");
+    index.reload().expect("reloading");
+    // Reading order, worked out here from the ids and not taken from the engine.
+    says.sort();
+    let bar = Bar::new(
+        index,
+        Catalogue::of(&works),
+        &std::env::temp_dir().join("girsa-48-concordance-long"),
+        None,
+    );
+    (Shelf { bar }, says)
+}
+
+fn ids(found: &girsa_search::concordance::Found) -> Vec<SegmentId> {
+    found.places.iter().map(|place| place.id.clone()).collect()
+}
+
+#[test]
+fn a_cut_list_is_the_first_places_in_reading_order_and_not_the_best_ranked() {
+    // Two of the three places, on the small shelf. They are the first two the
+    // shelf holds — both in Berakhot — and not the two the search scores
+    // highest, which is what came back when the bound was taken off the
+    // search's pages: the short line in the Mishnah Berurah first.
+    let shelf = shelf();
+    let found = concordance(
+        &shelf.bar,
+        "כארי",
+        Asking {
+            at_most: 2,
+            ..Asking::default()
+        },
+    )
+    .expect("a concordance");
+    let works: Vec<&str> = found
+        .places
+        .iter()
+        .map(|place| place.work.as_str())
+        .collect();
+    assert_eq!(
+        works,
+        ["bavli/berakhot", "bavli/berakhot"],
+        "{:?}",
+        found.places
+    );
+}
+
+#[test]
+fn every_place_is_reached_by_walking_and_none_of_them_twice() {
+    let (shelf, says) = a_long_shelf();
+    assert_eq!(says.len(), 1350, "the fixture moved");
+    assert!(
+        says.len() > 2 * AT_MOST,
+        "the walk has to cross the bound twice"
+    );
+
+    let mut walked: Vec<SegmentId> = Vec::new();
+    let mut stretches: Vec<usize> = Vec::new();
+    let mut from = Some(0);
+    while let Some(at) = from {
+        let found = concordance(
+            &shelf.bar,
+            "וַיֹּאמֶר",
+            Asking {
+                from: at,
+                ..Asking::default()
+            },
+        )
+        .expect("a concordance");
+        // Every stretch says the whole count and the whole spread.
+        assert_eq!(found.total, says.len());
+        assert_eq!(found.seforim, 3);
+        assert_eq!(found.from, at);
+        stretches.push(found.shown);
+        walked.extend(ids(&found));
+        from = found.next();
+        assert!(stretches.len() <= 4, "the walk does not end: {stretches:?}");
+    }
+    assert_eq!(stretches, [AT_MOST, AT_MOST, 350]);
+    // The acceptance: every occurrence, in reading order, once.
+    assert_eq!(
+        walked, says,
+        "the stretches laid end to end are not the list"
+    );
+}
+
+#[test]
+fn a_stretch_is_cut_out_of_reading_order_wherever_it_starts() {
+    let (shelf, says) = a_long_shelf();
+    // Across the join between two seforim, and from the middle of one.
+    for (from, at_most) in [(0, 3), (695, 10), (699, 40), (729, 5), (1348, 500)] {
+        let found = concordance(
+            &shelf.bar,
+            "ויאמר",
+            Asking {
+                from,
+                at_most,
+                ..Asking::default()
+            },
+        )
+        .expect("a concordance");
+        let until = (from + at_most).min(says.len());
+        assert_eq!(
+            ids(&found),
+            says[from..until],
+            "from {from}, at most {at_most}"
+        );
+    }
+}
+
+#[test]
+fn a_stretch_says_which_one_it_is_and_whether_there_is_another() {
+    let (shelf, says) = a_long_shelf();
+    let middle = concordance(
+        &shelf.bar,
+        "ויאמר",
+        Asking {
+            from: 500,
+            ..Asking::default()
+        },
+    )
+    .expect("a concordance");
+    assert!(middle.is_cut());
+    assert_eq!(middle.next(), Some(1000));
+    let said = middle.describe();
+    assert!(said.contains("מוצגים 501–1000"), "{said}");
+    // One place is said as one, not as a stretch from itself to itself.
+    let one = concordance(
+        &shelf.bar,
+        "ויאמר",
+        Asking {
+            from: 1349,
+            ..Asking::default()
+        },
+    )
+    .expect("a concordance");
+    assert_eq!(one.shown, 1);
+    assert!(
+        one.describe().ends_with("(מוצג 1350)"),
+        "{}",
+        one.describe()
+    );
+
+    // Past the end is an empty stretch with the count still on it — an answer
+    // about the list, not an error — and nothing after it to ask for.
+    let past = concordance(
+        &shelf.bar,
+        "ויאמר",
+        Asking {
+            from: says.len() + 5,
+            ..Asking::default()
+        },
+    )
+    .expect("a concordance");
+    assert!(past.places.is_empty());
+    assert_eq!(past.total, says.len());
+    assert_eq!(past.next(), None);
+}
+
+#[test]
+fn a_walk_inside_one_sefer_is_that_sefer_and_all_of_it() {
+    let (shelf, says) = a_long_shelf();
+    let in_shemot: Vec<SegmentId> = says
+        .iter()
+        .filter(|id| id.work() == "shemot")
+        .cloned()
+        .collect();
+    assert_eq!(in_shemot.len(), 620);
+    let only = Scope::everything().only(["shemot".to_string()], "שמות");
+    let mut walked = Vec::new();
+    let mut from = Some(0);
+    while let Some(at) = from {
+        let found = concordance(
+            &shelf.bar,
+            "ויאמר",
+            Asking {
+                scope: Some(only.clone()),
+                from: at,
+                ..Asking::default()
+            },
+        )
+        .expect("a concordance");
+        assert_eq!((found.total, found.seforim), (620, 1));
+        walked.extend(ids(&found));
+        from = found.next();
+    }
+    assert_eq!(walked, in_shemot);
 }

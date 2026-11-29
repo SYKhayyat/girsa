@@ -144,6 +144,43 @@ const WORDS = {
   /** Said beside the count when the list was cut and the count was not. */
   findHereCut: ["(מוצגים הראשונים)", "(first shown)"] as Both,
   findHereNothingOpen: ["אין ספר פתוח לחפש בו", "no sefer is open to find in"] as Both,
+  /** A word, and every place it is said (#48). */
+  concordanceTitle: ["כל מקום שהמילה נאמרת", "Every place this word is said"] as Both,
+  /** On the page under the title, because *why is `ויאמר` not here* is the
+   * first thing a reader who searched for `אמר` asks. */
+  concordanceWhy: [
+    "המילה הזאת עצמה, בכל ניקוד — לא חלק ממילה אחרת ולא צורה קרובה. לצורות קרובות יש את החיפוש",
+    "This word itself, however it is pointed — not part of another word and not a near form. Near forms are what the search is for",
+  ] as Both,
+  concordancePlaces: ["{count} מקומות", "{count} places"] as Both,
+  concordanceOnePlace: ["מקום אחד", "one place"] as Both,
+  concordanceInSeforim: ["ב־{count} ספרים", "in {count} seforim"] as Both,
+  concordanceInOneSefer: ["בספר אחד", "in one sefer"] as Both,
+  concordanceInThisSefer: ["בספר הזה", "in this sefer"] as Both,
+  concordanceNone: ["אין בשום ספר", "in no sefer"] as Both,
+  concordanceNoneHere: ["אין בספר הזה", "not in this sefer"] as Both,
+  /** Said when the word counted is not letter for letter the word asked. */
+  concordanceIndexed: ["לפי הצורה ״{form}״", "by the form “{form}”"] as Both,
+  concordanceIndexedWhy: [
+    "המפתח שומר כל מילה בלי ניקוד ובלי אותיות סופיות, וזו הצורה שנספרה",
+    "the index keeps every word without pointing and without final letters, and this is the form that was counted",
+  ] as Both,
+  /** The list is bounded and the count is not; this says so. */
+  concordanceCut: ["מוצגים {shown}", "{shown} shown"] as Both,
+  /** The way to the rest of the list — every place is reached by pressing it. */
+  concordanceMore: ["עוד מקומות — נותרו {left}", "more places — {left} left"] as Both,
+  concordanceMoreWhy: [
+    "הרשימה לפי סדר הספרים; זה מוסיף את המקומות הבאים",
+    "the list is in the order of the seforim; this adds the places that come next",
+  ] as Both,
+  concordanceScopeWhy: [
+    "היכן לספור: בספר שלפניך, או בכל המדף",
+    "where to count: the sefer in front of you, or the whole shelf",
+  ] as Both,
+  concordanceNoWord: [
+    "סמן מילה אחת בתוך שורה, ואז בקש את כל המקומות שלה",
+    "highlight one word inside a line, then ask for every place it is said",
+  ] as Both,
   /** The one box (#63, Ctrl+G): what it is called and what to try typing. */
   goToPlace: ["לך למקום", "go to a place"] as Both,
   /** A parenthesised list assembled into one column (#63, spec.md §9.7). */
@@ -663,6 +700,10 @@ const WORDS = {
   codeNothingChosen: [
     "לא נבחר כלום — סמן קודם את מה שאתה מתכוון אליו",
     "nothing is chosen — highlight what you mean first",
+  ] as Both,
+  codeNotOneWord: [
+    "זו יותר ממילה אחת — סמן מילה אחת, או קח את הביטוי לחיפוש",
+    "that is more than one word — highlight one word, or take the phrase to the search",
   ] as Both,
   codeOffline: ["אין חיבור לרשת", "there is no network here"] as Both,
   codeRungApplied: [

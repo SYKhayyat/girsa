@@ -270,6 +270,28 @@ in the corpus is lost by throwing it away.
 **If a hit is badged `OCR`**, that is not a failure. Text off a scan is marked
 rather than mixed in quietly, and it is dirtier than the corpus text by design.
 
+**If the same sentence is in the *every place this word is said* column**
+(`Ctrl+Shift+A`), it is the same cause and the same fix. The word still lights
+on the page, because that half reads the sefer that is open; the list beside it
+is the half that reads the index.
+
+---
+
+## `Ctrl+Shift+A` gives a number that looks wrong
+
+*Every place this word is said* · *כל מקום שהמילה נאמרת*. None of these is a
+failure, and each has been taken for one.
+
+| What you see | Why |
+|---|---|
+| nothing opens, and a line says to highlight one word | it wants a highlight, of one word, inside one line. A highlight that runs over two lines is declined the same way |
+| *that is more than one word* (`not-one-word`) | it counts one word. A phrase is counted by the search, `Ctrl+Shift+F` |
+| more marks on the page than places in the list | a place is a **line**. A line that says the word twice is one place and two marks |
+| the list is shorter than the count (`מוצגים 500` · *500 shown*) | the count is whole and the list comes 500 places at a time, in order. The button at its foot (`עוד מקומות` · *more places*) adds the next 500 |
+| the seforim are in an order you do not recognise | they are in the order of their names in the corpus, and in reading order inside each. Not the shelf's arrangement, and the sefer you are reading is not first — `בספר הזה` · *in this sefer* is the way to it |
+| `אמר` did not count `ויאמר` | on purpose. It is that written word, however it is pointed, and never part of another word. Near forms are the search's |
+| the count says `לפי הצורה` · *by the form*, and the form ends oddly — `שמימ` | the index keeps every word with no pointing and no final letters, and that is the form it counted. Nothing is misspelled on the shelf |
+
 ---
 
 ## Ksav is not connected
@@ -473,6 +495,7 @@ the window's table.
 | `read-only` | …failed — the personal layer will not take a write | check permissions on `personal/`, and that a second Girsa is not holding it |
 | `cycle` | a shelf cannot go inside itself | you dropped a shelf onto its own descendant |
 | `nothing-chosen` | nothing is chosen — highlight what you mean first | not a failure |
+| `not-one-word` | that is more than one word — highlight one word, or take the phrase to the search | not a failure: *every place this word is said* (`Ctrl+Shift+A`) counts one word. A phrase has a different count, and `Ctrl+Shift+F` is where it is asked |
 | `already-there` | something is already there — nothing was replaced | a stop, not an error: the write would have destroyed a document you do not have open |
 | `already-working` | the lane is already working — stop it first, or wait for it | one long job at a time |
 | `not-kept` | the arrangement on screen has no name, so there is nowhere to put it back | name the desk first, then sit down at the other one |

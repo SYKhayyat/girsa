@@ -268,6 +268,73 @@ pub(crate) fn sefer_find(
     })
 }
 
+/// The word under a highlight, **as the sefer has it** (#48).
+///
+/// The page is a drawing — the pointing the reader asked for, the shemos
+/// rewritten — and a concordance is asked of the shelf, which holds neither.
+/// `girsa_app::inside::written_at` takes the highlight back to the segment and
+/// reads the words there; this is the door to it.
+///
+/// Refused as *nothing chosen* when nothing is under the highlight, which is
+/// what it is: the reader pressed the key with no word selected.
+#[tauri::command(async)]
+pub(crate) fn sefer_word(
+    shared: tauri::State<'_, Shared>,
+    at: String,
+    from_char: usize,
+    to_char: usize,
+) -> Result<String, String> {
+    let at: SegmentId = at.parse().map_err(|e| format!("{e}"))?;
+    let mut state = shared.lock().map_err(|_| State::poisoned())?;
+    let pointing = state.session.pointing;
+    let (sefer, _) = state.reading(at.work())?;
+    girsa_app::inside::written_at(sefer, &at, from_char..to_char, pointing)
+        .filter(|words| !words.trim().is_empty())
+        .ok_or_else(|| refuse(Code::NothingChosen, "no words are highlighted there"))
+}
+
+/// Every place **in one sefer** that says one word, whole (#48).
+///
+/// The page's half of a concordance: where the form stands in the sefer the
+/// reader is holding, in the offsets the pane highlights in. No index is asked
+/// — `girsa_app::inside::said` scans the open sefer with the index's own
+/// tokenizer — so a fresh install can light a word up on the page before it
+/// has run `girsa-index`, and what it lights up is what the list will count
+/// once it has.
+///
+/// The form is checked by the engine's own rule first, so a phrase is refused
+/// here by the same name the list refuses it by.
+#[tauri::command(async)]
+pub(crate) fn sefer_said(
+    shared: tauri::State<'_, Shared>,
+    slug: String,
+    form: String,
+) -> Result<SaidHere, String> {
+    let indexed =
+        girsa_search::concordance::one_form(&form).map_err(crate::commands::search::not_a_form)?;
+    let mut state = shared.lock().map_err(|_| State::poisoned())?;
+    let pointing = state.session.pointing;
+    let style = state.session.cite;
+    let (sefer, _) = state.reading(&slug)?;
+    let found = girsa_app::inside::said(sefer, &indexed, pointing, style);
+    Ok(SaidHere {
+        indexed,
+        places: found.places,
+        total: found.total,
+    })
+}
+
+/// Where one word stands in one sefer.
+#[derive(Serialize)]
+pub(crate) struct SaidHere {
+    /// The form that was looked for — pointing off, the final folded.
+    indexed: String,
+    places: Vec<girsa_app::inside::Found>,
+    /// How many there are — and `places.len()`, because these are marks on a
+    /// page and `girsa_app::inside::said` does not cut them.
+    total: usize,
+}
+
 /// What a find inside one sefer found, with the row of options it ran under.
 #[derive(Serialize)]
 pub(crate) struct FoundHere {

@@ -74,7 +74,7 @@ pub struct Found {
 pub struct Inside {
     pub places: Vec<Found>,
     /// How many there are, which is not `places.len()` once [`MOST`] has cut
-    /// the list.
+    /// the list — [`find`] cuts it and [`said`] does not.
     pub total: usize,
 }
 
@@ -225,6 +225,133 @@ pub fn find(
         }
     }
     Inside { places, total }
+}
+
+/// Every place in this sefer that says one **form** — a word, whole, however
+/// it is pointed (#48).
+///
+/// # Why this is not [`find`]
+///
+/// [`find`] folds both sides to letters and looks for one inside the other,
+/// which is what a find bar is for: `אמר` typed at it stops on `ויאמר`, and a
+/// reader watching the highlight can see that it did. A concordance is a
+/// count, and a count that took in `ויאמר` under `אמר` would be a wrong number
+/// that looks like a right one. So this asks the question the index asks —
+/// *is this word, as the tokenizer cuts and folds it, that form* — with the
+/// tokenizer the index was built by (`girsa_hebrew::for_each_token`), and never
+/// looks inside a word.
+///
+/// `form` is the **normal form**: what `girsa_search::concordance::one_form`
+/// hands back, and what the list beside the page was asked about. Anything
+/// that is not one normal word matches nothing, because no token is two words.
+///
+/// # Why it reads the shemos as the sefer has them
+///
+/// The page may be drawing `אלקים` where the sefer says `אלהים`
+/// ([`crate::shemos`]), and the index holds what the sefer says. A scan of the
+/// drawn words would mark every place for a form the shelf-wide list then
+/// counts at zero. So the words are read as written, and the offsets are still
+/// the page's: every one of those substitutions is one letter for one letter —
+/// the invariant `shemos` asserts on every shem it knows — so a character
+/// offset into the one is the same offset into the other.
+///
+/// # Why it needs no index
+///
+/// The same reason [`find`] gives: an index is a thing on disk that a fresh
+/// install does not have, and *where is this word on the page I am reading* is
+/// a question about a sefer that is already open.
+///
+/// # Why it is not cut at [`MOST`]
+///
+/// [`find`] is cut because a bar walks its places one at a time and says how
+/// many there are. These are not walked: they are the marks on the page, and a
+/// page has no line to say *the marks stop here* on. Cut at five hundred, a
+/// reader in the second half of a long sefer was shown a word unlit that the
+/// column beside them counted — and a place opened from that column, past the
+/// five-hundredth, landed on its line with nothing marked. So every place is
+/// handed back; the pane paints only the lines it is holding.
+///
+/// Measured on a pretend sefer of 20,000 lines that says the word in every
+/// one of them, which is past the longest sefer on the shelf: 38 ms for the
+/// scan and 2 MB for the answer. A word it says nowhere is 16 ms.
+#[must_use]
+pub fn said(sefer: &Open, form: &str, pointing: Pointing, style: girsa_cite::CiteStyle) -> Inside {
+    let mut places = Vec::new();
+    let mut total = 0;
+    if form.is_empty() {
+        return Inside { places, total };
+    }
+    for (at, segment) in sefer.segments.iter().enumerate() {
+        let shown = Shown::of(&segment.text, pointing);
+        let text = shown.text();
+        let mut address = None;
+        // Bytes to characters, kept in step with the walk: a token's span is in
+        // bytes of the drawn text and the pane counts characters, and counting
+        // from the start of the line for every match is the second walk
+        // `girsa_search::snippet` was written to stop making.
+        let (mut byte, mut character) = (0usize, 0usize);
+        girsa_hebrew::for_each_token(text, |word, start, end| {
+            if word != form {
+                return;
+            }
+            total += 1;
+            let (Some(run_up), Some(matched)) = (text.get(byte..start), text.get(start..end))
+            else {
+                return;
+            };
+            let from = character + run_up.chars().count();
+            let to = from + matched.chars().count();
+            (byte, character) = (end, to);
+            let printed = address.get_or_insert_with(|| {
+                crate::sending::printed_address_in(
+                    &sefer.work,
+                    Some(sefer.sections()),
+                    &segment.id,
+                    style,
+                )
+            });
+            places.push(Found {
+                id: segment.id.to_string(),
+                at,
+                address: printed.clone(),
+                from,
+                to,
+            });
+        });
+    }
+    Inside { places, total }
+}
+
+/// The words under a highlight, **as the sefer has them**.
+///
+/// What the reader selected is characters of the page, and the page is a
+/// drawing: the pointing they asked for, the shemos rewritten. A concordance
+/// asked about the drawn word would be asked about `אלקים`, which the shelf
+/// does not say. So the highlight is taken back to the segment — through
+/// [`Shown`], the one record of where each drawn character came from — and the
+/// words are read there, markup off and pointing on.
+///
+/// `None` when the segment is not in this sefer or nothing is under the
+/// highlight; never the nearest word.
+#[must_use]
+pub fn written_at(
+    sefer: &Open,
+    at: &girsa_corpus::segment::SegmentId,
+    highlighted: std::ops::Range<usize>,
+    pointing: Pointing,
+) -> Option<String> {
+    let segment = sefer.segments.get(sefer.position_of(at)?)?;
+    let span = Shown::of(&segment.text, pointing).base_span(highlighted.start, highlighted.end)?;
+    // The span may run across markup — a highlight that starts in a dibur
+    // hamatchil and ends outside it — so the slice is drawn once more, which is
+    // what takes the tags out of the middle of it.
+    let slice: String = segment
+        .text
+        .chars()
+        .skip(span.start)
+        .take(span.end - span.start)
+        .collect();
+    Some(Shown::of(&slice, Pointing::Full).text().to_string())
 }
 
 /// A piece of text folded to what a person types, with the way back.
@@ -513,5 +640,180 @@ mod tests {
         );
         assert_eq!(hits.places.len(), MOST);
         assert_eq!(hits.total, MOST + 20);
+    }
+
+    // --- one form, whole, and every place it stands (#48) --------------------
+
+    fn words() -> Open {
+        crate::pretend::sefer(
+            "w",
+            "ספר",
+            &["סימן", "סעיף"],
+            &[
+                "וַיֹּאמֶר אֱלֹהִים יְהִי אוֹר וַיְהִי אוֹר",
+                "אמר רבי אמר ויאמר לו",
+                "<b>אור</b> לארבעה עשר בודקין את החמץ לאור הנר",
+                "כי־אור הוא",
+            ],
+        )
+    }
+
+    fn places(typed: &str, pointing: Pointing) -> Vec<(usize, usize, usize)> {
+        said(
+            &words(),
+            &girsa_hebrew::normalize(typed),
+            pointing,
+            CiteStyle::HebrewFull,
+        )
+        .places
+        .into_iter()
+        .map(|p| (p.at, p.from, p.to))
+        .collect()
+    }
+
+    /// What the page shows at a place, drawn the way the pane draws it.
+    fn drawn_at(sefer: &Open, at: usize, from: usize, to: usize, pointing: Pointing) -> String {
+        let text = crate::shemos::written(&sefer.segments[at].text, Shemos::default());
+        Shown::of(&text, pointing)
+            .text()
+            .chars()
+            .skip(from)
+            .take(to - from)
+            .collect()
+    }
+
+    #[test]
+    fn a_word_inside_another_word_is_not_that_word() {
+        // The difference between this and the find bar, in one line of text:
+        // `אמר רבי אמר ויאמר לו`. A find stops three times and a concordance
+        // counts two, because `ויאמר` is a different form with a count of its own.
+        let whole: Vec<usize> = places("אמר", Pointing::Full)
+            .into_iter()
+            .map(|p| p.0)
+            .collect();
+        assert_eq!(whole, [1, 1]);
+        let inside = find(
+            &words(),
+            "אמר",
+            Pointing::Full,
+            Shemos::AsWritten,
+            CiteStyle::HebrewFull,
+        );
+        assert_eq!(inside.total, 4, "the find bar, by contrast, looks inside");
+        // And a prefix is not peeled: `לאור` is not `אור`.
+        let light: Vec<usize> = places("אור", Pointing::Full)
+            .into_iter()
+            .map(|p| p.0)
+            .collect();
+        assert_eq!(light, [0, 0, 2, 3]);
+    }
+
+    #[test]
+    fn a_form_is_found_however_the_page_points_it() {
+        // Selected off a menukad page or typed bare, it is one form.
+        assert_eq!(
+            places("וַיֹּאמֶר", Pointing::Full),
+            places("ויאמר", Pointing::Full)
+        );
+        let lines: Vec<usize> = places("ויאמר", Pointing::Full)
+            .into_iter()
+            .map(|p| p.0)
+            .collect();
+        assert_eq!(lines, [0, 1]);
+    }
+
+    #[test]
+    fn a_maqaf_is_a_boundary_here_because_it_is_one_in_the_index() {
+        // `כי־אור` is two words in the index (W11), so it is two here: the page
+        // and the list are asked the same question or they are two concordances.
+        assert!(places("אור", Pointing::Full).iter().any(|p| p.0 == 3));
+        assert!(places("כיאור", Pointing::Full).is_empty());
+    }
+
+    #[test]
+    fn the_offsets_are_the_whole_word_on_the_page_as_it_is_drawn() {
+        let sefer = words();
+        for pointing in [Pointing::Full, Pointing::Nikud, Pointing::Plain] {
+            for (typed, bare) in [("ויאמר", "ויאמר"), ("אור", "אור"), ("אמר", "אמר")]
+            {
+                let here = places(typed, pointing);
+                assert!(!here.is_empty(), "{typed} {pointing:?}");
+                for (at, from, to) in here {
+                    let seen: String = drawn_at(&sefer, at, from, to, pointing)
+                        .chars()
+                        .filter(|c| !girsa_hebrew::is_mark(*c))
+                        .collect();
+                    assert_eq!(seen, bare, "{typed} at line {at}, {pointing:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_shem_is_found_as_the_sefer_writes_it_and_marked_where_the_page_draws_it() {
+        // The page rewrites the shemos by default and the index does not, so a
+        // scan of the drawn words would mark places for a form the list beside
+        // it then counts at zero.
+        assert_ne!(Shemos::default(), Shemos::AsWritten, "the default rewrites");
+        let sefer = words();
+        let here = places("אלהים", Pointing::Plain);
+        assert_eq!(here.len(), 1);
+        let (at, from, to) = here[0];
+        // …and the offset is still the page's: what is under it is the same
+        // word, with the one letter the page changed.
+        assert_eq!(drawn_at(&sefer, at, from, to, Pointing::Plain), "אלקים");
+    }
+
+    #[test]
+    fn what_is_not_one_word_is_in_no_place() {
+        assert!(places("", Pointing::Full).is_empty());
+        assert!(places("אמר רבי", Pointing::Full).is_empty());
+    }
+
+    #[test]
+    fn every_place_is_marked_however_many_there_are() {
+        // Three times the find bar's bound, over many lines and with one line
+        // that says it twice — the shape of `ויאמר` in a long sefer. Cut at
+        // `MOST`, the lines after the five-hundredth place were handed back
+        // unmarked and nothing said so.
+        let many = MOST * 3;
+        let mut lines: Vec<String> = (0..many).map(|n| format!("שורה {n} ויהי אור")).collect();
+        lines.push("אור ואור אחר, ולא מאור".to_string());
+        lines.push("אור".to_string());
+        let borrowed: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let sefer = crate::pretend::sefer("m", "ספר", &["סימן", "סעיף"], &borrowed);
+        let here = said(&sefer, "אור", Pointing::Full, CiteStyle::HebrewFull);
+        // One a line, then one — `ואור` and `מאור` are other words — then one.
+        assert_eq!(here.total, many + 2);
+        assert_eq!(here.places.len(), here.total, "a place was left unmarked");
+        // In the sefer's order, and the last of them on the last line.
+        assert!(here.places.windows(2).all(|pair| pair[0].at <= pair[1].at));
+        let last = here.places.last().expect("a place");
+        assert_eq!((last.at, last.from, last.to), (many + 1, 0, 3));
+        // Each line of the long run is there once, and none of them skipped.
+        let ats: Vec<usize> = here.places.iter().map(|place| place.at).collect();
+        assert_eq!(ats, (0..many + 2).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_highlight_is_read_back_as_the_sefer_has_it() {
+        let sefer = words();
+        let first = sefer.segments[0].id.clone();
+        // The page is drawn bare and with the shem rewritten; the reader
+        // highlights its second word, which the page shows as `אלקים`.
+        assert_eq!(
+            written_at(&sefer, &first, 6..11, Pointing::Plain).as_deref(),
+            Some("אֱלֹהִים")
+        );
+        // A highlight that starts inside a dibur hamatchil and ends outside it
+        // has markup in the middle of what it covers, and none in what is read.
+        let third = sefer.segments[2].id.clone();
+        assert_eq!(
+            written_at(&sefer, &third, 0..10, Pointing::Full).as_deref(),
+            Some("אור לארבעה")
+        );
+        // Nothing under the highlight is nothing, and never the nearest word.
+        assert_eq!(written_at(&sefer, &first, 3..3, Pointing::Full), None);
+        assert_eq!(written_at(&sefer, &first, 400..405, Pointing::Full), None);
     }
 }

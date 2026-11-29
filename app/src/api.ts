@@ -884,6 +884,49 @@ export interface FoundHere {
   to: number;
 }
 
+/**
+ * Where one word stands in one sefer (#48) — the page's half of a concordance.
+ *
+ * The same places a find hands back, found a different way: whole words, by
+ * the index's own tokenizer, so `אמר` is not marked inside `ויאמר`.
+ */
+export interface SaidHere {
+  /** The form that was looked for: pointing off, the final letter folded. */
+  indexed: string;
+  /** Every one of them: these are the marks on a page, and they are not cut. */
+  places: FoundHere[];
+  total: number;
+}
+
+/** One place a word is said, as a row of a concordance — `view::SaidRow`. */
+export interface SaidPlace extends At {
+  /** The line around the word, the word in a run of its own. */
+  runs: Run[];
+}
+
+/**
+ * A word, and every place the shelf says it (#48) — `view::ConcordanceRow`.
+ *
+ * `total` and `seforim` are about **every** place; `places` is one stretch of
+ * them, in reading order. The engine bounds the stretch and never the count.
+ */
+export interface Concordance {
+  /** The word as it was asked. */
+  form: string;
+  /** The word the index was asked about. */
+  indexed: string;
+  /** Whether those are one word — Rust's answer, not a comparison made here. */
+  as_typed: boolean;
+  total: number;
+  seforim: number;
+  /** How many places, in reading order, come before the first one here. */
+  from: number;
+  /** Where the stretch after this one starts; `null` at the end. Rust's
+   * answer, so the window never works out an offset of its own. */
+  next: number | null;
+  places: SaidPlace[];
+}
+
 /** What a find inside one sefer found, with the row of options it ran under. */
 export interface Inside {
   places: FoundHere[];
@@ -1473,6 +1516,17 @@ export const api = {
    * the pane happens to be holding. */
   seferFind: (slug: string, query: string) =>
     call<Inside>("sefer_find", { slug, query }),
+  /** The word under a highlight, as the sefer has it and not as the page
+   * draws it — pointing on, the shemos as written (#48). */
+  seferWord: (at: string, fromChar: number, toChar: number) =>
+    call<string>("sefer_word", { at, fromChar, toChar }),
+  /** Every place in one sefer that says one word, whole. No index is asked. */
+  seferSaid: (slug: string, form: string) =>
+    call<SaidHere>("sefer_said", { slug, form }),
+  /** A word, and every place the shelf says it — or, with `within`, every
+   * place one sefer does. Not a search: unranked, unpaged, unwidened. */
+  concordance: (form: string, within: string | null, from = 0) =>
+    call<Concordance>("concordance", { form, within, from }),
   /** Set one option on the find bar — its own chips, not the panel's. */
   findHereChip: (chip: string, key: string) =>
     call<void>("find_here_chip", { chip, key }),
@@ -2533,6 +2587,15 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       return { places: [], total: 0, chips: [], refused: null } as T;
     case "find_here_chip":
       return undefined as T;
+    // What is one word, and where a highlight came from in the sefer as it is
+    // written, are both answered by the tokenizer and by `Shown`, in Rust. A
+    // word lit by a rule written out here would be lit by a second rule.
+    // Refused out loud rather than answered with nothing: *this word is said
+    // in no place* is a claim about the shelf, and out here there is no shelf.
+    case "sefer_word":
+    case "sefer_said":
+    case "concordance":
+      throw new Error("the concordance is the shell's");
     // Printing needs the run of the section, and which lines those are is a
     // question about the whole sefer — the fixtures are a few hundred lines of
     // it. Refused, like the search.

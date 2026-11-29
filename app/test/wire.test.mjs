@@ -53,6 +53,7 @@ const NOT_A_ROW = new Set([
 const CALLED = new Map([
   ["AnchorRow", "Anchor"],
   ["CarriedRow", "Carried"],
+  ["ConcordanceRow", "Concordance"],
   ["CoveredRow", "LaneCovered"],
   ["GapRow", "Gap"],
   ["HitRow", "Hit"],
@@ -69,6 +70,7 @@ const CALLED = new Map([
   ["PageWordsRow", "PageWords"],
 
   ["ReadingRow", "Reading"],
+  ["SaidRow", "SaidPlace"],
   ["ScanMarkRow", "ScanMark"],
   ["ScanView", "ScanOpen"],
   ["ScannedRow", "Scanned"],

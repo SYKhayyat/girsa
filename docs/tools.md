@@ -162,7 +162,16 @@ cargo run -p girsa-app    --bin girsa-read   corpus personal status   # words of
 cargo run -p girsa-desk   --bin girsa-notes  corpus personal   # your own layer
 cargo run -p girsa-nearby --bin girsa-lane   corpus            # the semantic lane
 cargo run -p girsa-search --bin girsa-suspects index personal  # the OCR queue
+cargo run -p girsa-search --bin girsa-index concordance index corpus כארי  # every place one word is said
 ```
+
+`girsa-index concordance` is the terminal twin of `Ctrl+Shift+A`: one word, and
+every line the shelf says it in, with the count. `--in <slug>` counts in one
+sefer and `--at-most N` bounds the list; the count it prints is the whole count
+either way. `--from N` lists the places after the first N — the list is in
+reading order, so `--from 500`, then `--from 1000`, reaches every one — and a
+list that stopped short prints the flag that goes on. Two words are refused by
+name, because a phrase is `find`'s question.
 
 `girsa-read` is the one worth knowing: `words`, `ocr`, `show`, `status` and
 `fix` over a scan you brought, all on a terminal.

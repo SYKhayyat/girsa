@@ -286,12 +286,13 @@ usage:
   girsa-index update <index> <root> <slug \u{2026}>
   girsa-index find <index> <root> [how \u{2026}] <query \u{2026}>
   girsa-index where-from <index> <root> [--except SLUG] [--in SLUG] [--whole-word] <phrase>
-  girsa-index concordance <index> <root> [--in SLUG] [--at-most N] <word>
+  girsa-index concordance <index> <root> [--in SLUG] [--at-most N] [--from N] <word>
   girsa-index stamp <index>
 
 concordance is one word and every place the shelf says it, in reading order \u{2014}
 no ranking, no widening, and a literal zero means the form is not there. The
-count is always the whole count; --at-most bounds the list and says it did.
+count is always the whole count; --at-most bounds the list and says it did, and
+--from N lists the places after the first N, so every place can be reached.
 
 `update` takes named works into an index that already exists, without
 rebuilding it \u{2014} a work is the unit of replacement, so this is the same
@@ -811,6 +812,19 @@ fn concordance(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
         },
     };
 
+    // How many places to step over first: `--from 500` is the stretch after
+    // the first five hundred, which is how a terminal reaches every place.
+    let from = match args.value("--from") {
+        None => 0,
+        Some(n) => match n.parse() {
+            Ok(n) => n,
+            Err(_) => {
+                eprintln!("--from wants a number, and got `{n}`");
+                return std::process::ExitCode::from(2);
+            }
+        },
+    };
+
     let index = match SearchIndex::open(index_dir) {
         Ok(index) => index,
         Err(e) => {
@@ -833,7 +847,11 @@ fn concordance(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
     let found = match girsa_search::concordance::concordance(
         &bar,
         &form,
-        girsa_search::concordance::Asking { scope, at_most },
+        girsa_search::concordance::Asking {
+            scope,
+            at_most,
+            from,
+        },
     ) {
         Ok(found) => found,
         Err(why) => {
@@ -842,15 +860,17 @@ fn concordance(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
         }
     };
 
+    // `describe` already says *by the form …* when the index counted a form
+    // other than the one typed, so the form is not printed a second time.
     println!("{}  —  {}", found.form, found.describe());
-    if found.total > 0 && found.as_typed() {
-        // Said only when it is news: the index holds the normal form, and when
-        // the reader typed exactly that, there is nothing to explain.
-        println!("({})", found.indexed);
-    }
     for place in &found.places {
         println!("  {:<28} {}", place.he_title, place.shown);
         println!("  {:<28} {}", "", place.id);
+    }
+    if let Some(next) = found.next() {
+        // The rest is one flag away, and the flag is printed: a list that
+        // stopped without saying how to go on is a list that looks finished.
+        println!("(--from {next} להמשך)");
     }
     std::process::ExitCode::SUCCESS
 }
@@ -897,8 +917,9 @@ const WHERE_FROM_SWITCHES: &[&str] = &["--whole-word"];
 /// reader believes.
 const CONCORDANCE_SWITCHES: &[&str] = &[];
 
-/// The values it takes: which sefer, and how many places to list.
-const CONCORDANCE_VALUES: &[&str] = &["--in", "--at-most"];
+/// The values it takes: which sefer, how many places to list, and how many
+/// to step over first.
+const CONCORDANCE_VALUES: &[&str] = &["--in", "--at-most", "--from"];
 
 const SWITCHES: &[&str] = &[
     "--contains",

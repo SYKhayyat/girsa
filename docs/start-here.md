@@ -164,6 +164,36 @@ at the top of it — the two printed on the page with the Gemara, in one press.
 The list under it stays in aleph-beis order, which is where you go when you want
 the Taz.
 
+And one about a word: highlight it — one word, inside one line — and press
+`Ctrl+Shift+A` (**כל מקום שהמילה נאמרת** · *Every place this word is said*).
+The word is lit wherever it stands in every sefer on screen, so the Rashi beside
+the daf answers too, and a column opens beside the page with **every place the
+shelf says it**: the count, then the places, each sefer named once and each
+place with the few words either side of the word. Two buttons above the list
+say where to count — `כל המדף` · *the whole shelf*, or `בספר הזה` · *in this
+sefer*. Click a place and it opens on the word; `Ctrl`-click opens it beside
+what you are reading and `Shift`-click in a tab of its own. `Esc` closes the
+column and takes the marks off the page.
+
+This is not the search: nothing is ranked and nothing is widened. It is that
+word itself, however it is pointed, so `אמר` does not count `ויאמר` — for near
+forms, search. Three things to know about the number:
+
+- **A place is a line.** A line that says the word twice is one place in the
+  list and two marks on the page.
+- **The count is the whole count, and the list comes 500 places at a time.**
+  While there are more it says how many are on the page (`מוצגים 500` ·
+  *500 shown*), and the button at its foot — `עוד מקומות — נותרו 850` · *more
+  places — 850 left* — adds the ones that come next. They go on the end, in
+  order, so pressing it until it is gone is every place the shelf says the
+  word.
+- **The list needs the search index and the marks do not.** On a shelf with no
+  index yet the word still lights on the page, and the column says to build
+  one.
+
+Highlight more than one word and it declines by name and sends you to the
+search, which is where a phrase is counted.
+
 There is no separate box for a mareh makom. Type it into the shelf search —
 `Ctrl+Shift+F`, the same box you searched for words in at step 1, which says so
 in its own placeholder — and it opens rather than searching: `שבת לא.`,
