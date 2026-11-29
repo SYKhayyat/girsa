@@ -128,10 +128,15 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   with it: a match that was the whole of a run got no mark, and a match across
   two runs was marked in the first only. Neither could be seen from `app/test`,
   which has no document, so `eyes` now runs `pane.ts` and `concordanceview.ts`
-  in a browser against a pretend shell (25 checks, each watched failing).
+  in a browser against a pretend shell (25 checks; 6 of them go red with the
+  old `cutRuns` and `paint` put back).
   Not done, and said: the Tauri window itself was not driven — the shell's three
   commands are type-checked and their arguments cross-checked, not run — and
-  nothing here has seen WebKit.
+  nothing here has seen WebKit. Narrower than the acceptance, and written down
+  in `docs/record/the-shelf-and-the-search.md`: the list stops at 500 with no
+  *more*, and the 500 are the search's top-ranked rather than the first, so
+  *lists every occurrence* holds for a word the shelf says 500 times or fewer;
+  a place is a line; and only the keyboard opens it.
 - [~] #46 the authors the corpus names, as people. **Register landed**
   (`girsa_corpus::commentator`, MCP `commentator` / `commentators`): key is
   `girsa_hebrew::normalize` so `רמב״ם` and `רמב"ם` are one man and `רמב״ן` is not,

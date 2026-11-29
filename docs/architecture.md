@@ -323,6 +323,16 @@ under the query bar in the window:
 Plus citation lookup (`@ברכות ב.`) and the instruments — gematria, roshei teivot,
 dilug. Scope is set by `--in`, `--shelf` and `--not-shelf`.
 
+**And one question that is not a mode.** *Every place this word is said*
+(`girsa_search::concordance`) reads one term out of the index: no ranking of the
+answer, no ladder, and a count that is whole even when the list is cut. It has
+the three surfaces everything here has — `Ctrl+Shift+A` in the window,
+`girsa-index concordance` on a terminal, `concordance` over MCP. The window also
+lights the word on the page, and that half is `girsa_app::inside::said`: a scan
+of the open sefer with the index's own tokenizer, which needs no index.
+`girsa-app` and `girsa-search` are siblings, so the test that holds the page to
+the list lives in `girsa-mcp`, the only crate that has both.
+
 **Nothing widens a query silently.** That is a product rule with its own line in
 the *do not decide this alone* table, and the relaxation ladder
 (`girsa_search::ladder`) is the sanctioned exception: it is visible, it is
@@ -345,6 +355,7 @@ that argument order has been transposed here once and it cost the corpus.
 |---|---|---|
 | how text is imported, or ids assigned | `crates/girsa-corpus/src/import/`, `segment.rs` | `spec_counts.rs`, `anchors_survive_editing.rs` |
 | how searching works | `crates/girsa-search/src/` | `chips.rs`, `ladder.rs` tests |
+| every place a word is said | `crates/girsa-search/src/concordance.rs`, `crates/girsa-app/src/inside.rs` (`said`), `app/src/concordanceview.ts` | `a_word_and_every_place_it_is_said.rs`, `the_page_and_the_list_say_the_same_places.rs` |
 | the link graph, or repairs to it | `crates/girsa-link/src/` | `the_links_on_this_line.rs` |
 | what the shelf looks like | `crates/girsa-app/src/shelf.rs`, `arrangement.rs` | `the_shelf_is_yours.rs`, `every_sefer_has_a_shelf.rs` |
 | how panes split and stay in step | `crates/girsa-app/src/beside.rs`, `workspace.rs` | `two_columns_stay_together.rs` |

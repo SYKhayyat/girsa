@@ -842,12 +842,9 @@ fn concordance(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
         }
     };
 
+    // `describe` already says *by the form …* when the index counted a form
+    // other than the one typed, so the form is not printed a second time.
     println!("{}  —  {}", found.form, found.describe());
-    if found.total > 0 && found.as_typed() {
-        // Said only when it is news: the index holds the normal form, and when
-        // the reader typed exactly that, there is nothing to explain.
-        println!("({})", found.indexed);
-    }
     for place in &found.places {
         println!("  {:<28} {}", place.he_title, place.shown);
         println!("  {:<28} {}", "", place.id);

@@ -270,6 +270,28 @@ in the corpus is lost by throwing it away.
 **If a hit is badged `OCR`**, that is not a failure. Text off a scan is marked
 rather than mixed in quietly, and it is dirtier than the corpus text by design.
 
+**If the same sentence is in the *every place this word is said* column**
+(`Ctrl+Shift+A`), it is the same cause and the same fix. The word still lights
+on the page, because that half reads the sefer that is open; the list beside it
+is the half that reads the index.
+
+---
+
+## `Ctrl+Shift+A` gives a number that looks wrong
+
+*Every place this word is said* · *כל מקום שהמילה נאמרת*. None of these is a
+failure, and each has been taken for one.
+
+| What you see | Why |
+|---|---|
+| nothing opens, and a line says to highlight one word | it wants a highlight, of one word, inside one line. A highlight that runs over two lines is declined the same way |
+| *that is more than one word* (`not-one-word`) | it counts one word. A phrase is counted by the search, `Ctrl+Shift+F` |
+| more marks on the page than places in the list | a place is a **line**. A line that says the word twice is one place and two marks |
+| the list is shorter than the count (`מוצגים 500` · *500 shown*) | the count is whole and the list stops at 500. There is no *more* yet, and the 500 are not the first 500 — see [`not-yet.md`](not-yet.md) |
+| a long sefer stops being lit partway through | the page lights the first 500 places in a sefer and does not say that it stopped |
+| `אמר` did not count `ויאמר` | on purpose. It is that written word, however it is pointed, and never part of another word. Near forms are the search's |
+| the count says `לפי הצורה` · *by the form*, and the form ends oddly — `שמימ` | the index keeps every word with no pointing and no final letters, and that is the form it counted. Nothing is misspelled on the shelf |
+
 ---
 
 ## Ksav is not connected
