@@ -41,7 +41,7 @@ runs.
 | girsa-plain | plaintext reading and normalization | unit tests in the crate |
 | girsa-personal | the personal layer: append-only logs, tombstones, compaction, six stores | unit tests in the crate, including M2/M3 |
 | girsa-corpus | import, continuity, sections, taxonomy, work, redirects | **8**<!--=integration-girsa-corpus--> integration files, including the re-import invariants |
-| girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | **17**<!--=integration-girsa-search--> integration files |
+| girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | **18**<!--=integration-girsa-search--> integration files |
 | girsa-link | the link graph, inbound caches, repair | **4**<!--=integration-girsa-link--> integration files |
 | girsa-fix | corrections and their application | unit tests and **3**<!--=integration-girsa-fix--> integration files |
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
@@ -133,7 +133,7 @@ first ones written that way rather than the last.
   **1**<!--=integration-girsa-nearby--> integration file and the unseen unit tests.
 * **girsa-desk** — unit-tested inside the crate; no integration file exercises
   it against a real shelf.
-* **app/src-tauri** — **8,554**<!--=shell-lines--> lines of shell commands held by
+* **app/src-tauri** — **8,628**<!--=shell-lines--> lines of shell commands held by
   clippy, fmt, the wire tests and the **27**<!--=rules--> source-reading checks,
   not by tests that drive the commands.
 
