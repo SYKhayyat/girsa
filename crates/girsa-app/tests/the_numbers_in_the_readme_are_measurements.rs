@@ -82,7 +82,13 @@ use std::path::{Path, PathBuf};
 /// by a checkout at all, so its measurer is the program that runs on a shelf —
 /// and the guard is that the program reads the number out of this document
 /// rather than remembering it (`MEASURED_ON_A_SHELF`).
-const PAGES: &[&str] = &["README.md", "docs/tools.md", "spec.md"];
+///
+/// **`docs/coverage.md` is the fourth**, and it came the way `docs/tools.md`
+/// did. Its table of surfaces counted in words — *"thirty-five TypeScript
+/// modules"*, *"twenty-four integration files"*, *"the twenty-two gates"* —
+/// and every one of them had gone stale, some twice, on the page whose whole
+/// subject is which claims in this tree something checks.
+const PAGES: &[&str] = &["README.md", "docs/tools.md", "spec.md", "docs/coverage.md"];
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -146,9 +152,14 @@ fn files_in(dir: &Path, extension: &str) -> usize {
 }
 
 /// Every number this test knows how to recount, by the name it is marked with.
-fn measurements(root: &Path) -> BTreeMap<&'static str, usize> {
+///
+/// The names are `String`s because one family of them is not known until the
+/// tree is read: `integration-<crate>`, one per crate that has a `tests/`
+/// directory.
+fn measurements(root: &Path) -> BTreeMap<String, usize> {
     let shell = root.join("app/src-tauri/src");
-    let mut out = BTreeMap::new();
+    let mut counted: BTreeMap<&'static str, usize> = BTreeMap::new();
+    let out = &mut counted;
     // **The prefix, not the whole attribute.** This matched `#[tauri::command]`
     // exactly, and the day every command in the shell became
     // `#[tauri::command(async)]` — so that one blocked call could not hold the
@@ -197,7 +208,39 @@ fn measurements(root: &Path) -> BTreeMap<&'static str, usize> {
         "search-modes",
         variants_in(&root.join("crates/girsa-search/src/lib.rs"), "Mode"),
     );
+    // The window's test files, which `docs/coverage.md` counts beside the
+    // modules they hold. The *tests* in them are not counted here: that number
+    // is what the runner prints after running them, and a count this file would
+    // have to guess at by reading for `check(` is the kind it refuses.
+    out.insert("window-tests", files_ending(&root.join("app/test"), ".test.mjs"));
+
+    let mut out: BTreeMap<String, usize> = counted
+        .into_iter()
+        .map(|(name, n)| (name.to_string(), n))
+        .collect();
+    // `docs/coverage.md`'s *"seventeen integration files"*, one per crate. Read
+    // off the directory rather than listed, so that a crate which gains its
+    // first integration test is a measurement nobody cites — and
+    // `every_measurement_is_claimed_somewhere` sends it to the page.
+    let crates = std::fs::read_dir(root.join("crates")).unwrap_or_else(|e| panic!("crates/: {e}"));
+    for krate in crates.filter_map(Result::ok) {
+        let tests = krate.path().join("tests");
+        if tests.is_dir() {
+            let name = krate.file_name().to_string_lossy().into_owned();
+            out.insert(format!("integration-{name}"), files_in(&tests, "rs"));
+        }
+    }
     out
+}
+
+/// Files directly in `dir` whose name ends in `tail` — for an extension of two
+/// parts, which `Path::extension` reads as its last.
+fn files_ending(dir: &Path, tail: &str) -> usize {
+    std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .filter_map(Result::ok)
+        .filter(|e| e.file_name().to_string_lossy().ends_with(tail))
+        .count()
 }
 
 /// The variants of one `pub enum`, counted from the source.
@@ -448,10 +491,11 @@ fn every_measurement_is_claimed_somewhere() {
         .flat_map(|page| claims(&read(&root.join(page))))
         .map(|(name, _, _)| name)
         .collect();
-    let unclaimed: Vec<&str> = measurements(&root)
+    let measured = measurements(&root);
+    let unclaimed: Vec<&str> = measured
         .keys()
         .filter(|name| !marked.iter().any(|m| m == *name))
-        .copied()
+        .map(String::as_str)
         .collect();
     assert!(
         unclaimed.is_empty(),
@@ -525,5 +569,128 @@ fn a_variant_added_to_an_enum_is_counted() {
         1,
         "and the next enum is not swallowed"
     );
+    std::fs::remove_dir_all(&dir).unwrap_or_else(|e| panic!("temp tree: {e}"));
+}
+
+/// The other half of the pair, run: `tools/readme-numbers.sh` over a tree
+/// neither half has seen writes exactly what [`measurements`] counts there, and
+/// writes it as a number.
+///
+/// Two halves that are only ever compared *through the documents* agree for as
+/// long as nobody runs the script — and the script is run when a number has
+/// moved, by somebody who was just told it is the repair. It has been wrong
+/// that way twice already, both times in the comments above (`commands`
+/// counting three, then one file). The third was not a miscount. BSD `wc -l`
+/// pads what it prints, so on macOS every count came back as `      15` and
+/// went into the page as `**      15**`; this test's own reader steps over
+/// emphasis and stops at a space, so it read the right number out of a page
+/// nobody would commit, and said nothing.
+///
+/// On a temporary tree for the reason the two tests above are: the repository
+/// proves the arrangement it is in, and every number in it is already right.
+///
+/// `unix`, because the script is `bash` and that is where one is given. The
+/// counting it is checked against is the same on every platform.
+#[cfg(unix)]
+#[test]
+fn the_script_writes_what_this_test_counts_and_writes_it_bare() {
+    let root = repo();
+    let script = read(&root.join("tools/readme-numbers.sh"));
+    assert!(
+        script.contains(&format!("PAGES=\"{}\"", PAGES.join(" "))),
+        "tools/readme-numbers.sh writes to a different list of pages than {PAGES:?}"
+    );
+
+    let dir = std::env::temp_dir().join(format!("girsa-numbers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let put = |file: &str, body: &str| {
+        let path = dir.join(file);
+        let parent = path.parent().unwrap_or(&dir);
+        std::fs::create_dir_all(parent).unwrap_or_else(|e| panic!("{}: {e}", parent.display()));
+        std::fs::write(&path, body).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    };
+    put("tools/readme-numbers.sh", &script);
+    put(
+        "app/src-tauri/src/lib.rs",
+        "//! The window. `#[tauri::command]` is explained here and not used.\n\
+         #[tauri::command]\nfn one() {}\n#[tauri::command(async)]\nfn two() {}\n",
+    );
+    put(
+        "app/src-tauri/src/commands/nav.rs",
+        "//! A domain.\n    #[tauri::command]\npub(crate) fn three() {}\n",
+    );
+    for krate in ["girsa-app", "girsa-search", "girsa-other"] {
+        put(&format!("crates/{krate}/Cargo.toml"), "[package]\n");
+    }
+    put("crates/not-a-crate/notes.md", "no manifest here\n");
+    put("crates/girsa-other/src/bin/one.rs", "fn main() {}\n");
+    put("crates/girsa-other/src/bin/two.rs", "fn main() {}\n");
+    put("crates/girsa-other/examples/shown.rs", "fn main() {}\n");
+    put(
+        "crates/girsa-app/tests/the_rules_this_repository_wrote_down.rs",
+        "#[test]\nfn a() {}\n#[test]\nfn b() {}\n#[test]\nfn c() {}\n",
+    );
+    put("crates/girsa-app/tests/another.rs", "#[test]\nfn d() {}\n");
+    put("crates/girsa-search/tests/found.rs", "#[test]\nfn e() {}\n");
+    put(
+        "crates/girsa-search/src/lib.rs",
+        "/// The modes.\n#[derive(Debug)]\npub enum Mode {\n    /// Literal.\n    #[default]\n    \
+         ToratEmet,\n    Smart,\n    Regex { bare: bool },\n}\n\npub enum Other {\n    One,\n}\n",
+    );
+    put("app/src/one.ts", "export {};\n");
+    put("app/src/two.ts", "export {};\n");
+    put("app/src/not-a-module.css", "a {}\n");
+    // Past a thousand, so that the comma the script puts in is on the page too.
+    put("app/src/styles.css", &"a { color: red }\n".repeat(1_234));
+    put("app/test/one.test.mjs", "export async function run() {}\n");
+    put("app/test/harness.mjs", "export {};\n");
+
+    let measured = measurements(&dir);
+    for (name, n) in &measured {
+        assert!(*n > 0, "the tree this test built has no `{name}` to count");
+    }
+    // Every name on every page, each claiming nothing yet — the script's own
+    // rule is that a name is not owned by one page.
+    let page = |value: &dyn Fn(usize) -> String| {
+        measured
+            .iter()
+            .map(|(name, n)| format!("There are **{}**<!--={name}--> of them.\n", value(*n)))
+            .collect::<String>()
+    };
+    for name in PAGES {
+        put(name, &page(&|_| "0".to_string()));
+    }
+
+    let ran = std::process::Command::new("bash")
+        .arg("tools/readme-numbers.sh")
+        .current_dir(&dir)
+        .output()
+        .unwrap_or_else(|e| panic!("bash runs tools/readme-numbers.sh: {e}"));
+    assert!(
+        ran.status.success(),
+        "tools/readme-numbers.sh failed:\n{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+
+    let with_commas = |n: usize| {
+        let digits = n.to_string();
+        let mut out = String::new();
+        for (i, c) in digits.chars().enumerate() {
+            if i > 0 && (digits.len() - i).is_multiple_of(3) {
+                out.push(',');
+            }
+            out.push(c);
+        }
+        out
+    };
+    let wanted = page(&with_commas);
+    assert!(wanted.contains("**1,234**<!--=styles-lines-->"), "{wanted}");
+    for name in PAGES {
+        assert_eq!(
+            read(&dir.join(name)),
+            wanted,
+            "{name}, as tools/readme-numbers.sh left it"
+        );
+    }
     std::fs::remove_dir_all(&dir).unwrap_or_else(|e| panic!("temp tree: {e}"));
 }
