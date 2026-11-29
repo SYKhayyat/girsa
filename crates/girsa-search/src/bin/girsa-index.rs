@@ -334,7 +334,8 @@ the relaxation ladder (spec.md \u{a7}9.6). A literal search that finds nothing i
 offered the rungs with their counts and applies none of them; --rung is the
 click:
 
-  --rung NAME        prefixes \u{b7} spellings \u{b7} gershayim \u{b7} abbreviations \u{b7} proximity
+  --rung NAME        prefixes \u{b7} endings \u{b7} spellings \u{b7} gershayim \u{b7} skeleton \u{b7}
+                     abbreviations \u{b7} proximity
   --smart            apply the form rungs, and say what that did
 
   --page N           which page of the results
@@ -1013,8 +1014,8 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
             Some(rung) => rungs.push(rung),
             None => {
                 eprintln!(
-                    "--rung wants one of: prefixes spellings gershayim skeleton abbreviations \
-                     proximity"
+                    "--rung wants one of: prefixes endings spellings gershayim skeleton \
+                     abbreviations proximity"
                 );
                 return std::process::ExitCode::from(2);
             }

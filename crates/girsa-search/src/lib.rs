@@ -22,6 +22,9 @@ pub mod citation;
 // a binary.
 pub mod concordance;
 pub mod corrected;
+// The endings a word takes, as a table (#17). Here and not in `girsa-hebrew`
+// because that crate is shared with Ksav and versioned with it.
+pub mod endings;
 pub mod facets;
 pub mod index;
 pub mod instruments;
@@ -46,7 +49,7 @@ pub enum Mode {
     /// Completely literal. Nothing stemmed, expanded or guessed.
     #[default]
     ToratEmet,
-    /// Opt-in widening: prefixes, ktiv male/chaser, abbreviations.
+    /// Opt-in widening: prefixes, endings, ktiv male/chaser, abbreviations.
     Smart,
     /// Full power, no hand-holding.
     Regex,

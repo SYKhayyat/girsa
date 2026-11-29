@@ -76,7 +76,8 @@ pub struct Asking<'a> {
     /// **Match these words and nothing else.**
     ///
     /// Off, a phrase that matches nothing letter for letter is searched again
-    /// through Smart's ladder — prefixes, ktiv male/chaser, abbreviations — and
+    /// through Smart's ladder — prefixes, endings, ktiv male/chaser,
+    /// abbreviations — and
     /// the answer says it was widened ([`How::Widened`]). On, the ladder is not
     /// climbed and nothing is offered: the answer is *this phrase, as written,
     /// is in these places*, and zero is a true answer rather than a reason to
@@ -139,9 +140,10 @@ pub enum How {
 /// The window has its own words for these (`search.ts`'s table); a wire name
 /// on the left, a Hebrew clause on the right, and nothing here composing a
 /// second English sentence to translate back.
-const RUNG_SPOKEN: [(&str, &str); 8] = [
+const RUNG_SPOKEN: [(&str, &str); 9] = [
     ("nikud", "ניקוד"),
     ("prefixes", "תחיליות"),
+    ("endings", "סיומות"),
     ("spellings", "כתיב מלא וחסר"),
     ("gershayim", "גרשיים"),
     ("skeleton", "אותיות"),

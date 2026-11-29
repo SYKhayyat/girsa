@@ -50,9 +50,26 @@
 //! | Rung | Typed long, page short | Typed short, page long |
 //! |---|---|---|
 //! | prefixes | `ובשבת` → peel to `שבת` | `שבת` → any term `[והבכלמשד]{1,4}שבת` |
+//! | endings | `ספרים` → `ספר` | `ספר` → `ספר` and one ending of [`crate::endings::ENDINGS`] |
 //! | ktiv | `כוהן` → `כהן` | `כהן` → `כוהן` (both from the same table) |
 //! | gershayim | `שו"ע` → `שוע` | `רמבם` → any term spelling it with them |
 //! | abbreviations | `שו"ע` → `שולחן ערוך` | and back, the table is symmetric |
+//!
+//! # Two rungs that meet on one word
+//!
+//! A word can wear a prefix and an ending at once — `בספרו`, `שכתבתי`. So
+//! where the prefix rung and the endings rung are both applied they are
+//! **one** alternative, `…ספר…`, which is the typed word behind prefixes, in
+//! front of an ending, or both. Two alternatives would reach `בספר` and
+//! `ספרו` and miss `בספרו`, which nobody could predict from the two chips.
+//! And each alternative at a position multiplies the exact searches a phrase
+//! costs ([`MOST_EXACT_QUERIES`]), so one for the pair leaves a widened
+//! phrase costing what it did with the prefixes alone.
+//!
+//! That is the only pair that composes. `כהן` under prefixes and spellings
+//! reaches `הכהן` and `כוהן` and not `הכוהן`, and a typed word's own prefix
+//! and own ending are each taken off but not both — `ובספרים` reaches `ספרים`
+//! and `ובספר`, not `ספר`.
 //!
 //! # An alternative can be more than one word
 //!
@@ -64,6 +81,7 @@
 
 use girsa_hebrew::{variants_with, VariantKind, PREFIX_LETTERS};
 
+use crate::endings;
 use crate::torat_emet::{escape, matches_under, pattern_for, Match, Query, Together};
 
 /// How many prefix letters may be stacked in front of a typed word.
@@ -89,6 +107,14 @@ pub enum Rung {
     /// Other surface forms of the same word — one rung per transformation, so
     /// the reader can take the one they meant.
     Forms(VariantKind),
+    /// The same word with an **ending** — `כתב` → `כתבו`, `ספר` → `ספרים` —
+    /// and a typed word with its own ending taken off, `ספרים` → `ספר`.
+    ///
+    /// A closed table and three floors ([`crate::endings`]), not morphology
+    /// (§9.4 stands). It is not a `Forms(VariantKind)` because that list is
+    /// `girsa-hebrew`'s, shared with Ksav, and a rung that only a search
+    /// engine asks for is not a reason to break a shared crate's version.
+    Endings,
     /// The word as a **consonant skeleton** — its letters, in this order, with
     /// others between (`Match::Letters`, the `~` rule). The cheap, conservative
     /// half of what the root rung was named for (§9.4): not morphology, but a
@@ -106,17 +132,19 @@ pub enum Rung {
 impl Rung {
     /// Every rung, in the order spec.md §9.6 sets out.
     ///
-    /// `Skeleton` sits with the other form rungs, after the respellings and
-    /// before the root: it is still *what spelling counts as this word*, just
-    /// the loosest of them.
+    /// `Endings` sits beside the prefixes — the two things put *on* a word,
+    /// before anything done to its letters. `Skeleton` sits with the other
+    /// form rungs, after the respellings and before the root: it is still
+    /// *what spelling counts as this word*, just the loosest of them.
     ///
     /// Note where abbreviations sit: **after** the root rung, not with the
     /// other form rungs. That is the spec's order and it is deliberate —
     /// expanding `שו"ע` into `שולחן ערוך` changes what the query is *about*
     /// far more than respelling a word does.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Nikud,
         Self::Forms(VariantKind::PrefixPeeled),
+        Self::Endings,
         Self::Forms(VariantKind::KtivSwapped),
         Self::Forms(VariantKind::GershayimDropped),
         Self::Skeleton,
@@ -130,7 +158,7 @@ impl Rung {
     pub const fn standing(self) -> Standing {
         match self {
             Self::Nikud => Standing::Climbed,
-            Self::Skeleton | Self::Forms(_) | Self::Proximity => Standing::Ready,
+            Self::Endings | Self::Skeleton | Self::Forms(_) | Self::Proximity => Standing::Ready,
             Self::Root => Standing::Deferred(
                 "there is no rabbinic-Hebrew-and-Aramaic morphological analyser to build it on \
                  (spec.md §9.4)",
@@ -144,6 +172,7 @@ impl Rung {
         match self {
             Self::Nikud => "drop nikud",
             Self::Forms(kind) => kind.label(),
+            Self::Endings => "other endings",
             Self::Skeleton => "its letters, in order",
             Self::Root => "match the root",
             Self::Proximity => "widen to the same passage",
@@ -164,6 +193,7 @@ impl Rung {
             Self::Forms(VariantKind::KtivSwapped) => "spellings",
             Self::Forms(VariantKind::GershayimDropped) => "gershayim",
             Self::Forms(VariantKind::AbbreviationExpanded) => "abbreviations",
+            Self::Endings => "endings",
             Self::Skeleton => "skeleton",
             Self::Root => "root",
             Self::Proximity => "proximity",
@@ -208,6 +238,13 @@ pub enum Rule {
     /// Any term that is this word behind up to [`MOST_STACKED_PREFIXES`]
     /// prefix letters.
     Prefixed(String),
+    /// Any term that is this word followed by one ending of
+    /// [`crate::endings::ENDINGS`].
+    Ended(String),
+    /// Any term that is this word behind prefixes, in front of an ending, or
+    /// both — what [`Rule::Prefixed`] and [`Rule::Ended`] are when both rungs
+    /// are applied. Never the bare word: that is the typed form's own match.
+    Affixed(String),
     /// Any term that is this word with geresh or gershayim written into it.
     Punctuated(String),
     /// Any term these letters appear in, in this order, with others between —
@@ -255,6 +292,41 @@ impl Form {
         }
     }
 
+    /// Any term that is `word` and one ending.
+    fn ended(word: &str) -> Self {
+        Self {
+            pattern: format!("{}{}", escape(word), endings::alternation()),
+            regex: true,
+            rule: Rule::Ended(word.to_string()),
+            // The ellipsis trails, so in right-to-left it renders on the side
+            // an ending is written on.
+            shown: format!("{word}…"),
+        }
+    }
+
+    /// Any term that is `word` behind stacked prefixes, in front of an ending,
+    /// or both.
+    ///
+    /// Two branches rather than `prefixes? word ending?`, because that would
+    /// also match the bare word and a rule that matches what was typed is a
+    /// rule that reports the literal hits as its own.
+    fn affixed(word: &str) -> Self {
+        let letters: String = PREFIX_LETTERS
+            .iter()
+            .map(|c| escape(&c.to_string()))
+            .collect();
+        let word_ = escape(word);
+        let ending = endings::alternation();
+        Self {
+            pattern: format!(
+                "(?:[{letters}]{{1,{MOST_STACKED_PREFIXES}}}{word_}{ending}?|{word_}{ending})"
+            ),
+            regex: true,
+            rule: Rule::Affixed(word.to_string()),
+            shown: format!("…{word}…"),
+        }
+    }
+
     /// Any term that is `word` with gershayim written into it.
     fn punctuated(word: &str) -> Self {
         let mut pattern = String::new();
@@ -289,18 +361,41 @@ impl Form {
     pub fn matches(&self, matching: Match, indexed: &str) -> bool {
         match &self.rule {
             Rule::Word(word) => matches_under(matching, word, indexed),
-            Rule::Prefixed(word) => {
-                let Some(front) = indexed.strip_suffix(word.as_str()) else {
-                    return false;
-                };
-                let stacked = front.chars().count();
-                (1..=MOST_STACKED_PREFIXES).contains(&stacked)
-                    && front.chars().all(|c| PREFIX_LETTERS.contains(&c))
+            Rule::Prefixed(word) => indexed
+                .strip_suffix(word.as_str())
+                .is_some_and(is_a_stack_of_prefixes),
+            Rule::Ended(word) => endings::is_put_on(word, indexed),
+            Rule::Affixed(word) => {
+                // Walk in through the prefixes a letter at a time and ask at
+                // each depth, because the word can start at more than one of
+                // them: `בבא` is `בב` + `א`, and it is `ב` + `בא`.
+                let mut rest = indexed;
+                for stacked in 0..=MOST_STACKED_PREFIXES {
+                    if let Some(behind) = rest.strip_prefix(word.as_str()) {
+                        let ended = endings::ENDINGS.contains(&behind);
+                        if ended || (stacked > 0 && behind.is_empty()) {
+                            return true;
+                        }
+                    }
+                    let mut letters = rest.chars();
+                    match letters.next() {
+                        Some(c) if PREFIX_LETTERS.contains(&c) => rest = letters.as_str(),
+                        _ => break,
+                    }
+                }
+                false
             }
             Rule::Punctuated(word) => bare(indexed) == bare(word),
             Rule::Skeleton(word) => matches_under(Match::Letters, word, indexed),
         }
     }
+}
+
+/// Whether these letters are one to [`MOST_STACKED_PREFIXES`] prefix letters.
+fn is_a_stack_of_prefixes(front: &str) -> bool {
+    let stacked = front.chars().count();
+    (1..=MOST_STACKED_PREFIXES).contains(&stacked)
+        && front.chars().all(|c| PREFIX_LETTERS.contains(&c))
 }
 
 /// A word with its geresh and gershayim taken out.
@@ -432,8 +527,30 @@ impl Widened {
             }
         };
 
+        // Whether the typed word is one endings go on, and whether they are to
+        // be: read once, because the prefix rung needs to know too.
+        let ends = self.rungs.contains(&Rung::Endings) && endings::inflects(word);
+
         for rung in &self.rungs {
-            let Rung::Forms(kind) = rung else { continue };
+            let kind = match rung {
+                Rung::Forms(kind) => kind,
+                Rung::Endings => {
+                    for stem in endings::taken_off(word) {
+                        push(Alternative::of(matching, std::slice::from_ref(&stem)));
+                    }
+                    // Putting one on, under `Match::Word` only — the same
+                    // ruling as the prefixes below. And only where the prefix
+                    // rung has not already carried it: see `Form::affixed`.
+                    if ends
+                        && matching == Match::Word
+                        && !self.rungs.contains(&Rung::Forms(VariantKind::PrefixPeeled))
+                    {
+                        push(Alternative::single(Form::ended(word)));
+                    }
+                    continue;
+                }
+                _ => continue,
+            };
             for form in variants_with(word, &[*kind]).forms_of_kind(*kind) {
                 let words: Vec<String> = girsa_hebrew::normalize(form)
                     .split_whitespace()
@@ -453,6 +570,9 @@ impl Widened {
                 continue;
             }
             match kind {
+                VariantKind::PrefixPeeled if ends => {
+                    push(Alternative::single(Form::affixed(word)));
+                }
                 VariantKind::PrefixPeeled => push(Alternative::single(Form::prefixed(word))),
                 VariantKind::GershayimDropped if !word.contains('"') && !word.contains('\'') => {
                     push(Alternative::single(Form::punctuated(word)));
@@ -738,6 +858,82 @@ mod tests {
 
         let inert = Widened::new(Query::new("קדש").matching(Match::Letters), [Rung::Skeleton]);
         assert!(!inert.widening().changes_anything());
+    }
+
+    #[test]
+    fn the_ending_rule_and_the_ending_pattern_agree() {
+        let form = Form::ended("כתב");
+        assert!(form.pattern.starts_with("כתב(?:"));
+        assert!(form.matches(Match::Word, "כתבו"));
+        assert!(form.matches(Match::Word, "כתבתי"));
+        assert!(!form.matches(Match::Word, "כתב"), "one ending at least");
+        assert!(!form.matches(Match::Word, "שכתבו"), "nothing in front");
+        assert!(!form.matches(Match::Word, "כתבר"), "ר is not an ending");
+    }
+
+    #[test]
+    fn the_affixed_rule_is_a_prefix_or_an_ending_or_both_and_never_neither() {
+        let form = Form::affixed("כתב");
+        assert!(form.matches(Match::Word, "שכתב"), "a prefix");
+        assert!(form.matches(Match::Word, "כתבו"), "an ending");
+        assert!(form.matches(Match::Word, "וכשכתבתי"), "both");
+        assert!(
+            !form.matches(Match::Word, "כתב"),
+            "the bare word is the typed form's"
+        );
+        assert!(!form.matches(Match::Word, "נכתבו"), "נ is not a prefix");
+        assert!(!form.matches(Match::Word, "שכתבר"), "ר is not an ending");
+        assert!(
+            !form.matches(Match::Word, "והוכשכתב"),
+            "five is past the stack"
+        );
+        // The word can begin at more than one depth, and the rule has to try
+        // each: `בבא` is `בב` + `א` as well as `ב` + `בא`.
+        assert!(Form::affixed("בב").matches(Match::Word, "בבא"));
+        assert!(Form::affixed("בא").matches(Match::Word, "בבא"));
+    }
+
+    #[test]
+    fn prefixes_and_endings_applied_together_are_one_alternative() {
+        let both = Widened::new(
+            Query::new("כתב"),
+            [Rung::Forms(VariantKind::PrefixPeeled), Rung::Endings],
+        )
+        .widening();
+        let rules: Vec<&Rule> = both.positions[0]
+            .alternatives
+            .iter()
+            .flat_map(|a| a.forms.iter().map(|f| &f.rule))
+            .collect();
+        assert!(rules.iter().any(|r| matches!(r, Rule::Affixed(_))));
+        assert!(
+            !rules
+                .iter()
+                .any(|r| matches!(r, Rule::Prefixed(_) | Rule::Ended(_))),
+            "the two halves were added beside the whole: {rules:?}"
+        );
+
+        // Alone, each is itself.
+        let alone = Widened::new(Query::new("כתב"), [Rung::Endings]).widening();
+        assert!(alone.positions[0]
+            .alternatives
+            .iter()
+            .any(|a| matches!(a.forms[0].rule, Rule::Ended(_))));
+    }
+
+    #[test]
+    fn a_word_endings_do_not_go_on_keeps_its_prefix_alternative() {
+        // `שו"ע` under both rungs: no endings, so the prefix rung is what it
+        // was — `בשו"ע` is still reached.
+        let both = Widened::new(
+            Query::new("שו\"ע"),
+            [Rung::Forms(VariantKind::PrefixPeeled), Rung::Endings],
+        )
+        .widening();
+        assert!(both.positions[0]
+            .alternatives
+            .iter()
+            .any(|a| matches!(a.forms[0].rule, Rule::Prefixed(_))));
     }
 
     #[test]

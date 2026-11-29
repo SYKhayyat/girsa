@@ -365,6 +365,7 @@ fn the_rungs_are_in_the_order_the_spec_sets_out() {
         [
             Rung::Nikud,
             Rung::Forms(VariantKind::PrefixPeeled),
+            Rung::Endings,
             Rung::Forms(VariantKind::KtivSwapped),
             Rung::Forms(VariantKind::GershayimDropped),
             Rung::Skeleton,

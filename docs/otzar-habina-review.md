@@ -79,7 +79,7 @@ ideas are already solved here, and copying them would be a regression:
 
 | The site | Girsa |
 |---|---|
-| A search box with chips and a scope | The same, plus five explicit modes, eight-rung widening with counts, live facets, a semantic lane and never a bare zero |
+| A search box with chips and a scope | The same, plus five explicit modes, nine-rung widening with counts, live facets, a semantic lane and never a bare zero |
 | Highlight a passage, open a commentary | Tick a mefaresh once and every line it wrote is marked; click the line and it opens there (start-here §2) |
 | Links grouped by book | Links grouped by sefer with counts, type, provenance, lenses, repair, inbound caches and a transmission chain |
 | "My marks" | An append-only personal layer of notes, marks, saved queries, chaburah folders, tags and corrections, with tombstones |
@@ -915,7 +915,7 @@ click inserts the operator.
 **Evidence.** `search.js` `advancedSearch`; `runSearch` params.
 
 **Girsa.** Girsa has the same controls as chips, plus regex, instruments,
-citation, and an eight-rung ladder. The site's contribution is the *shorthand*:
+citation, and a nine-rung ladder. The site's contribution is the *shorthand*:
 `/`, `-`, `*`, `?` typed in the box, with a visible chip flip. Spec §9.5 already
 says "typing a sigil flips the matching chip" — if that is not implemented, this
 is a spec gap, not a new idea.

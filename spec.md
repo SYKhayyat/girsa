@@ -625,6 +625,17 @@ cheap half of what the root rung was named for. Because it reaches far looser
 than the variant table, it is offered on a zero in the literal mode and is never
 auto-applied by Smart.
 
+"Other forms" also includes the **endings** a word takes: `כתב` reaches `כתבו`,
+`ספר` reaches `ספרים`, and a typed `ספרים` reaches `ספר`. It is the prefix rung's
+mirror and the same kind of thing — a closed table of letters, not morphology
+(§9.4 stands), which does not know which endings a given word really takes. So
+it is bounded structurally, as the prefixes are: the ending goes on the whole
+typed word and nothing goes in front (`חי` is not inside `אחיו`), an ending of
+one letter is put on but never taken off (`שלום` is not `שלו`), and what is left
+after taking one off is never under three letters (`עלינו` is not every `על`).
+Smart applies it, and where the prefixes are applied with it the two are one
+alternative, so `בספרו` answers `ספר`.
+
 **The rule underneath both columns: the engine never changes your query without
 you knowing.** Auto-applying is acceptable in Smart because widening is the mode's
 declared purpose and it always reports itself. In the default mode it is not.

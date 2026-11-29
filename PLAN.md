@@ -73,7 +73,22 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   through `normalize`, so a nikud edit costs no name.
 
 ## Phase 3 — Search quality Highs/Mediums
-- [ ] #17 morphology+fuzzy Smart rung, #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.
+- [~] #17 a word and the endings it takes. **The endings rung landed**
+  (`girsa_search::endings`, `Rung::Endings`, `--rung endings`, the window's
+  chip): `כתב` reaches `כתבו`, `ספר` reaches `ספרים`, a typed `ספרים` reaches
+  `ספר`. Offered on a zero in the literal mode with its count; applied by
+  Smart, announced, undone by the literal query. A closed table and three
+  floors, not morphology (§9.4 stands, the root rung is still deferred): the
+  word is whole, an ending of one letter is never taken off, and what is left
+  is never under three letters — the last two each a mutation row. Where the
+  prefixes are applied too they are one alternative, so `בספרו` answers `ספר`
+  and a phrase costs no more exact searches than it did.
+  **Not done, and each needs something**: the typing-mistake search is asked
+  for as a sixth mode, which changes §9.3 and §16 decision 6 — STOP AND ASK;
+  *every י and ו optional* (the spellings rung moves one letter at a time) is
+  buildable and unbuilt; and the rung has been run on the test shelf only —
+  its cost and its noise on the real one are unmeasured.
+- [ ] #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.
 - [x] #2 search recall/pagination/identity bundle, #3 stale races/blocking, #7
   validation consistency — all three closed 2026-08-27; the audit's successors
   live in this plan (`#59`–`#62`).

@@ -1,7 +1,8 @@
 //! Smart mode (BUILDER.md W13, spec.md §9.3, §9.6).
 //!
 //! The opt-in mode: *type words, and prefixes, male/chaser and abbreviations
-//! are handled for you*. It is the one place in this engine where a query is
+//! are handled for you*, and so are the endings a word takes. It is the one
+//! place in this engine where a query is
 //! widened without being asked each time — and that is allowed for exactly one
 //! reason, which is that **widening is the mode's declared purpose and it
 //! always reports itself**. Take away the report and Smart becomes Sefaria's
@@ -65,6 +66,7 @@ impl Smart {
     pub fn baseline() -> Vec<Rung> {
         vec![
             Rung::Forms(VariantKind::PrefixPeeled),
+            Rung::Endings,
             Rung::Forms(VariantKind::KtivSwapped),
             Rung::Forms(VariantKind::GershayimDropped),
             Rung::Forms(VariantKind::AbbreviationExpanded),

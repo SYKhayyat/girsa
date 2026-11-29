@@ -845,6 +845,7 @@ function rungSaid(offer: { rung: string; label: string }): string {
 const RUNG_WORDS: Record<string, Word> = {
   nikud: "rungNikud",
   prefixes: "rungPrefixes",
+  endings: "rungEndings",
   spellings: "rungSpellings",
   gershayim: "rungGershayim",
   skeleton: "rungSkeleton",
