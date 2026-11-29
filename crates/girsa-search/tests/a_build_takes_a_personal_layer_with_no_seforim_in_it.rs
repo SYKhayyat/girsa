@@ -24,6 +24,8 @@
 //! at all always was. And the first root is still held to being a corpus —
 //! before the old index is thrown away, not after.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
