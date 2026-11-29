@@ -30,6 +30,7 @@ next reader can tell *fixed* from *forgotten*.
 | F12 | A rung that could not be priced never reaches the window | open |
 | F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | open |
 | F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | open |
+| F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | open |
 
 ---
 
@@ -325,3 +326,29 @@ its own word for the rung (`rungPrefixes`) and does not show this one.
 
 **Resolving test.** `announce(1, 0, …)` says *1 result*; and the prefix rung
 has a label that names prefixes, which is a change in the shared repository.
+
+## F15 · The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English
+
+**Claim.** When the search engine refuses a query it says why, carefully — *"
+widening those words into all their forms would take 4032 exact searches (the
+limit is 1024) — narrow the query, or take one rung at a time"*; a regex that
+will not compile; a dilug that *"needs one"* sefer; and, since #17, the
+Mistyped mode's own ceiling. In the window all of them read
+`הפעולה נכשלה · פרטים בהצבה על ההודעה`, and the sentence that says what to do
+is the hover text, in English.
+
+**Evidence.** `Bar::ask` returns `Answer::Refused(String)`; the shell's `find`
+passes it to `FoundPage::refused` unchanged; `SearchView.drawHead` gives it to
+`sayTrouble`. Those strings have no code in front of a colon, so `trouble()`
+takes its last branch, which is the right one for a refusal *nobody in this
+product owns* and the wrong one for refusals this product wrote. It is the
+same shape as F1, on the refusal side: a sentence where a name and its numbers
+were wanted.
+
+**How established.** Run, one level down: `trouble()` on the *4032 exact
+searches* sentence, in node, gives the line above with the sentence as
+`detail`. Not seen in the window.
+
+**Resolving test.** `IndexError`'s refusals cross as `trouble::Code`s with
+their numbers, each has a row in `CODED` and in `docs/troubleshooting.md`, and
+`trouble.test.mjs` holds that none of them falls through to `troubleUnknown`.
