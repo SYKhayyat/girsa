@@ -17,6 +17,7 @@ there rebinds by pressing the keys you want. `↺` puts one back.
 | `Ctrl+B` | Browse the shelf | עיין במדף |
 | `Ctrl+F` | Find in this sefer | חפש בספר הזה |
 | `Ctrl+Shift+F` | Search the whole shelf | חפש בכל המדף |
+| `Ctrl+Shift+A` | Every place this word is said | כל מקום שהמילה נאמרת |
 | `Ctrl+E` | Open the writing pane | פתח את הכתיבה |
 | `Ctrl+\` | Mefarshim, or a sefer alongside | מפרשים / ספר לצד |
 | `Ctrl+L` | Links on this line | קישורים על השורה |
@@ -39,6 +40,7 @@ there rebinds by pressing the keys you want. `↺` puts one back.
 | `Ctrl+-` | Smaller | הקטן |
 | `Ctrl+Shift+D` | Named arrangements | שולחנות |
 | `Ctrl+P` | Print this section | הדפס את הסימן |
+| `Ctrl+G` | Go to a place | לך למקום |
 | `Ctrl+,` | Settings | הגדרות |
 
 ## Not on this card

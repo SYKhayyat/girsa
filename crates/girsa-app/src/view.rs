@@ -1384,6 +1384,43 @@ pub struct PlaceRow {
     pub work: String,
 }
 
+/// One place a word is said, as a row of a concordance (#48).
+///
+/// A place and the words around the word, and nothing else a search result
+/// carries: no score, because every row matched the same form and none of them
+/// matched it better; no badge, because the row is an entry in a count and not
+/// a candidate to be weighed.
+#[derive(Serialize)]
+pub struct SaidRow {
+    #[serde(flatten)]
+    pub at: AtRow,
+    /// The line around the word, cut by [`crate::enough::around`], with the
+    /// word in a run of its own — the same shape a reading pane draws.
+    pub runs: Vec<display::Run>,
+}
+
+/// A word, and every place the shelf says it (#48).
+///
+/// `girsa_search::concordance::Found`, as the window draws it. The counts are
+/// the engine's and are carried rather than recounted here: `total` and
+/// `seforim` are about **every** place, `places` is the ones listed, and a
+/// window that printed `places.len()` would be printing the bound.
+#[derive(Serialize)]
+pub struct ConcordanceRow {
+    /// The word as it was asked.
+    pub form: String,
+    /// The word the index was asked about — pointing off, the final folded.
+    /// Said beside the count whenever it is not what was asked.
+    pub indexed: String,
+    /// Whether the two are the same word — the engine's own answer
+    /// (`Found::as_typed`), so the window says *by the form …* exactly when a
+    /// terminal would.
+    pub as_typed: bool,
+    pub total: usize,
+    pub seforim: usize,
+    pub places: Vec<SaidRow>,
+}
+
 /// One hit, as a row of results.
 #[derive(Serialize)]
 pub struct HitRow {

@@ -107,15 +107,31 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   address is `girsa_app::nav`'s `is_a_place`. (Medium)
 
 ## Phase 4 — Docs/process + features (Low/Info)
-- [~] #48 a word and **every** place the shelf says it. **Engine half landed**
+- [x] #48 a word and **every** place the shelf says it. **Engine half**
   (`girsa_search::concordance`, `girsa-index concordance`, MCP `concordance`): no
   second store was needed — the term dictionary is `form → segments`, and one term
   in address order is that map read out (975 places for `כארי` in 457 seforim off
   the 5M-segment index, 0.25 s). Not a search: it does not rank (all hits matched
   the same form), does not page (a bounded list says it was cut), and does not
-  widen (`כאריי` is one letter from 975 places and answers zero). The window half —
-  highlight-all-instances in the reader, opening it from a selection — needs a
-  browser to check and is filed (comtai #8, #9).
+  widen (`כאריי` is one letter from 975 places and answers zero).
+  **Window half landed**: highlight a word, `Ctrl+Shift+A`. The word is lit in
+  every sefer on screen and a column beside the reading lists the places — the
+  shelf, or the sefer in front of you — and a place that is opened lands on the
+  word. Three things had to be true for that and were not:
+  the page and the list have to mean the same word (`girsa_app::inside::said`
+  asks the index's own tokenizer and never looks inside a word; a test in
+  `girsa-mcp` holds the two to each other for every word of every fixture
+  sefer); the word has to be read off the **sefer** and not the page, which by
+  default draws `אלקים` where the shelf says `אלהים` (`inside::written_at`); and
+  the marks have to follow the reader (`PaneView` keeps the places and paints
+  lines as they load). Two defects in the half that landed on 25 November went
+  with it: a match that was the whole of a run got no mark, and a match across
+  two runs was marked in the first only. Neither could be seen from `app/test`,
+  which has no document, so `eyes` now runs `pane.ts` and `concordanceview.ts`
+  in a browser against a pretend shell (25 checks, each watched failing).
+  Not done, and said: the Tauri window itself was not driven — the shell's three
+  commands are type-checked and their arguments cross-checked, not run — and
+  nothing here has seen WebKit.
 - [~] #46 the authors the corpus names, as people. **Register landed**
   (`girsa_corpus::commentator`, MCP `commentator` / `commentators`): key is
   `girsa_hebrew::normalize` so `רמב״ם` and `רמב"ם` are one man and `רמב״ן` is not,

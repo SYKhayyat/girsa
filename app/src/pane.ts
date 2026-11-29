@@ -165,6 +165,98 @@ export function framedAt(
   return pieces;
 }
 
+/** One piece of one text node: its words, and whether they are a match. */
+export interface Cut {
+  text: string;
+  hit: boolean;
+  /** The piece the bar is standing on — drawn one shade stronger. */
+  at: boolean;
+}
+
+/**
+ * A line's text nodes, each cut where the line's matches fall in it.
+ *
+ * `ranges` and `current` are in characters over the **whole line**; each node
+ * holds a window of them, so the node's own start is subtracted before
+ * [`framedAt`] is asked. `null` for a node no match touches, which is left
+ * exactly as it is.
+ *
+ * Two things about that subtraction, both of which were wrong when this was
+ * inside the DOM walk and nothing could ask it a question:
+ *
+ * - **A match that began in an earlier node starts at this node's first
+ *   letter.** Subtracting leaves its start negative, and `framedAt` drops a
+ *   negative start — rightly, for a range handed to it about one string, where
+ *   a negative number is a mistake. Here it is the ordinary case of a phrase
+ *   that runs across a bold word, so it is brought to zero before it is asked.
+ * - **A node that is one piece is still cut if that piece is a match.** The
+ *   test was *more than one piece*, which is true of every match except the one
+ *   that is the whole of its run: a dibur hamatchil that is exactly the word
+ *   searched for.
+ */
+export function cutRuns(
+  runs: readonly string[],
+  ranges: readonly (readonly [number, number])[],
+  current: readonly [number, number] | null,
+): (Cut[] | null)[] {
+  let seen = 0;
+  return runs.map((said) => {
+    const characters = [...said].length;
+    const here = ranges
+      .map(([from, to]) => [from - seen, to - seen] as const)
+      .filter(([from, to]) => to > from && from < characters && to > 0)
+      .map(([from, to]) => [Math.max(0, from), to] as const);
+    const mine = current ? [current[0] - seen, current[1] - seen] : null;
+    seen += characters;
+    if (here.length === 0) return null;
+    const pieces = framedAt(said, here);
+    if (!pieces.some((piece) => piece.hit)) return null;
+    let cursor = 0;
+    return pieces.map((piece) => {
+      const from = cursor;
+      cursor += [...piece.text].length;
+      const at = piece.hit && mine !== null && from < mine[1] && cursor > mine[0];
+      return { text: piece.text, hit: piece.hit, at };
+    });
+  });
+}
+
+/** One place a find found: a line, and the characters of it. */
+export interface Stood {
+  id: string;
+  from: number;
+  to: number;
+}
+
+/** A find's places, as a pane keeps them: by line, with the standing one. */
+export interface Held {
+  byId: Map<string, [number, number][]>;
+  current: { id: string; span: readonly [number, number] } | null;
+}
+
+/**
+ * A list of places, grouped by the line each is on.
+ *
+ * By line because that is how a page is painted — one line's words are cut
+ * once, with all of its matches — and a list walked per place would cut a line
+ * that says the word three times three times over. `null` for no places at
+ * all, which is *nothing is lit* and not *an empty answer is being held*.
+ */
+export function heldBy(places: readonly Stood[], at: number | null): Held | null {
+  if (places.length === 0) return null;
+  const byId = new Map<string, [number, number][]>();
+  for (const place of places) {
+    const here = byId.get(place.id);
+    if (here) here.push([place.from, place.to]);
+    else byId.set(place.id, [[place.from, place.to]]);
+  }
+  const standing = at === null ? undefined : places[at];
+  return {
+    byId,
+    current: standing ? { id: standing.id, span: [standing.from, standing.to] } : null,
+  };
+}
+
 /**
  * The next place of yours to go to, from where you are standing.
  *
@@ -268,6 +360,18 @@ export class PaneView {
   /** The first and last **drawn** line, as indices into `lines`. */
   private from = 0;
   private to = 0;
+  /**
+   * The places a find or a concordance has lit on this sefer — every one of
+   * them, drawn or not.
+   *
+   * Held, and not only painted, because the page is a window of a few hundred
+   * lines that moves: the marks were put on whatever was drawn at the moment
+   * of asking, and a reader who scrolled a screen further arrived at lines
+   * that had loaded since and said nothing. The answer was about the whole
+   * sefer; what was kept of it was the part that happened to be on screen.
+   * `paint` draws from this, so an edge that adds lines marks them.
+   */
+  private held: Held | null = null;
   /** Segment id → its index in `lines`, for the lines that have been loaded. */
   private byId = new Map<string, number>();
   /**
@@ -677,8 +781,15 @@ export class PaneView {
    * one layer below `grown`.
    */
   private paint(rows?: readonly HTMLElement[]): void {
+    // A repaint of the whole page starts from words with no cuts in them. A
+    // highlight of the reader's own is wrapped round a range of the line
+    // (`paintMark`), and a range that half-covers one of these marks cannot be
+    // wrapped at all — so they come off first and go back on last. Lines an
+    // edge has just added have none to take off.
+    if (!rows) this.liftHeld();
     this.markMefarshim(rows);
     this.paintMarks(rows);
+    this.paintHeld(rows);
   }
 
   /** What the marker says about this sefer, asked once and held. */
@@ -1245,6 +1356,12 @@ export class PaneView {
     // The line was redrawn from scratch, so anything painted on it went with
     // it. Where a highlight now lands is Rust's answer, not this one's — the
     // caller asks again after a correction.
+    //
+    // The same goes for a find's places on it: their offsets were into the
+    // words as they stood, and painted back onto the corrected ones they would
+    // be marks on whatever letters now sit there. This line says nothing until
+    // the question is asked again.
+    this.held?.byId.delete(line.id);
     this.paint();
   }
 
@@ -1330,49 +1447,71 @@ export class PaneView {
   }
 
   /**
-   * Mark **every** place on the lines this pane is holding.
+   * Mark **every** place a find found, on the lines this pane is holding —
+   * and on the ones it comes to hold.
    *
    * The find bar walks one place at a time and there is one of them selected;
    * this is the rest of them, so a reader can see how many there are on the daf
    * in front of them instead of counting pages. Places outside the window are
-   * ignored rather than loaded — the bar's counter already says how many are in
-   * the sefer, and loading four hundred lines to draw a word on the last of
-   * them would move the reader away from where they are standing.
+   * not loaded for the sake of being marked — the count already says how many
+   * there are, and loading four hundred lines to draw a word on the last of
+   * them would move the reader away from where they are standing — but they
+   * are **kept**, and `paint` marks them when the reader scrolls to them.
    *
    * A line is cut where each match is and its text nodes are replaced by the
    * pieces; nothing is moved, so every character keeps the offset a mark, a
-   * link and a correction were anchored against. Idempotent because
-   * [`PaneView.clearHeld`] runs first: painting twice must not nest the marks.
+   * link and a correction were anchored against. Idempotent because the old
+   * marks are lifted first: painting twice must not nest them.
+   *
+   * `at` is the place a bar is standing on, drawn one shade stronger; `null`
+   * where nothing is standing anywhere — a word lit across a page has no
+   * *current* one.
    */
-  markHeld(
-    places: readonly { id: string; from: number; to: number }[],
-    at = 0,
-  ): void {
-    this.clearHeld();
-    const current = places[at];
-    const byId = new Map<string, [number, number][]>();
-    for (const place of places) {
-      const here = byId.get(place.id);
-      if (here) here.push([place.from, place.to]);
-      else byId.set(place.id, [[place.from, place.to]]);
-    }
-    for (const [id, ranges] of byId) {
-      const words = this.body.querySelector<HTMLElement>(
-        `[data-id="${cssEscape(id)}"] .line-text`,
-      );
-      if (!words) continue;
-      cutWords(words, ranges, id === current?.id ? [current.from, current.to] : null);
-    }
+  markHeld(places: readonly Stood[], at: number | null = 0): void {
+    this.liftHeld();
+    this.held = heldBy(places, at);
+    this.paintHeld();
   }
 
-  /** Take the marks [`PaneView.markHeld`] drew back off the page. */
+  /** Take the marks [`PaneView.markHeld`] drew back off the page, and forget
+   * them: lines that load later are not marked either. */
   clearHeld(): void {
-    for (const mark of Array.from(this.body.querySelectorAll("mark.line-hit"))) {
-      mark.replaceWith(...Array.from(mark.childNodes));
-    }
+    this.liftHeld();
+    this.held = null;
+  }
+
+  /** The marks off the page, the places still held. */
+  private liftHeld(): void {
+    const marks = Array.from(this.body.querySelectorAll("mark.line-hit"));
+    if (marks.length === 0) return;
+    for (const mark of marks) mark.replaceWith(...Array.from(mark.childNodes));
     // The cut parents the pieces it made; joining them back is what makes the
     // next paint start from one text node per run rather than from a hundred.
     this.body.normalize();
+  }
+
+  /** The held places, on these rows — or on every drawn line. */
+  private paintHeld(rows?: readonly HTMLElement[]): void {
+    const held = this.held;
+    if (!held) return;
+    const cut = (id: string, row: Element | null): void => {
+      const ranges = held.byId.get(id);
+      const words = row?.querySelector<HTMLElement>(".line-text");
+      if (!ranges || !words) return;
+      cutWords(words, ranges, held.current?.id === id ? held.current.span : null);
+    };
+    if (rows) {
+      // Proportional to the lines an edge added, not to the places held: a
+      // common word is in thousands of them and the edge adds three hundred.
+      for (const row of rows) {
+        const id = row.classList.contains("line") ? row.dataset.id : undefined;
+        if (id !== undefined) cut(id, row);
+      }
+      return;
+    }
+    for (const id of held.byId.keys()) {
+      cut(id, this.body.querySelector(`.line[data-id="${cssEscape(id)}"]`));
+    }
   }
 
   /**
@@ -1580,14 +1719,8 @@ function charRange(words: HTMLElement, from: number, to: number): Range | null {
  * Replace one line's text nodes with the same words, cut at `ranges`.
  *
  * Walked per text node, like [`charRange`], because a line is runs and `<br>`s
- * rather than one string — the ranges are in characters over the whole line and
- * each node holds a window of them. The node's own window is subtracted before
- * [`framedAt`] is asked, so a match that begins in one run and ends in another
- * is cut in both, which is what a phrase across a bold word needs.
- *
- * `current` is the place the bar is standing on, in line characters, and the
- * piece that covers it is drawn one shade stronger — *next* has to be findable
- * without reading the counter.
+ * rather than one string. Which letters of which node are marked is
+ * [`cutRuns`]'s answer; this only puts the pieces where the node was.
  */
 function cutWords(
   words: HTMLElement,
@@ -1595,7 +1728,6 @@ function cutWords(
   current: readonly [number, number] | null,
 ): void {
   const walker = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
-  let seen = 0;
   // `globalThis.Text` and not `Text`: this file imports a `Text` of its own
   // (the wire type of a drawn run), and the one that has `replaceWith` is the
   // document's.
@@ -1606,30 +1738,24 @@ function cutWords(
   // Collected first, then cut: `replaceWith` inside a live walk walks a tree
   // that is changing under it, and the second mark of a line would land on a
   // node the first one has already split.
-  for (const text of texts) {
-    const said = text.textContent ?? "";
-    const characters = [...said].length;
-    const here = ranges
-      .map(([from, to]) => [from - seen, to - seen] as const)
-      .filter(([from, to]) => from < characters && to > 0);
-    const mine = current ? [current[0] - seen, current[1] - seen] : null;
-    seen += characters;
-    if (here.length === 0) continue;
-    const pieces = framedAt(said, here);
-    if (pieces.length <= 1) continue;
-    let cursor = 0;
-    const made = pieces.map((piece) => {
-      const from = cursor;
-      cursor += [...piece.text].length;
-      if (!piece.hit) return document.createTextNode(piece.text);
-      const mark = document.createElement("mark");
-      const standing = mine !== null && from < mine[1] && cursor > mine[0] ? " is-at" : "";
-      mark.className = `line-hit${standing}`;
-      mark.textContent = piece.text;
-      return mark;
-    });
-    text.replaceWith(...made);
-  }
+  const cut = cutRuns(
+    texts.map((text) => text.textContent ?? ""),
+    ranges,
+    current,
+  );
+  texts.forEach((text, i) => {
+    const pieces = cut[i];
+    if (!pieces) return;
+    text.replaceWith(
+      ...pieces.map((piece) => {
+        if (!piece.hit) return document.createTextNode(piece.text);
+        const mark = document.createElement("mark");
+        mark.className = piece.at ? "line-hit is-at" : "line-hit";
+        mark.textContent = piece.text;
+        return mark;
+      }),
+    );
+  });
 }
 
 /** The UTF-16 offset of the `characters`th character of `text`. */

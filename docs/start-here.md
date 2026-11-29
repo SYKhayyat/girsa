@@ -164,6 +164,14 @@ at the top of it — the two printed on the page with the Gemara, in one press.
 The list under it stays in aleph-beis order, which is where you go when you want
 the Taz.
 
+And one about a word: highlight it and press `Ctrl+Shift+A`. The word is lit
+wherever it stands in the sefer you are reading, and a column opens beside the
+page with **every place the shelf says it** — in the order the shelf holds
+them, each with the few words either side, and the count. `בספר הזה` narrows the
+list to the sefer in front of you. This is not the search: nothing is ranked
+and nothing is widened. It is that word itself, however it is pointed, so
+`אמר` does not count `ויאמר` — for near forms, search.
+
 There is no separate box for a mareh makom. Type it into the shelf search —
 `Ctrl+Shift+F`, the same box you searched for words in at step 1, which says so
 in its own placeholder — and it opens rather than searching: `שבת לא.`,

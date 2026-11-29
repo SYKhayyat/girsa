@@ -22,7 +22,7 @@ use girsa_corpus::import::{Segment, SegmentKind};
 use girsa_corpus::segment::{Ordinal, SegmentId};
 use girsa_corpus::work::{Source, Work};
 use girsa_search::bar::Bar;
-use girsa_search::concordance::{concordance, Asking, AT_MOST};
+use girsa_search::concordance::{concordance, one_form, Asking, NotAForm, AT_MOST};
 use girsa_search::facets::Catalogue;
 use girsa_search::index::SearchIndex;
 use girsa_search::scope::Scope;
@@ -302,4 +302,43 @@ fn the_default_bound_is_the_one_this_module_states() {
         .bound(),
         7
     );
+}
+
+#[test]
+fn what_is_not_a_form_says_which_way_it_is_not_one() {
+    // The window looks its sentence up by name, so *nothing was highlighted* and
+    // *that is a phrase* have to arrive as two different things rather than as two
+    // Hebrew sentences somebody would have to read to tell apart.
+    assert_eq!(one_form(""), Err(NotAForm::Nothing));
+    assert_eq!(one_form("  \u{5be} , "), Err(NotAForm::Nothing));
+    assert_eq!(one_form("יתגבר כארי"), Err(NotAForm::Words(2)));
+    // A maqaf is a boundary in the index (W11), so it is one here.
+    assert_eq!(one_form("בית־המקדש"), Err(NotAForm::Words(2)));
+    // …and one word is the form the index holds: pointing off, the final folded.
+    assert_eq!(one_form("כָּאֲרִי"), Ok("כארי".to_string()));
+    assert_eq!(one_form(" שמים, "), Ok("שמימ".to_string()));
+}
+
+#[test]
+fn a_place_carries_the_text_its_marks_are_offsets_into() {
+    // A caller that draws a place needs the words and not a rendering of them:
+    // `shown` has brackets added, and the corpus has brackets of its own.
+    let shelf = shelf();
+    let found = concordance(&shelf.bar, "כארי", Asking::default()).expect("a concordance");
+    assert!(!found.places.is_empty());
+    for place in &found.places {
+        assert_eq!(place.characters, place.text.chars().count());
+        for (from, to) in &place.marks {
+            assert_eq!(
+                place.text.get(*from..*to),
+                Some("כארי"),
+                "{} marks {from}..{to} of {:?}",
+                place.id,
+                place.text
+            );
+        }
+    }
+    // Not on the wire: a program has `shown`, and did not ask for the segments.
+    let sent = serde_json::to_value(&found).expect("an answer serializes");
+    assert!(sent["places"][0].get("text").is_none(), "{sent}");
 }

@@ -473,6 +473,7 @@ the window's table.
 | `read-only` | …failed — the personal layer will not take a write | check permissions on `personal/`, and that a second Girsa is not holding it |
 | `cycle` | a shelf cannot go inside itself | you dropped a shelf onto its own descendant |
 | `nothing-chosen` | nothing is chosen — highlight what you mean first | not a failure |
+| `not-one-word` | that is more than one word — highlight one word, or take the phrase to the search | not a failure: *every place this word is said* (`Ctrl+Shift+A`) counts one word. A phrase has a different count, and `Ctrl+Shift+F` is where it is asked |
 | `already-there` | something is already there — nothing was replaced | a stop, not an error: the write would have destroyed a document you do not have open |
 | `already-working` | the lane is already working — stop it first, or wait for it | one long job at a time |
 | `not-kept` | the arrangement on screen has no name, so there is nowhere to put it back | name the desk first, then sit down at the other one |

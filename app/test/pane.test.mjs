@@ -22,7 +22,7 @@
 // bounded one whatever the bound.
 
 import { check, ok } from "./harness.mjs";
-import { added, byLine, framedAt, grown, nextPlace } from "../.tmp-test/pane.mjs";
+import { added, byLine, cutRuns, framedAt, grown, nextPlace } from "../.tmp-test/pane.mjs";
 
 /** Mishnah Berurah, which is the sefer the audit sat with. */
 const MISHNAH_BERURAH = 17_418;
@@ -251,4 +251,58 @@ export function run() {
     hit("א"),
     rest("בג"),
   ]);
+
+  // --- …on a line that is more than one run (#48) ---------------------------
+  //
+  // A line is not one string. The dibur hamatchil is a run of its own, a quiet
+  // aside is another, and each is a text node holding a window of the line's
+  // characters. `framedAt` was tested on one string and the walk that feeds it
+  // one node at a time was not tested at all, which is where both of these
+  // were: a reader who searched for the word a Rashi opens with saw every
+  // place marked except the ones that were the dibur hamatchil itself.
+  const marked = (text) => ({ text, hit: true, at: false });
+  const plain = (text) => ({ text, hit: false, at: false });
+  check(
+    "a match that is the whole of a run is marked",
+    cutRuns(["ברישא", " תני דערבית"], [[0, 5]], null),
+    [[marked("ברישא")], null],
+  );
+  check(
+    "a line that is nothing but the word is marked",
+    cutRuns(["ברישא"], [[0, 5]], null),
+    [[marked("ברישא")]],
+  );
+  // `מאימתי קו|רין את שמע`: the match is `קורין`, characters 7..12, and the run
+  // boundary falls after its second letter.
+  check(
+    "a match that crosses two runs is marked in both",
+    cutRuns(["מאימתי קו", "רין את שמע"], [[7, 12]], null),
+    [
+      [plain("מאימתי "), marked("קו")],
+      [marked("רין"), plain(" את שמע")],
+    ],
+  );
+  check(
+    "…and across three, the middle one whole",
+    cutRuns(["אב", "גד", "הו"], [[1, 5]], null),
+    [[plain("א"), marked("ב")], [marked("גד")], [marked("ה"), plain("ו")]],
+  );
+  check(
+    "a run no match touches is left exactly as it is",
+    cutRuns(["אבג ", "דהו"], [[0, 3]], null),
+    [[marked("אבג"), plain(" ")], null],
+  );
+  // The place the bar is standing on is one shade stronger, and it is told
+  // apart by where it is on the line rather than by which node it is in.
+  const standing = (text) => ({ text, hit: true, at: true });
+  check(
+    "the bar's own place is the one marked as standing",
+    cutRuns(["אבג דהו ", "אבג"], [[0, 3], [8, 11]], [8, 11]),
+    [[marked("אבג"), plain(" דהו ")], [standing("אבג")]],
+  );
+  check(
+    "…in every run it crosses",
+    cutRuns(["מאימתי קו", "רין"], [[7, 12]], [7, 12]),
+    [[plain("מאימתי "), standing("קו")], [standing("רין")]],
+  );
 }
