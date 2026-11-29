@@ -585,7 +585,7 @@ fn a_rung_whose_count_cannot_be_worked_out_is_named_rather_than_dropped() {
         "expected at least one rung to be refused with a reason"
     );
     for refusal in &offers.refused {
-        assert!(!refusal.why.is_empty());
+        assert!(!refusal.why.said.is_empty());
         assert!(offers.offers.iter().all(|o| o.rung != refusal.rung));
     }
 }

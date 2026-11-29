@@ -248,7 +248,7 @@ pub(crate) fn sefer_find(
                 .collect::<Vec<_>>(),
             None,
         ),
-        Answer::Refused(why) => (Vec::new(), Some(why)),
+        Answer::Refused(why) => (Vec::new(), Some(crate::state::search_said(&why))),
         // A mareh makom typed at a find bar. The bar is *inside one sefer* and
         // a citation is a jump somewhere else, so nothing is found — and the
         // search panel, which is where a citation belongs, is one key away.

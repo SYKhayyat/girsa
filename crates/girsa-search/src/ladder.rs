@@ -839,9 +839,11 @@ pub struct Offer {
 /// Named rather than dropped: a missing chip reads as *there is nothing down
 /// that road*, which is a different statement from *this could not be checked*.
 #[derive(Debug, Clone)]
-pub struct Refusal {
+pub struct Unpriced {
     pub rung: Rung,
-    pub why: String,
+    /// By name as well as in a sentence, for the reader that is not a
+    /// terminal: see [`crate::refusal::Why`].
+    pub why: crate::refusal::Refusal,
 }
 
 /// Everything the ladder has to say about one literal query.
@@ -850,7 +852,7 @@ pub struct Offers {
     /// The rungs worth showing, in ladder order, each with a count above zero.
     pub offers: Vec<Offer>,
     /// The rungs that could not be priced.
-    pub refused: Vec<Refusal>,
+    pub refused: Vec<Unpriced>,
     /// The rungs spec.md §9.6 names that are not built (§9.4).
     pub deferred: Vec<Rung>,
     /// What [`crate::Mode::Mistyped`] would find for these words — **not a
@@ -863,7 +865,7 @@ pub struct Offers {
     /// and taken differently: it sets the mode. `None` when it was not asked,
     /// which is whenever the literal search found something or the reader is
     /// not asking for whole words; `Err` when it could not be counted.
-    pub mistyped: Option<Result<usize, String>>,
+    pub mistyped: Option<Result<usize, crate::refusal::Refusal>>,
 }
 
 impl Offers {

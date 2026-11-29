@@ -380,7 +380,7 @@ one problem twice.
 | 4 `fmt` | run `cargo fmt --all`. **Then read the next paragraph** |
 | 5–6 shell clippy and fmt | `app/src-tauri`, which the first four do not build: `default-members` excludes it. This is where interop breakage shows up |
 | 7 `types` | `tsc --noEmit` in `app/` |
-| 8 `window tests` | `node test/run.mjs` — 24 files |
+| 8 `window tests` | `node test/run.mjs` |
 | 9 `eyes` | a real browser against real CSS. With no browser installed it says so and passes; CI sets `EYES_REQUIRED=1` so that a missing browser is a failure there |
 
 **The one trap in `--from`.** Resuming is honest when step 4 failed and you do not
@@ -501,6 +501,33 @@ the window's table.
 | `not-kept` | the arrangement on screen has no name, so there is nowhere to put it back | name the desk first, then sit down at the other one |
 | `no-clipboard` / `clipboard-refused` | no clipboard is available / the system refused the copy | another application is holding the clipboard. Try again |
 | `will-not-serialize` | the source would not pack — copy again | if it repeats, report the line: this one is ours |
+
+### The search's own
+
+The search engine declines on purpose too, and says what to type instead. Its
+names are `girsa_search::refusal::Why`, not `Code`, because they belong to the
+crate that makes the refusals; the window reads them the same way, and its test
+reads the list off the Rust and fails on a name with no sentence. `girsa-index
+find` prints the engine's own sentence, which has the numbers in it; in the
+window those are on the hover.
+
+| Code | What the window says | What to do |
+|---|---|---|
+| `nothing-asked` | there is nothing to search for — type a word | a chip was set by a sigil and nothing came after it |
+| `too-many-forms` | every form of every one of those words is more searches than can be run | Smart, or a rung, on a long phrase. Fewer words; or stay in the literal mode and take one offer at a time |
+| `too-many-mistakes` | a mistaken letter in each of those words is more searches than can be run | the Mistyped mode on a long phrase. Fewer words, or *anywhere in a segment* instead of a phrase |
+| `too-many-words` | too many words to check in every order | *within N words* tries every ordering. Ask for them one after the other |
+| `too-broad` | those letters match too many different words | a *contains* or *letters* pattern inside a proximity. More letters, or drop the proximity |
+| `too-many-patterns` / `pattern-too-long` | too many patterns at once / the pattern is too long | the regex mode runs sixteen patterns, each matched against every word in the index |
+| `pattern-has-marks` | the index holds words without nikud, so a pointed pattern can never match | take the nikud out of the pattern |
+| `pattern-has-final` | the index folds final letters, so a final letter in a pattern can never match | write `כ` for `ך`, and so on. The hover names the letter |
+| `pattern-anchored` | a pattern is matched against a whole word, so `^` and `$` are already implied | take them off |
+| `pattern-near` | patterns have no *within so many words* | one after the other, or the words mode |
+| `pattern-will-not-compile` | that is not a valid pattern | hover it: the regex compiler's own complaint is there |
+| `not-letters` | that has no gematria — type Hebrew letters only | a gematria is of letters |
+| `needs-a-sefer` | this is read off the text of a sefer and not the index | a dilug or a notarikon. Narrow the scope chip to at most eight seforim |
+| `skip-zero` / `skip-too-long` / `skip-backwards` | the smallest skip is 1 / longer than any sefer / put the smaller one first | fix the skip range on the chip |
+| `no-lexicon` | there is no lexicon of sefer names, so a citation cannot be resolved | `girsa-import` writes `lexicon.tsv`; it has not run on this corpus |
 
 ---
 

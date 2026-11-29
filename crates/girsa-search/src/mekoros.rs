@@ -356,7 +356,7 @@ fn gather(
             as_typed: false,
             not_widened: None,
         }),
-        Answer::Refused(why) => Err(why),
+        Answer::Refused(why) => Err(why.said),
         Answer::Cited(_) => Err("a phrase is not a citation".to_string()),
     }
 }

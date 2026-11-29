@@ -30,7 +30,7 @@ next reader can tell *fixed* from *forgotten*.
 | F12 | A rung that could not be priced never reaches the window | open |
 | F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | fixed, and it was the whole table |
 | F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | fixed, and in the window too |
-| F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | open |
+| F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | fixed |
 
 ---
 
@@ -406,3 +406,28 @@ searches* sentence, in node, gives the line above with the sentence as
 **Resolving test.** `IndexError`'s refusals cross as `trouble::Code`s with
 their numbers, each has a row in `CODED` and in `docs/troubleshooting.md`, and
 `trouble.test.mjs` holds that none of them falls through to `troubleUnknown`.
+
+**Fixed.** A refusal has a name: `girsa_search::refusal::Why`, eighteen of
+them, one for each thing a reader would do differently about, and
+`Answer::Refused` carries a `Refusal { why, said }` where it carried a
+`String`. The sentence is the terminal's, unchanged. The shell puts the name
+in front of it (`state::search_said`) the way `trouble::refuse` does, so it
+crosses the wire the way every other named refusal in this application does
+and through every door at once — `find`, the find bar inside a sefer, and a
+rung, which used to send `IndexError`'s `Display` as a bare `Err`. The window
+has a sentence for each in both languages.
+
+Names and not `trouble::Code`s, as `PostError`'s are not: they belong to the
+crate that makes the refusals, and `girsa-app` does not depend on the search.
+
+**The numbers are still on the hover.** *4032 exact searches (the limit is
+1024)* is the engine's sentence and stays where it was; what moved into the
+reader's line is what to do. A code in front of a sentence carries no fields,
+and none of the eighteen needs one to say its next step — the nearest is the
+dilug's *at most 8 seforim*, which the window says as *one sefer, or a few*.
+
+Tests: `every_refusal_the_bar_writes_has_a_name` reaches sixteen of them by
+typing, on a shelf (not `too-broad`, which wants a real vocabulary, nor
+`no-lexicon`, which wants a shelf without one); `trouble.test.mjs` reads the names off `refusal.rs` and
+wants, for each, a sentence that is not the unknown one and is nobody else's.
+`docs/troubleshooting.md` has the table. **Not seen in the shell.**

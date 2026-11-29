@@ -387,7 +387,7 @@ pub(crate) fn find(
             refused: None,
             landing: Some(landing_row(&landing, shelf.as_deref(), style)),
         },
-        Answer::Refused(why) => FoundPage::refused(&chips, why),
+        Answer::Refused(why) => FoundPage::refused(&chips, crate::state::search_said(&why)),
     })
 }
 
@@ -543,7 +543,7 @@ pub(crate) fn find_rung(
     let found = bar
         .index()
         .search_widened_in(&widened, &chips.scope, paging)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| crate::state::search_said(&e.into()))?;
 
     let state = shared.lock().map_err(|_| State::poisoned())?;
     let pointing = state.session.pointing;

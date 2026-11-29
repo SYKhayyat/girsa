@@ -768,6 +768,79 @@ const WORDS = {
     "לא נבחר כלום — סמן קודם את מה שאתה מתכוון אליו",
     "nothing is chosen — highlight what you mean first",
   ] as Both,
+  // The search engine's own refusals (`girsa_search::refusal::Why`). Each is
+  // the engine declining on purpose and saying what to type instead, and each
+  // was shown as *the action failed* with that advice on a hover, in English.
+  // The advice is the sentence; the engine's numbers stay on the hover.
+  codeNothingAsked: ["אין מה לחפש — הקלד מילה", "there is nothing to search for — type a word"] as Both,
+  codeTooBroad: [
+    "האותיות האלה מתאימות ליותר מדי מילים שונות — הוסף אותיות, או חפש אותן בלי תנאי הקרבה",
+    "those letters match too many different words — add letters, or search for them without the proximity",
+  ] as Both,
+  codeTooManyWords: [
+    "יותר מדי מילים לבדוק בכל סדר — בקש אותן לפי הסדר",
+    "too many words to check in every order — ask for them in order instead",
+  ] as Both,
+  codeTooManyForms: [
+    "כל הצורות של כל המילים האלה הן יותר חיפושים ממה שאפשר להריץ — קצר את השאלה, או בחר הרחבה אחת בכל פעם",
+    "every form of every one of those words is more searches than can be run — shorten the query, or take one widening at a time",
+  ] as Both,
+  codeTooManyMistakes: [
+    "אות שגויה בכל אחת מהמילים האלה היא יותר חיפושים ממה שאפשר להריץ — חפש פחות מילים, או חפש אותן בכל מקום בקטע",
+    "a mistaken letter in each of those words is more searches than can be run — use fewer words, or look for them anywhere in a segment",
+  ] as Both,
+  codeTooManyPatterns: [
+    "יותר מדי תבניות בבת אחת — בקש פחות, או חפש את המילים עצמן",
+    "too many patterns at once — ask for fewer, or search for the words themselves",
+  ] as Both,
+  codePatternTooLong: [
+    "התבנית ארוכה מדי — קצר אותה, או חפש את המילים עצמן",
+    "the pattern is too long — shorten it, or search for the words themselves",
+  ] as Both,
+  codePatternHasMarks: [
+    "המילים במפתח בלי ניקוד, ולכן תבנית מנוקדת לא תמצא דבר — הסר את הניקוד",
+    "the index holds words without nikud, so a pointed pattern can never match — take the nikud out",
+  ] as Both,
+  codePatternHasFinal: [
+    "במפתח אין אותיות סופיות, ולכן אות סופית בתבנית לא תמצא דבר — כתוב את האות הרגילה, כ במקום ך",
+    "the index folds final letters, so a final letter in a pattern can never match — write the ordinary letter, כ for ך",
+  ] as Both,
+  codePatternAnchored: [
+    "תבנית נבדקת כאן מול מילה שלמה, ולכן ^ ו־$ כבר כלולים בה — הסר אותם",
+    "a pattern here is matched against a whole word, so ^ and $ are already implied — take them off",
+  ] as Both,
+  codePatternNear: [
+    "אין לתבניות חיפוש בטווח מילים — בקש אותן בזו אחר זו, או חפש את המילים עצמן",
+    "patterns have no *within so many words* — ask for them one after the other, or search for the words themselves",
+  ] as Both,
+  codePatternWillNotCompile: [
+    "זו אינה תבנית תקינה — מה שחסר בה כתוב בהצבה על ההודעה",
+    "that is not a valid pattern — what is wrong with it is on hovering the message",
+  ] as Both,
+  codeNotLetters: [
+    "אין לזה גימטריא — הקלד אותיות עבריות בלבד",
+    "that has no gematria — type Hebrew letters only",
+  ] as Both,
+  codeNeedsASefer: [
+    "זה נקרא מתוך הטקסט של ספר ולא מן המפתח — צמצם את תחום החיפוש לספר אחד, או לספרים מעטים",
+    "this is read off the text of a sefer and not the index — narrow the scope to one sefer, or to a few",
+  ] as Both,
+  codeSkipTooLong: [
+    "הדילוג ארוך מכל ספר שעל המדף — בחר דילוג קצר יותר",
+    "the skip is longer than any sefer on the shelf — choose a shorter one",
+  ] as Both,
+  codeSkipZero: [
+    "דילוג של אפס אינו מתקדם בטקסט — הדילוג הקטן ביותר הוא 1",
+    "a skip of zero does not move through the text — the smallest skip is 1",
+  ] as Both,
+  codeSkipBackwards: [
+    "טווח הדילוגים הפוך — כתוב את הקטן תחילה",
+    "the skip range runs backwards — put the smaller one first",
+  ] as Both,
+  codeNoLexicon: [
+    "אין רשימה של שמות הספרים, ולכן אי אפשר לפענח מראה מקום — יש להריץ את girsa-import",
+    "there is no lexicon of sefer names, so a citation cannot be resolved — run girsa-import",
+  ] as Both,
   codeNotOneWord: [
     "זו יותר ממילה אחת — סמן מילה אחת, או קח את הביטוי לחיפוש",
     "that is more than one word — highlight one word, or take the phrase to the search",

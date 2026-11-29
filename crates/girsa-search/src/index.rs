@@ -54,7 +54,7 @@ use tantivy::{
 };
 
 use crate::ladder::{
-    Alternative, Form, Offer, Offers, Position, Refusal, Rung, Standing, Widened, Widening,
+    Alternative, Form, Offer, Offers, Position, Rung, Standing, Unpriced, Widened, Widening,
     MOST_EXACT_QUERIES,
 };
 use crate::proximity::{OrderedProximity, Slot};
@@ -1317,9 +1317,9 @@ impl SearchIndex {
                             count,
                             widened,
                         }),
-                        Err(why) => offers.refused.push(Refusal {
+                        Err(why) => offers.refused.push(Unpriced {
                             rung,
-                            why: why.to_string(),
+                            why: why.into(),
                         }),
                     }
                 }

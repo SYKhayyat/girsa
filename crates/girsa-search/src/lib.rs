@@ -36,6 +36,9 @@ pub mod mistyped;
 // The per-gap proximity query. Tantivy's phrase slop is a summed budget, which
 // cannot say *each pair within X words*; this is the query that can.
 pub mod proximity;
+// Why the engine would not answer, by name — so that a reader which is not a
+// terminal can say it in its own words.
+pub mod refusal;
 pub mod regex_mode;
 pub mod scope;
 // One snippet renderer, windowed on the match (B16). There were two, and the

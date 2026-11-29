@@ -569,6 +569,27 @@ pub(crate) fn lane_said(e: std::io::Error) -> String {
     girsa_app::trouble::refuse(Code::ReadOnly, e.to_string())
 }
 
+/// A refusal from the search engine, with its name in front.
+///
+/// The engine declines in a sentence that says what to type instead, and it
+/// names which refusal that is ([`girsa_search::refusal::Why`]). The sentence
+/// alone is what crossed, and a Hebrew window can do one thing with English it
+/// did not write: *the action failed*, and the advice on a hover. Written the
+/// way [`girsa_app::trouble::refuse`] writes one — `too-many-forms: …` — so
+/// that `trouble.ts` reads the name and says it in the reader's language.
+///
+/// Not a [`Code`], for the reason `PostError`'s are not: the names belong to
+/// the crate that makes the refusals, and `girsa-app` does not know the search.
+///
+/// A failure that is nobody's decision keeps its own words, as an
+/// operating-system error does everywhere else in this file.
+pub(crate) fn search_said(refusal: &girsa_search::refusal::Refusal) -> String {
+    match refusal.why.name() {
+        Some(name) => format!("{name}{}{}", girsa_app::trouble::AFTER, refusal.said),
+        None => refusal.said.clone(),
+    }
+}
+
 /// A [`girsa_desk::BufferError`], likewise: a bad name is this codebase's own
 /// refusal and carries a code; an operating-system error keeps its words, which
 /// is how *permission denied* becomes a sentence about permission.
