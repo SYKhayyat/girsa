@@ -15,6 +15,11 @@
 //! segments the list lists, and when a word stands in no place they both say
 //! none.
 //!
+//! **Segments, not marks.** A place in the list is a line, so a line that says
+//! the word twice is one row beside two marks, and this compares the lines.
+//! Nothing here checks the character offsets the page marks at; those are
+//! `girsa_app::inside`'s own tests.
+//!
 //! # Why it is here
 //!
 //! This is the only crate that has both. `girsa-app` does not depend on

@@ -26,7 +26,7 @@ Nothing is retyped, because what gets stored is the **reference**, not a printed
 
 **A library.** Sefaria and Otzaria on one shelf, arranged how you arrange it, offline.
 
-**Search.** Torat Emet, literal, phrase, proximity, and regex search; citation lookup, gematria, roshei teivot, and dilug. Results show matching words highlighted inside the line.
+**Search.** Torat Emet, literal, phrase, proximity, and regex search; citation lookup, gematria, roshei teivot, and dilug. Results show matching words highlighted inside the line. Highlight one word and press `Ctrl+Shift+A` for a different question: the word is lit on the page, and a column lists every place the shelf says that exact word.
 
 **Reading and writing.** Open a mefaresh beside the text, follow links, create personal overlays and notes, and send a source packet to Ksav without retyping its citation.
 

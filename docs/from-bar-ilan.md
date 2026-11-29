@@ -42,6 +42,11 @@ you *"nothing for what you typed; 41 for this related form — apply it?"* and i
 will not apply anything without you clicking. That is honest, and it is not
 morphological analysis.
 
+The same gap is in the one place you might expect to be spared it. Highlight a
+word and press `Ctrl+Shift+A` and Girsa lists every place the shelf says it —
+**that written word**, however it is pointed. `אמר` and `ויאמר` are two lists and
+nothing gathers the forms of a root into one.
+
 **The corpus of shu"t.** Bar Ilan's responsa collection is the reason people buy
 it. Girsa's shelf is thin there, and thin in exactly the places a poseik works.
 

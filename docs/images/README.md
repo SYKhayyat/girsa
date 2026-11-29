@@ -31,7 +31,7 @@ from one engine is not evidence about another.
 
 ## What still cannot be captured this way
 
-Three of the pictures worth having are still missing, and each is missing for a
+Four of the pictures worth having are still missing, and each is missing for a
 reason rather than for want of trying.
 
 **A daf with mefarshim ticked and the `◆` markers in the margin.** The panel
@@ -51,6 +51,12 @@ has all of them.
 **Girsa and Ksav side by side, the same mekor in both, right after
 `Ctrl+Shift+C`.** This is the one picture nothing else in the world can take, and
 it needs two applications running and a person pressing the keys.
+
+**A word lit on the daf with the *every place this word is said* column beside
+it** (`Ctrl+Shift+A`). The browser build refuses all three commands behind it —
+`sefer_word`, `sefer_said` and `concordance` throw in `app/src/api.ts` rather
+than answer from a static file, because each answer depends on the word that was
+highlighted. So this one needs the shell and a search index.
 
 ## Capturing the shell itself
 

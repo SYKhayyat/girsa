@@ -621,6 +621,87 @@ for: the old index was refused rather than read, and rebuilt. It cost time —
 alongside the text — and 3.5 GB on disk, and both are the price of a facet that
 is a count rather than an estimate.
 
+### One word, and every place it is said
+
+*Added 28 November 2026, with #48.*
+
+Not a sixth mode, because it is not a search. **Highlight a word and press
+`Ctrl+Shift+A`** — *כל מקום שהמילה נאמרת* · *Every place this word is said* —
+and two things happen: the word is lit wherever it stands in every sefer on
+screen, and a column opens beside the reading with the count and the places.
+On a terminal it is the same question:
+
+```
+$ girsa-index concordance index corpus כָּאֲרִי
+כָּאֲרִי  —  ב־5 מקומות ב־5 ספרים — לפי ״כארי״
+  מגן אברהם                    יתגבר [כארי] - עיין בזוהר
+                               girsa:magen-avraham/1:1#1
+  משנה ברורה                   יתגבר [כארי] - כלומר שיתגבר על יצרו
+                               girsa:mishnah-berurah/1:1#1
+  …
+$ girsa-index concordance index corpus --in shulchan-arukh/orach-chayim כארי
+כארי  —  במקום אחד בספר אחד
+  שולחן ערוך, אורח חיים        יתגבר [כארי] לעמוד בבוקר לעבודת בוראו
+                               girsa:shulchan-arukh/orach-chayim/1:1#1
+$ girsa-index concordance index corpus כאריי
+כאריי  —  אין בשום ספר
+```
+
+That is the fixture shelf, which is why the numbers are small. #48 records the
+same word on a 5,000,847-segment index: 975 places in 457 seforim in a quarter
+of a second.
+
+**No second store.** The issue asked for a precomputed *form → every place*
+map. The index's term dictionary already is one, so one term read out of it is
+the map; a second copy would be a second thing to keep in step with the
+tokenizer.
+
+**It does not rank, widen or guess.** Every place matched the same form, so a
+score would say one of them matters more. `כאריי` is one letter from five
+places and answers zero: near matches counted as *the places this word is said*
+are a wrong count that looks like a right one, and the ladder is what the search
+is for. Two words are refused by name.
+
+**The page and the list are two programs.** The list reads the index
+(`girsa_search::concordance`). The marks on the page come from
+`girsa_app::inside::said`, which scans the open sefer with the tokenizer the
+index was built by and needs no index — so a fresh install lights the word
+before `girsa-index` has run. The find bar looks *inside* words on purpose; this
+must not, or the page would light `ויאמר` under `אמר` and show marks the list
+does not have. `the_page_and_the_list_say_the_same_places.rs` holds the two to
+each other for every word of every sefer on the fixture shelf — in `girsa-mcp`,
+the only crate that has both sides.
+
+**The word is read off the sefer, not off the page.** The page is a drawing: by
+default it draws `אלקים` where the sefer says `אלהים`, and the index holds what
+the sefer says. So the highlight is taken back to the segment
+(`inside::written_at`) and the word is read there.
+
+What it is narrower than it sounds, as built:
+
+- **A place is a line.** `אור` in Bereshis 1:3 is *one place* in the list and
+  two marks on the page. The test above compares lines, not marks.
+- **The list stops at 500, there is no *more*, and the 500 are not the first
+  500.** The count is always whole. But the bound is taken off the search's
+  pages, which are ranked, and only then put in reading order — so a list that
+  was cut has gaps in it. `--at-most 2` on the five places above lists the first
+  and the fifth. #48's acceptance says *lists every occurrence*, and for a word
+  the shelf says more than 500 times that is not true yet.
+- **The page lights the first 500 places in a sefer** and says nothing when it
+  stops, which is the silence `inside::MOST` was written against.
+- **The seforim are in the order of their slugs**, not the shelf's arrangement,
+  and the sefer in front of the reader is not first.
+- **One written form, not a root** — and the form is the index's, so a word
+  that ends in a final letter is reported back folded: `שמים` is counted
+  *by the form* `שמימ`.
+- **Only the keyboard reaches it.** There is no button and no menu. On a page
+  of a scan it answers *no sefer is open to find in*, which is the find bar's
+  sentence and the wrong one.
+- **It has never been opened in the shell.** The window's own code was run in a
+  browser against a pretend shell (`app/tools/eyes.mjs`); the three commands
+  behind it are type-checked and cross-checked by `tools/commands.mjs`, and no
+  test runs them.
+
 ---
 
 *← [Building it, and checking it](building-and-checking.md) · [The record](../the-record.md) · [The Ksav loop](the-ksav-loop.md) →*
