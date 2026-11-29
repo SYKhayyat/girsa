@@ -42,12 +42,13 @@ you *"nothing for what you typed; 41 for this related form — apply it?"* and i
 will not apply anything without you clicking. That is honest, and it is not
 morphological analysis.
 
-The nearest it comes is a table of endings. In Smart mode `כתב` finds `כתבו`
-and `שכתבתי`, and `ספר` finds `ספרים` and `בספרו`; in the literal mode the same
-endings are an offer on a zero — *other endings*, with its count — that reaches
-`כתבו` and `ספרים`. That is letters put on a word, not grammar: it does not
-reach `נכתב` or `כותב`, it does not know which endings a word takes, and it
-will show you `שבת` under `שב`. The line over the results lists the forms that
+The nearest it comes is three rules about what a word wears: the prefixes in
+front of it, a table of endings behind it, and any `ו` or `י` inside it. In
+Smart mode `כתב` finds `כתבו`, `כותב` and `שכתבתי`, and `כהן` finds `והכוהנים`;
+in the literal mode each of the three is an offer on a zero, with its count.
+That is letters put on a word, not grammar: it does not reach `נכתב` or
+`יכתוב`, it does not know which endings a word takes, and it will show you
+`שבת` under `שב`. The line over the results lists the forms that
 were looked for, and the literal mode is one chip away.
 
 The same gap is in the one place you might expect to be spared it. Highlight a

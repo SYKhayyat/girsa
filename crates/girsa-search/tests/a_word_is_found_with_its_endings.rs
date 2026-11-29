@@ -318,6 +318,18 @@ fn the_two_together_cost_a_phrase_no_more_than_the_prefixes_did() {
     }
 }
 
+#[test]
+fn a_typed_words_own_prefix_and_own_ending_come_off_together() {
+    // `ובספרים` is `ספר` with two prefixes and an ending. Each rung took its
+    // own off and neither took both, so the word itself was never reached.
+    let index = loaded();
+    let typed = Query::new("ובספרים");
+    let prefixes = wide_lines(&index, &Widened::new(typed.clone(), [PREFIXES]));
+    assert_eq!(prefixes, [5], "the prefixes off: ספרים");
+    let both = wide_lines(&index, &Widened::new(typed, [PREFIXES, endings()]));
+    assert_eq!(both, [4, 5, 6], "and with the ending off too: בספר, ספר");
+}
+
 // ---------------------------------------------------------------------------
 // What is marked
 // ---------------------------------------------------------------------------
@@ -345,14 +357,27 @@ fn the_words_the_index_answers_with_are_the_words_the_rule_says() {
     // Two descriptions of one rule: a regex the index runs and a function the
     // highlight asks. If they drift, a hit is marked on a word that did not
     // match, or found with nothing marked. So: one word to a line, every
-    // shape a prefix and an ending can make around three stems — and the
-    // shapes that must not answer — and the lines found have to be exactly
-    // the lines the rule picks.
+    // shape a prefix, a spelling and an ending can make around three stems —
+    // and the shapes that must not answer — and the lines found have to be
+    // exactly the lines the rule picks.
     let fronts = ["", "ו", "ש", "וכש", "וכשה", "והוכש", "נ", "א", "וא"];
     let backs = ["", "ו", "ים", "ותיהם", "תי", "א", "ר", "וו", "ימים"];
     let stems = ["כתב", "בב", "שש"];
+    // The first stem, written fuller: one letter in, two in, two in one
+    // place, and three in one place, which is one too many.
+    let spelt = [
+        "כתב",
+        "כותב",
+        "כתיב",
+        "כיתוב",
+        "כוותב",
+        "כתויב",
+        "כתוויב",
+        "בב",
+        "שש",
+    ];
     let mut words: Vec<String> = Vec::new();
-    for stem in stems {
+    for stem in spelt {
         for front in fronts {
             for back in backs {
                 words.push(format!("{front}{stem}{back}"));
@@ -374,7 +399,15 @@ fn the_words_the_index_answers_with_are_the_words_the_rule_says() {
     index.reload().expect("reloading");
 
     for stem in stems {
-        for rungs in [vec![endings()], vec![PREFIXES, endings()]] {
+        let spellings = Rung::Forms(VariantKind::KtivSwapped);
+        for rungs in [
+            vec![endings()],
+            vec![PREFIXES, endings()],
+            vec![spellings],
+            vec![PREFIXES, spellings],
+            vec![endings(), spellings],
+            vec![PREFIXES, endings(), spellings],
+        ] {
             // The pieces the rungs also ask for — a peeled or stripped stem —
             // are plain words and are the same in both descriptions, so the
             // whole widening is compared, not the one pattern.
@@ -390,7 +423,7 @@ fn the_words_the_index_answers_with_are_the_words_the_rule_says() {
                 said.len(),
                 "{stem} under {rungs:?}: the index found {counted} and the rule says {said:?}"
             );
-            assert!(said.len() > 1, "{stem}: nothing but the word itself");
+            assert!(!said.is_empty(), "{stem}: not even the word itself");
             assert!(said.len() < words.len() / 2, "{stem}: nearly everything");
         }
     }

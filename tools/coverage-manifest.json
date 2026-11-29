@@ -37,6 +37,7 @@
         "crates/girsa-search/tests/a_sefer_that_arrives_later_is_readable.rs",
         "crates/girsa-search/tests/a_typo_you_fixed_is_findable_by_the_word.rs",
         "crates/girsa-search/tests/a_word_and_every_place_it_is_said.rs",
+        "crates/girsa-search/tests/a_word_is_found_in_every_spelling.rs",
         "crates/girsa-search/tests/a_word_is_found_with_its_endings.rs",
         "crates/girsa-search/tests/narrow_on_the_second_try.rs",
         "crates/girsa-search/tests/offered_not_applied.rs",
@@ -505,6 +506,19 @@
       },
       "crate": "girsa-search",
       "why": "#17: `עלינו` really is `על` + `ינו`, and the two-letter words are the particles. Without the floor a reader who typed one inflected preposition is handed every line in Shas that has the preposition."
+    },
+    {
+      "name": "A word of two letters has no spellings and is not one",
+      "source": "crates/girsa-search/src/spellings.rs",
+      "find": "    if letters.len() < LEAST_LETTERS || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "replace": "    if letters.len() < 1 || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "test": {
+        "file": "crates/girsa-search/tests/a_word_is_found_in_every_spelling.rs",
+        "fn": "a_word_of_two_letters_is_never_the_answer_and_never_the_question",
+        "keyword": "a word of two letters was respelled"
+      },
+      "crate": "girsa-search",
+      "why": "#17: `ים` with a letter written in is `יום`. Smart applies the spellings without being asked, and the two-letter words are the commonest on any page — the floor is what stands between a search for a sea and every day in Shas."
     }
   ],
   "uncovered": [

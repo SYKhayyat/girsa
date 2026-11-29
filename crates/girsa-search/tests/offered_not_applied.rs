@@ -541,9 +541,13 @@ fn a_widening_that_would_take_too_many_exact_searches_is_refused() {
     // *anywhere in the segment*, where every position is required separately
     // and there is no cross product to blow up — which is worth knowing: the
     // ceiling is a property of asking for a distance exactly, not of widening.
+    //
+    // Five words, which is 120 orderings. It was three until #17: each
+    // spelling of a word was an alternative of its own then, and three words
+    // six orderings deep were already over. Three and four answer now.
     let index = loaded();
     let widened = Widened::new(
-        Query::new("כהן גדול נכנס").together(Together::Near { words: 3 }),
+        Query::new("כהן גדול נכנס לפני ולפנים").together(Together::Near { words: 3 }),
         Smart::baseline(),
     );
     match index.search_widened(&widened) {
@@ -556,10 +560,17 @@ fn a_widening_that_would_take_too_many_exact_searches_is_refused() {
     // And the same query with the proximity rung on top is answerable, because
     // the shape it widens to has no cross product in it.
     let loosened = Widened::new(
-        Query::new("כהן גדול נכנס").together(Together::Near { words: 3 }),
+        Query::new("כהן גדול נכנס לפני ולפנים").together(Together::Near { words: 3 }),
         Rung::ALL,
     );
     assert!(index.search_widened(&loosened).is_ok());
+
+    // And three words near each other, which this test used to refuse.
+    let three = Widened::new(
+        Query::new("כהן גדול נכנס").together(Together::Near { words: 3 }),
+        Smart::baseline(),
+    );
+    assert!(index.search_widened(&three).is_ok());
 }
 
 #[test]
@@ -567,8 +578,8 @@ fn a_rung_whose_count_cannot_be_worked_out_is_named_rather_than_dropped() {
     // An offer that cannot be computed must not simply be absent: the reader
     // would read the missing chip as "there is nothing down that road".
     let index = loaded();
-    let offers =
-        index.offers(&Query::new("כהן גדול נכנס לפני").together(Together::Near { words: 3 }));
+    let offers = index
+        .offers(&Query::new("כהן גדול נכנס לפני ולפנים").together(Together::Near { words: 3 }));
     assert!(
         !offers.refused.is_empty(),
         "expected at least one rung to be refused with a reason"
@@ -619,7 +630,7 @@ fn contains_and_letters_are_not_widened_in_a_direction_they_already_go() {
             for alternative in &position.alternatives {
                 for form in &alternative.forms {
                     assert!(
-                        !matches!(form.rule, Rule::Prefixed(_)),
+                        !matches!(form.rule, Rule::Shaped(..)),
                         "{matching:?} was widened towards prefixes it already reaches"
                     );
                 }
@@ -634,5 +645,5 @@ fn contains_and_letters_are_not_widened_in_a_direction_they_already_go() {
     assert!(widening.positions.iter().any(|position| position
         .alternatives
         .iter()
-        .any(|a| a.forms.iter().any(|f| matches!(f.rule, Rule::Prefixed(_))))));
+        .any(|a| a.forms.iter().any(|f| matches!(f.rule, Rule::Shaped(..))))));
 }

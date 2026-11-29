@@ -18,8 +18,8 @@ next reader can tell *fixed* from *forgotten*.
 |---|---|---|
 | F1 | In the window a Smart search says *the action failed* where its count belongs | open |
 | F2 | `girsa-index`'s usage text left `skeleton` out of the rungs it lists | fixed, `d26ef19` |
-| F3 | Smart refuses every phrase of four words | open |
-| F4 | No two rungs meet on one word | open |
+| F3 | Smart refuses every phrase of four words | fixed, with #17's spellings |
+| F4 | No two rungs meet on one word | fixed for the three that are put on a word |
 | F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | open |
 | F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | open |
 | F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | open |
@@ -88,6 +88,14 @@ nothing says a four-word phrase should answer.
 The way there is fewer alternatives, not a higher ceiling: the forms of one
 word that are one pattern can be one alternative.
 
+**Fixed.** `girsa_search::spellings` is the whole spelling rule as one pattern,
+and it shares one alternative with the prefixes and the endings
+(`Rule::Shaped`). A word under Smart is three or four alternatives.
+`smart_mode_answers_a_phrase_of_four_words` in
+`a_word_is_found_in_every_spelling.rs`; the CLI line above answers. The
+ceiling is still there — eight words are 11,664 — and two tests that used a
+three- and a four-word example to reach it use five now.
+
 ## F4 · No two rungs meet on one word
 
 **Claim.** Smart applies every form rung and reaches each rung's forms
@@ -103,6 +111,14 @@ one exception (`Rule::Affixed`).
 and spellings rungs says yes to `הכהנ` and `כוהנ`, no to `הכוהנ`.
 
 **Resolving test.** One line holding `והכוהנים` is found by Smart from `כהן`.
+
+**Fixed for prefixes, endings and spellings**, which are the three rungs that
+say what is put on or in the typed word: `Rule::Shaped`, and
+`a_prefix_a_fuller_spelling_and_an_ending_are_reached_on_one_word`. A typed
+word's own prefix and own ending come off together too. **Still open, on
+purpose:** what is taken off is not then widened (`הכהן` reaches `כהן`, not
+`כוהנים`), because a peeled stem is a guess; and gershayim and abbreviations
+do not combine with anything.
 
 ## F5 · `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology
 

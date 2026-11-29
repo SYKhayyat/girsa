@@ -39,6 +39,9 @@ pub mod scope;
 // wrong one answered *where is this from*.
 pub mod smart;
 pub mod snippet;
+// Full and lean spelling as one pattern (#17): every `ו` and `י` inside a word
+// at once, where `girsa-hebrew`'s rung moves one.
+pub mod spellings;
 pub mod tokenizer;
 pub mod torat_emet;
 

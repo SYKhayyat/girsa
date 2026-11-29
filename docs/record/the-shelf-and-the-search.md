@@ -621,7 +621,7 @@ for: the old index was refused rather than read, and rebuilt. It cost time —
 alongside the text — and 3.5 GB on disk, and both are the price of a facet that
 is a count rather than an estimate.
 
-### A word, and the endings it takes
+### A word, and what it wears
 
 *Added 28 November 2026, with #17.*
 
@@ -638,25 +638,26 @@ searched for: the words דבר, anywhere in a segment
   [other endings — 1]   --rung endings
 
 $ girsa-index find index corpus --smart אמר
-searched for: אמר (or …אמר…, אומר, אימר, אמור, אמיר, אמר with gershayim), anywhere in a segment — other forms, other endings, other spellings, without gershayim, expand abbreviations
-4 results — 2 match other forms (other forms, other endings, other spellings, without gershayim, expand abbreviations)
+searched for: אמר (or …אמר… in any spelling, אמר with gershayim), anywhere in a segment — other forms, other endings, other spellings, without gershayim, expand abbreviations
+6 results — 4 match other forms (other forms, other endings, other spellings, without gershayim, expand abbreviations)
   [אמר] יצחק בן יהודה אברבנאל
   [אָמַר] רַבִּי אֱלִיעֶזֶר שָׁלֹשׁ מִשְׁמָרוֹת הָוֵי הַלַּיְלָה
-  בראשית ברא - אין המקרא הזה [אומר] אלא דרשני
   יָצְאָה בַּת קוֹל [וְאָמְרָה] מַה לָּכֶם אֵצֶל רַבִּי אֱלִיעֶזֶר
+  וַחֲכָמִים [אוֹמְרִים] עַד חֲצוֹת
+  בראשית - יש [אומרים] כי בי"ת בראשית משרת
 ```
 
-The one offered is `דִּבְרֵי`. The last line of the second is the one that could
-not be reached before: a prefix and an ending on one word.
+The one offered is `דִּבְרֵי`. Before this the second answered two.
 
-**It is a table, and it is not morphology.** `girsa_search::endings::ENDINGS`
-is a closed list written out from the paradigms — number and gender, whose,
-who did it, and the Gemara's own — and the index is asked for *the typed word,
-whole, followed by one of them*. It does not know that `כתב` is a verb or that
-the `ת` of `שבת` belongs to the word, so `שב` with endings shows `שבת`, the way
-`משה` with its prefixes peeled shows `שה`. §9.4's ruling stands and the root
-rung is still named and not built. Otzaria ships an expansion table for this
-and it was not read; the licence on it is personal-use.
+**The endings are a table, and it is not morphology.**
+`girsa_search::endings::ENDINGS` is a closed list written out from the
+paradigms — number and gender, whose, who did it, and the Gemara's own — and
+the index is asked for *the typed word, whole, followed by one of them*. It
+does not know that `כתב` is a verb or that the `ת` of `שבת` belongs to the
+word, so `שב` with endings shows `שבת`, the way `משה` with its prefixes peeled
+shows `שה`. §9.4's ruling stands and the root rung is still named and not
+built. Otzaria ships an expansion table for this and it was not read; the
+licence on it is personal-use.
 
 **Three floors, because Smart applies this without being asked.** The word in
 front of an ending is the whole typed word, so `חי` does not match inside
@@ -667,41 +668,67 @@ taking an ending off is at least three letters, because `עלינו` really is `
 + `ינו` and the two-letter words are the particles. The last two each have a
 row in the mutation table.
 
-**Where the prefixes and the endings are both applied they are one
-alternative**, `…אמר…` above: the word behind prefixes, in front of an ending,
-or both. Two alternatives would have reached `בספר` and `ספרו` and missed
-`בספרו`. And each alternative at a position multiplies the exact searches a
-phrase costs — three ordinary words under Smart were already worth 576 of the
-1,024 allowed — so a rung that added one to every word would have turned
-phrases that answered into refusals. As built it adds none, except for a typed
-word that itself ends in an ending.
+**The spellings are one rule now, and it was one letter.** `girsa_hebrew`'s
+rung puts one `ו` or `י` in, or takes one out, and each result is a word of its
+own: `דבר` reached `דיבר` and never `דיבור`, `קידושין` never reached `קדשין`.
+`girsa_search::spellings` says the whole of it — *between the first letter and
+the last, any `ו` or `י` the word has may be left out, and where two letters
+meet one more may be written in* — as one pattern. It will not turn one into
+the other (`עיר` is not `עור`), and it will not make or take a word of two
+letters: `יום` used to reach `ים`, and in a mode that applies the rung unasked
+that was every sea on the shelf under a search for a day. That floor is the
+one place the new rule is narrower than the old, and it has a mutation row.
+Under *contains* the same pattern is looked for inside a word; under *letters*
+the typed word's own `ו` and `י` stop being required, which is all that
+operator had left to give.
+
+**The three meet on one word.** A word wears its prefixes, its spelling and
+its ending at once — `אוֹמְרִים` above is `אמר` with two of them, and
+`והכוהנים` is `כהן` with all three. So where more than one of those rungs is
+applied they are **one** alternative, `…אמר… in any spelling`, and not three
+that each stop short. A typed word's own prefix and own ending come off
+together as well: `ובספרים` reaches `ספר`.
+
+**And that is what made a phrase askable.** Every alternative at a position
+multiplies the exact searches a phrase costs, and the ceiling is 1,024. With
+each spelling an alternative of its own, a word of four letters was eight of
+them; three words under Smart were 576, and four were refused whatever they
+were:
+
+```
+$ girsa-index find index corpus --smart --phrase "אמר רבי אליעזר שלש"
+widening those words into all their forms would take 4032 exact searches (the limit is 1024) — narrow the query, or take one rung at a time
+```
+
+A word is three or four alternatives now — itself, one pattern, its
+gershayim, and whatever was taken off it — and that phrase answers. Eight
+words are still over, and say so.
 
 What it is narrower than it sounds:
 
-- **Not a root.** `נכתב` and `כותב` are not reached from `כתב`: one has a
-  letter in front that is not a prefix and the other a letter inside.
-- **A typed word's own prefix and own ending are each taken off, not both.**
-  `ובספרים` reaches `ספרים` and `ובספר`, and not `ספר`.
-- **No other two rungs meet on one word.** `כהן` reaches `הכהן` and `כוהן` and
-  not `הכוהן`. That was so before this and is still so.
-- **Under *contains* and *letters* an ending is not put on**, because those
-  already reach it; only the taking-off half applies there.
+- **Not a root.** `כותב` and `כתבו` are reached from `כתב`; `נכתב` and
+  `יכתוב` are not, because the letter in front is not one of the eight
+  prefixes.
+- **What is taken off a typed word is asked for as it stands.** `הכהן` reaches
+  `כהן` and not `כוהנים`: a peeled stem is a guess — `משה` is not `מ` + `שה` —
+  and putting prefixes and endings back on a guess compounds it.
+- **The first and the last letter are never respelled**, so `אמר` does not
+  reach `יאמר`. Issue #17's own example asks for that; a leading `י` there is a
+  tense, not a spelling.
+- **Without nikud a consonant cannot be told from a vowel letter**, so `מצוה`
+  reaches `מצה`. It always did.
 - **In the window, a Smart search names the rungs and does not give the
   count.** The line over the results is the engine's own description, in
-  English, and *other endings* is in it. The sentence with the number — so
-  many results, so many from other forms — is handed to the function that
-  words refusals, which does not know it and prints *the action failed*. That
-  is so for every rung and was so before this one; the offer chip on a zero
-  is unaffected and has Hebrew (`עם סיומות אחרות`).
+  English. The sentence with the number — so many results, so many from other
+  forms — is handed to the function that words refusals, which does not know
+  it and prints *the action failed* (FINDINGS.md F1, F9). The offer chip on a
+  zero is unaffected and has Hebrew (`עם סיומות אחרות`).
 - **Measured on the test shelf only.** No corpus was on the machine this was
-  built on, so how many more hits Smart returns on the real shelf, and what the
-  wider pattern costs in time there, are not known.
+  built on, so how many more hits Smart returns on the real shelf, and what
+  the wider pattern costs in time there, are not known.
 
-Two parts of #17 are not built. Its *every `י` and `ו` optional* asks more of
-the spellings rung than one letter at a time, and nothing here changes that
-rung. And its typing-mistake search is specified as a mode of its own — a
-sixth, where spec.md §9.3 and §16 say five — which is a ruling and not a
-patch.
+One part of #17 is not built: its typing-mistake search is specified as a mode
+of its own — a sixth, where spec.md §9.3 and §16 say five.
 
 ### One word, and every place it is said
 

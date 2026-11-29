@@ -633,8 +633,18 @@ it is bounded structurally, as the prefixes are: the ending goes on the whole
 typed word and nothing goes in front (`חי` is not inside `אחיו`), an ending of
 one letter is put on but never taken off (`שלום` is not `שלו`), and what is left
 after taking one off is never under three letters (`עלינו` is not every `על`).
-Smart applies it, and where the prefixes are applied with it the two are one
-alternative, so `בספרו` answers `ספר`.
+Smart applies it.
+
+And the **spellings** are every `ו` and `י` inside a word at once, not one:
+between the first letter and the last, any the word has may be left out and
+one more may be written in where two letters meet, so `דבר` reaches `דיבור` and
+`קידושין` reaches `קדשין`. One is never turned into the other (`עיר` is not
+`עור`), and a word of two letters is neither asked for nor asked from (`יום` is
+not `ים`).
+
+A word wears its prefixes, its spelling and its ending together, so where more
+than one of those three rungs is applied they are a single alternative:
+`והכוהנים` answers `כהן`.
 
 **The rule underneath both columns: the engine never changes your query without
 you knowing.** Auto-applying is acceptable in Smart because widening is the mode's

@@ -73,28 +73,30 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   through `normalize`, so a nikud edit costs no name.
 
 ## Phase 3 — Search quality Highs/Mediums
-- [~] #17 a word and the endings it takes. **The endings rung landed**
+- [~] #17 a word and what it wears. **The endings rung landed**
   (`girsa_search::endings`, `Rung::Endings`, `--rung endings`, the window's
   chip): `כתב` reaches `כתבו`, `ספר` reaches `ספרים`, a typed `ספרים` reaches
   `ספר`. Offered on a zero in the literal mode with its count; applied by
   Smart, announced, undone by the literal query. A closed table and three
   floors, not morphology (§9.4 stands, the root rung is still deferred): the
   word is whole, an ending of one letter is never taken off, and what is left
-  is never under three letters — the last two each a mutation row. Where the
-  prefixes are applied too they are one alternative, so `בספרו` answers `ספר`
-  and a phrase costs no more exact searches than it did.
-  **Not done, and each needs something**: the typing-mistake search is asked
-  for as a sixth mode, which changes §9.3 and §16 decision 6 — STOP AND ASK;
-  *every י and ו optional* (the spellings rung moves one letter at a time) is
-  buildable and unbuilt; and the rung has been run on the test shelf only —
-  its cost and its noise on the real one are unmeasured.
+  is never under three letters — the last two each a mutation row.
+  **The spellings are every `ו` and `י` at once** (`girsa_search::spellings`):
+  `דבר` reaches `דיבור`, `קידושין` reaches `קדשין`, a `ו` is never a `י`, and a
+  word of two letters is neither end of it — which is narrower than the
+  one-letter rung was, on purpose (`יום` reached `ים`).
+  **Prefixes, spelling and ending meet on one word** (`Rule::Shaped`):
+  `והכוהנים` answers `כהן`. One alternative where there were eight, so a Smart
+  phrase of four words answers where it was refused (F3, F4).
+  **Not done**: the typing-mistake search is asked for as a sixth mode, which
+  changes §9.3 and §16 decision 6; and all of it has been run on the test
+  shelf only — its cost and its noise on the real one are unmeasured.
 - [ ] #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.
 - [ ] Found and not filed (`gh` was signed out; each is written up in
   `FINDINGS.md` with its evidence and the test that would settle it):
   F1 a Smart search in the window says *the action failed* where its count
-  belongs, F9 and its header is the engine's English; F3 Smart refuses every
-  phrase of four words; F4 no two rungs meet on one word; F6 the find bar
-  cannot land on a shem under the default `Shemos`.
+  belongs, F9 and its header is the engine's English; F6 the find bar cannot
+  land on a shem under the default `Shemos`. (F3 and F4 went with #17.)
 - [x] #2 search recall/pagination/identity bundle, #3 stale races/blocking, #7
   validation consistency — all three closed 2026-08-27; the audit's successors
   live in this plan (`#59`–`#62`).
