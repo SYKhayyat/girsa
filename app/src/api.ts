@@ -2027,9 +2027,29 @@ export interface PlaceRow {
   work: string;
 }
 
+/** What a search did beyond finding its hits — `girsa_search::bar::Note`.
+ *
+ * The kind, the numbers and the names, and **not a sentence**: it was one, in
+ * English, and the panel gave it to `trouble()` — the only thing it had for a
+ * string from the engine — which worded every Smart search as a failure. What
+ * it says is `noteSaid` in `chips.ts`. */
+export type Note =
+  /** Smart looked for other forms: `total` found, `exact` of them the words
+   * as typed, by these rungs (`Rung::name`). `tried` is what a zero tried. */
+  | { what: "widened"; exact: number; total: number; rungs: string[]; tried: string[] }
+  /** The Mistyped mode: `total` found, `exact` of them the words as typed.
+   * `forgave` is false when no word was long enough to forgive anything in. */
+  | { what: "mistyped"; exact: number; total: number; forgave: boolean }
+  /** The words of the corpus an instrument reached; `named` is the first few. */
+  | { what: "words"; count: number; named: string[] }
+  /** Read off the text of this many seforim, not off the index. */
+  | { what: "read_through"; seforim: number }
+  /** One rung, applied by a click on its offer. */
+  | { what: "rung"; rung: string };
+
 export interface Found {
   header: string;
-  note: string | null;
+  note: Note | null;
   hits: Hit[];
   total: number;
   page: number;
@@ -2037,6 +2057,9 @@ export interface Found {
   facets: Facets | null;
   chips: Chip[];
   offers: Offer[];
+  /** How many the Mistyped mode would find for these words, on a literal zero.
+   * Beside the ladder and not a rung: taking it sets the mode chip. */
+  mistyped: number | null;
   /** A refusal is an answer and it says why — never a shorter list of results
    * with nothing attached. */
   refused: string | null;
@@ -2638,6 +2661,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         facets: null,
         chips: [],
         offers: [],
+        mistyped: null,
         refused:
           say("browserSearch"),
         landing: null,

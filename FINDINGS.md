@@ -1,0 +1,354 @@
+# Findings — seen while working, and not filed
+
+Things found in this tree on the way to something else. They are here because
+`gh` was signed out on the machine they were found on, so none of them could be
+opened as an issue, and a finding that lives only in a session's report is lost
+when the session ends.
+
+Each one follows the issue contract in [`AI_ISSUE_ROUTING.md`](AI_ISSUE_ROUTING.md)
+§4: the claim, where the evidence is, how it was established, and the test that
+would settle it. **How it was established matters** — *run* and *read off the
+code* are different strengths of claim, and each entry says which.
+
+When one is filed, put the issue number on its heading and its line in
+[`PLAN.md`](PLAN.md). When one is fixed, it stays here with the commit, so the
+next reader can tell *fixed* from *forgotten*.
+
+| | Finding | State |
+|---|---|---|
+| F1 | In the window a Smart search, a gematria and a scan each say *the action failed* | fixed, `e3c9468` |
+| F2 | `girsa-index`'s usage text left `skeleton` out of the rungs it lists | fixed, `d26ef19` |
+| F3 | Smart refuses every phrase of four words | fixed, `df91878` |
+| F4 | No two rungs meet on one word | fixed for the three that are put on a word, `df91878` |
+| F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | rewritten, `2cc1cde`; still not held by anything |
+| F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | open |
+| F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | open |
+| F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | open |
+| F9 | In the window the header of every mode but the literal one is the engine's English | fixed for Smart and Mistyped, `e3c9468`; open for Regex, Citation, Instruments |
+| F10 | `girsa-index build` refuses a personal root that holds no work index | seen, not investigated |
+| F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, `2cc1cde` |
+| F12 | A rung that could not be priced never reaches the window | open |
+| F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | open |
+| F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | open |
+| F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | open |
+
+---
+
+## F1 · In the window a Smart search, a gematria and a scan each say *the action failed*
+
+**Claim.** After every Smart search the line under the header reads
+`הפעולה נכשלה · פרטים בהצבה על ההודעה`, and the sentence spec.md §9.4 promises —
+*"43 results — 12 match other forms of כתב"* — is never shown. There is also no
+*[exact form only]* control on a Smart result; the undo is the mode chip.
+
+**Evidence.** `girsa_search::bar::Bar::smartly` puts `Answered::announcement()`
+in `Answer::Segments.note`. The shell's `find` (`app/src-tauri/src/commands/search.rs`)
+copies it to `FoundPage.note` unchanged. `SearchPanel.drawHead` in
+`app/src/search.ts` sets `note.textContent = trouble(found.note).said`, and
+`trouble()` words *refusals*: a string with no code in front of a colon and no
+known family falls through to `troubleUnknown`. The rung path beside it is
+right — `find_rung` sends a coded `Code::RungApplied`.
+
+**How established.** Run, one level down: `trouble("4 results — 2 match other
+forms (other forms, other endings)").said` evaluated in node gives the sentence
+above. Not seen in a running window — this machine cannot open one.
+
+**Resolving test.** The count is data on the wire (how many the literal query
+found, how many the widened one did, which rungs), a window test composes the
+sentence from it in both languages, and an `eyes` check draws a Smart result
+and reads the line.
+
+**Wider than first written.** The same field carries two more sentences and
+both went the same way: an instrument's *"14 words of the corpus: …"* and a
+scan's *"read through 1 sefer of text, not the index"*. Three producers in
+`bar.rs`, one consumer, all three drawn as a failure.
+
+**Fixed.** `girsa_search::bar::Note` is what happened — `widened` with `exact`,
+`total` and the rungs by name, `words`, `read_through`, `rung` — and the
+sentence is `noteSaid` in `app/src/chips.ts`, out of `say.ts`. A Smart result
+that the other forms added to has *[exact form only]* beside the line, which
+sets the mode chip to the literal one. `Note::said` is the terminal's sentence,
+unchanged, and MCP still gets that. `trouble::Code::RungApplied`, which was a
+note travelling as a refusal so that `trouble()` would know it, is gone.
+Tests: four in `the_other_three_modes.rs` (three failed before), the note
+cases in `chips.test.mjs`, and six `eyes` checks that draw `SearchView` over a
+pretend shell — all six go red with the old `search.ts` put back. **Not seen
+in the shell**: this machine cannot open the window.
+
+## F2 · `girsa-index`'s usage text left `skeleton` out of the rungs it lists
+
+**Claim.** `girsa-index` with no arguments listed `prefixes · spellings ·
+gershayim · abbreviations · proximity` under `--rung`, while the error for an
+unknown rung listed six, `skeleton` among them.
+
+**Fixed** in `d26ef19`, in the line that was being edited to add `endings`.
+The two lists are still two strings; nothing holds them to `Rung::ALL`.
+
+## F3 · Smart refuses every phrase of four words
+
+**Claim.** A Smart search for four words *one after the other* is refused with
+`TooManyForms`, whatever the words are. Three words are near the ceiling and
+some are over it.
+
+**Evidence.** Every alternative at a position multiplies the exact searches a
+phrase costs (`index.rs` `combination_count`, ceiling `MOST_EXACT_QUERIES` =
+1,024). The spellings rung alone gives a word of four letters six or seven
+alternatives — one per `ו` or `י` that could be put in or taken out — so a
+position under `Smart::baseline()` is worth about eight, and 8⁴ = 4,096.
+
+**How established.** Run, on the 28-work test shelf at `f534066`:
+
+```
+$ girsa-index find index corpus --smart --phrase "אמר רבי אליעזר שלש"
+widening those words into all their forms would take 4032 exact searches (the limit is 1024) — narrow the query, or take one rung at a time
+```
+
+`offered_not_applied.rs` has the three-word *near* case as an expected refusal;
+nothing says a four-word phrase should answer.
+
+**Resolving test.** A four-word phrase that is on the shelf is found by Smart.
+The way there is fewer alternatives, not a higher ceiling: the forms of one
+word that are one pattern can be one alternative.
+
+**Fixed.** `girsa_search::spellings` is the whole spelling rule as one pattern,
+and it shares one alternative with the prefixes and the endings
+(`Rule::Shaped`). A word under Smart is three or four alternatives.
+`smart_mode_answers_a_phrase_of_four_words` in
+`a_word_is_found_in_every_spelling.rs`; the CLI line above answers. The
+ceiling is still there — eight words are 11,664 — and two tests that used a
+three- and a four-word example to reach it use five now.
+
+## F4 · No two rungs meet on one word
+
+**Claim.** Smart applies every form rung and reaches each rung's forms
+separately. A word that needs two of them is missed: `כהן` reaches `הכהן` and
+`כוהן` and not `הכוהן`. A reader cannot predict that from a header that says
+*other forms, other spellings*.
+
+**Evidence.** `ladder.rs` `Widened::position` pushes each rung's alternatives
+from the typed word only. Since `d26ef19` the prefixes and the endings are the
+one exception (`Rule::Affixed`).
+
+**How established.** Run: `Widening::matches_word` over `כהן` with the prefix
+and spellings rungs says yes to `הכהנ` and `כוהנ`, no to `הכוהנ`.
+
+**Resolving test.** One line holding `והכוהנים` is found by Smart from `כהן`.
+
+**Fixed for prefixes, endings and spellings**, which are the three rungs that
+say what is put on or in the typed word: `Rule::Shaped`, and
+`a_prefix_a_fuller_spelling_and_an_ending_are_reached_on_one_word`. A typed
+word's own prefix and own ending come off together too. **Still open, on
+purpose:** what is taken off is not then widened (`הכהן` reaches `כהן`, not
+`כוהנים`), because a peeled stem is a guess; and gershayim and abbreviations
+do not combine with anything.
+
+## F5 · `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology
+
+**Claim.** The table under *Five modes* has the rows Torat Emet, `--contains`,
+`--phrase`, `--near N`, `--regex`. Three of those are chips, not modes; Smart,
+Citation and Instruments are missing from it; and the first row says the
+default mode is *"Hebrew morphology — `קדש` finds `קידוש`"*, which is the
+`--letters` operator and the opposite of what the literal mode promises.
+
+**Evidence.** `docs/architecture.md` §7 against `girsa_search::Mode` and
+spec.md §9.3. `girsa-index find index corpus קדש` asks for the word `קדש`.
+
+**How established.** Read. The mode count in spec.md is a marked, recounted
+number; this table is prose and nothing recounts it.
+
+**Resolving test.** The table's first column is `Mode`'s variants, held the way
+spec.md §9.3's count is.
+
+**Rewritten** in `2cc1cde`, when a sixth mode made the heading wrong as well
+as the rows: the table is the six modes with their flags, and the three
+operators are described under it as chips. **The resolving test was not
+written**, so the table is right today by hand and by nothing else —
+`docs/architecture.md` is not one of the pages whose numbers are recounted,
+and the page now avoids stating a count.
+
+## F6 · The find bar cannot land on a shem under the default `Shemos::Changed`
+
+**Claim.** `Ctrl+F` for a shem finds the segments and lands on nothing: the
+page draws `אלקים`, the engine's word is `אלהים`, and the places are looked
+for in the drawn text.
+
+**Evidence.** `girsa_app::inside::where_marked` folds
+`shemos::written(&segment.text, shemos)` and searches it for the engine's
+words. `inside::said`, written for the concordance, scans the text as written
+and does not have the defect.
+
+**How established.** Read off the code in an earlier session, in the sibling
+checkout; the function is unchanged here. Not reproduced in a test.
+
+**Resolving test.** `where_marked` over a fixture segment holding a shem
+returns one place under `Shemos::Changed`.
+
+## F7 · `tools/readme-numbers.sh` writes padded numbers on macOS
+
+**Claim.** Run on macOS it rewrites the marked numbers as `**      15**`,
+because BSD `wc -l` pads its output with spaces and the script uses it bare.
+
+**Evidence.** `tools/readme-numbers.sh`, every `"$(… | wc -l)"`.
+
+**How established.** Run, in an earlier session: it rewrote README.md,
+docs/tools.md and spec.md with padded numbers and the change had to be
+reverted by hand.
+
+**Resolving test.** The script's output for one marker has no space in it,
+asserted on the machine the test runs on.
+
+## F8 · The window's tree-walking test fails in a checkout that has `.ink/` worktrees
+
+**Claim.** `app/test/prohibitions.test.mjs` — *nothing spells the sibling
+application* — walks the repository and meets a second copy of every file
+under `.ink/worktrees.noindex/`, so it fails in any checkout an Ink session has
+made a worktree in. The gate is only green on a clean copy.
+
+**Evidence.** The test's `SKIP` set names `target`, `node_modules`, `.git`,
+`dist`, `.tmp-test`, `corpus` and not `.ink`. `.gitignore` does not name it
+either.
+
+**How established.** Run, in this checkout at `2cc1cde`: 714 pass, 1 fail,
+and the failure lists the three test files under each of five worktrees; 715
+pass in a clone of it with no `.ink/`.
+
+**Resolving test.** The walk skips what git ignores, and `.ink/` is ignored.
+
+## F9 · In the window the header of every mode but the literal one is the engine's English
+
+**Claim.** The first line over a Smart result is
+`אמר (or …אמר…, אומר, …), anywhere in a segment — other forms, other endings, …`
+in a Hebrew window. The literal mode's header was moved into the window's own
+words for exactly this reason; Smart's was left.
+
+**Evidence.** `SearchPanel.whatWasAsked` in `app/src/search.ts`:
+`if (mode !== "ToratEmet") return found.header`. The header is
+`Widening::describe()`.
+
+**How established.** Read.
+
+**Resolving test.** With F1: the rungs cross the wire by name, the window has a
+word for each already (`RUNG_WORDS`), and the header is composed from them.
+
+**Fixed for Smart**, with F1: the header is the literal mode's three facts and
+the mode's own name, and what was widened is the note under it. **Open for the
+other three.** Regex, Citation and Instruments still show `found.header` —
+`regex_mode::Query::describe`, `Landing::describe`, `Instrument::describe` —
+which are English sentences with the reader's words inside them
+(*"words that come to 611"*, *"… under atbash"*). Each needs its own data on
+the wire the way `Note` now is, and none was touched.
+
+## F10 · `girsa-index build` refuses a personal root that holds no work index
+
+**Claim.** `girsa-index build <index> <corpus> <personal>` stops with *cannot
+read …/personal's work index — has girsa-import run?* when the personal root
+has no seforim of its own in it.
+
+**How established.** Run once, against the personal directory a test fixture
+leaves behind. **Not investigated**: whether a fresh install's personal layer
+looks like that directory is not known, and if it does not this is a fixture's
+shape and not a defect.
+
+**Resolving test.** A build over a corpus and an empty personal layer either
+succeeds or the documented shelf steps create what it needs first.
+
+## F11 · `girsa-index find` printed a bare zero when the ladder had nothing to offer
+
+**Claim.** On a literal zero where no rung would find anything, the terminal
+printed the count and stopped. The sentence for that case — *nothing on the
+ladder would find it either* — and the line saying the root rung is not built
+were both in `ladder()`, and `ladder()` was only called `if !offers.is_empty()`.
+
+**How established.** Run: `girsa-index find index corpus אליעסר` on the test
+shelf printed `0 in 65 segments · showing 0` and nothing after it.
+
+**Fixed.** The ladder is walked whenever it was asked, which is whenever it has
+a deferred rung to name. Not held by a test: `girsa-index`'s `find` has none
+that run it, only tests of its argument reader.
+
+## F12 · A rung that could not be priced never reaches the window
+
+**Claim.** `Offers::refused` exists so that *"a missing chip"* is not read as
+*"there is nothing down that road"* — the rung is named with the reason it
+could not be counted. The terminal prints it and MCP returns it as
+`could_not_be_priced`. The shell's `find` copies `offers.offers` into
+`FoundPage.offers` and drops `refused` and `deferred`, so in the window a rung
+that was refused is exactly the missing chip the type was written to prevent.
+The same is now true of `Offers::mistyped` when it is an `Err`.
+
+**Evidence.** `app/src-tauri/src/commands/search.rs`, `find`: the only field
+of `offers` it reads is `.offers` (and, since #17, the `Ok` of `.mistyped`).
+`FoundPage` has no field for the other two.
+
+**How established.** Read.
+
+**Resolving test.** A proximity query long enough to refuse a rung — five
+words *near* each other — reaches the window with that rung named and its
+reason, and an `eyes` check reads it off the panel.
+
+## F13 · `docs/coverage.md` counts the window's modules and tests in words, and the words are stale
+
+**Claim.** The surface table says the window is *"thirty-five TypeScript
+modules"* held by *"twenty-four window test files, about five hundred and
+thirty-eight tests"*. There are 38 modules, 29 test files and 715 tests. The
+same row of README.md says **38**, because that one is a marked number and is
+recounted.
+
+**Evidence.** `docs/coverage.md`, the `app/src (the window)` row, against
+`ls app/src/*.ts`, `ls app/test/*.test.mjs` and the last line of
+`node test/run.mjs`.
+
+**How established.** Counted, at `2cc1cde`.
+
+**Resolving test.** The numbers are marked and `docs/coverage.md` joins the
+pages `the_numbers_in_the_readme_are_measurements.rs` recounts — the page's
+own argument, in `docs/tools.md`, is that a number spelled as a word cannot be
+checked.
+
+## F14 · The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms*
+
+**Claim.** Two small things in one line of `girsa-index find --smart`:
+
+```
+1 results — 1 match other forms (other forms, other endings, other spellings, without gershayim, expand abbreviations)
+```
+
+*1 results* is not English. And the prefix rung's label is *other forms*,
+which is also what the sentence calls everything the ladder added, so the
+list in brackets opens by repeating its own heading.
+
+**Evidence.** `girsa_search::smart::announce` formats `{total} results` for
+every total. The label is `VariantKind::PrefixPeeled.label()` in
+`girsa-hebrew`, which is `sefer-crates`' and shared with Ksav; the window has
+its own word for the rung (`rungPrefixes`) and does not show this one.
+
+**How established.** Run, on the test shelf.
+
+**Resolving test.** `announce(1, 0, …)` says *1 result*; and the prefix rung
+has a label that names prefixes, which is a change in the shared repository.
+
+## F15 · The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English
+
+**Claim.** When the search engine refuses a query it says why, carefully — *"
+widening those words into all their forms would take 4032 exact searches (the
+limit is 1024) — narrow the query, or take one rung at a time"*; a regex that
+will not compile; a dilug that *"needs one"* sefer; and, since #17, the
+Mistyped mode's own ceiling. In the window all of them read
+`הפעולה נכשלה · פרטים בהצבה על ההודעה`, and the sentence that says what to do
+is the hover text, in English.
+
+**Evidence.** `Bar::ask` returns `Answer::Refused(String)`; the shell's `find`
+passes it to `FoundPage::refused` unchanged; `SearchView.drawHead` gives it to
+`sayTrouble`. Those strings have no code in front of a colon, so `trouble()`
+takes its last branch, which is the right one for a refusal *nobody in this
+product owns* and the wrong one for refusals this product wrote. It is the
+same shape as F1, on the refusal side: a sentence where a name and its numbers
+were wanted.
+
+**How established.** Run, one level down: `trouble()` on the *4032 exact
+searches* sentence, in node, gives the line above with the sentence as
+`detail`. Not seen in the window.
+
+**Resolving test.** `IndexError`'s refusals cross as `trouble::Code`s with
+their numbers, each has a row in `CODED` and in `docs/troubleshooting.md`, and
+`trouble.test.mjs` holds that none of them falls through to `troubleUnknown`.

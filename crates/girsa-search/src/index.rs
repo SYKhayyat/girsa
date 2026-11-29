@@ -1085,6 +1085,22 @@ impl SearchIndex {
         Ok(self.confined(built, scope))
     }
 
+    /// Build a widening that did not come off the ladder — what
+    /// [`crate::mistyped::Mistyped`] asks.
+    ///
+    /// # Errors
+    ///
+    /// As [`SearchIndex::search_widened`].
+    pub fn prepare_widening(
+        &self,
+        widening: &Widening,
+        max_expansions: u32,
+        scope: &Scope,
+    ) -> Result<Prepared, IndexError> {
+        let built = self.build(widening, max_expansions)?;
+        Ok(self.confined(built, scope))
+    }
+
     /// Confine a built query to a scope.
     ///
     /// Every clause added here is a `Must` or a `MustNot`, so a scope can only

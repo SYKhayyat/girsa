@@ -240,8 +240,9 @@ pub(crate) fn concordance(
 pub(crate) struct FoundPage {
     /// What was searched for, read off the query that ran.
     header: String,
-    /// What the mode did, where that is worth announcing.
-    note: Option<String>,
+    /// What the search did, where that is worth announcing — the kind, the
+    /// numbers and the names, for the window to put into its own words.
+    note: Option<girsa_search::bar::Note>,
     hits: Vec<HitRow>,
     total: usize,
     page: usize,
@@ -251,6 +252,10 @@ pub(crate) struct FoundPage {
     chips: Vec<Chip>,
     /// The relaxation ladder, priced and not applied (spec.md §9.6).
     offers: Vec<OfferRow>,
+    /// What the Mistyped mode would find for these words, on a literal zero —
+    /// beside the ladder, priced the same way, and not a rung: taking it sets
+    /// the mode chip. Absent when there is nothing down that road.
+    mistyped: Option<usize>,
     /// A refusal, in the words the engine gave.
     refused: Option<String>,
     /// A citation, when the mode was Citation.
@@ -331,7 +336,6 @@ pub(crate) fn find(
             results,
             offers,
             note,
-            rungs: _,
             landing,
         } => {
             let pages = results.total.div_ceil(size.max(1));
@@ -357,6 +361,11 @@ pub(crate) fn find(
                         rung: offer.rung.name().to_string(),
                     })
                     .collect(),
+                mistyped: offers
+                    .mistyped
+                    .as_ref()
+                    .and_then(|priced| priced.as_ref().ok().copied())
+                    .filter(|count| *count > 0),
                 refused: None,
                 // The place the words also name, offered above the hits and
                 // taken by nothing — the resolver was the best thing in this
@@ -374,6 +383,7 @@ pub(crate) fn find(
             facets: None,
             chips: chips.row(),
             offers: Vec::new(),
+            mistyped: None,
             refused: None,
             landing: Some(landing_row(&landing, shelf.as_deref(), style)),
         },
@@ -395,6 +405,7 @@ impl FoundPage {
             facets: None,
             chips: chips.row(),
             offers: Vec::new(),
+            mistyped: None,
             refused: Some(why),
             landing: None,
         }
@@ -413,6 +424,7 @@ impl FoundPage {
             facets: None,
             chips: chips.row(),
             offers: Vec::new(),
+            mistyped: None,
             refused: None,
             landing: None,
         }
@@ -550,15 +562,10 @@ pub(crate) fn find_rung(
     let names = shelf.as_ref().map(|shelf| state.names(shelf));
     Ok(FoundPage {
         header,
-        // The rung that was applied, and how to go back — **coded**, not
-        // written out. A Hebrew sentence composed in the shell is the same
-        // defect as an English one: an English window would have shown it in
-        // Hebrew. `app/src/trouble.ts` says it in whichever language the reader
+        // The rung that was applied, by name. The window has a word for it
+        // and a sentence about going back, in whichever language the reader
         // is in.
-        note: Some(girsa_app::trouble::refuse(
-            girsa_app::trouble::Code::RungApplied,
-            "a rung was applied — search again without it to go back",
-        )),
+        note: Some(girsa_search::bar::Note::Rung { rung: rung.name() }),
         hits: found
             .hits
             .iter()
@@ -570,6 +577,7 @@ pub(crate) fn find_rung(
         facets: None,
         chips: chips.row(),
         offers: Vec::new(),
+        mistyped: None,
         refused: None,
         landing: None,
     })

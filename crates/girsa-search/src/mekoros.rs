@@ -76,7 +76,8 @@ pub struct Asking<'a> {
     /// **Match these words and nothing else.**
     ///
     /// Off, a phrase that matches nothing letter for letter is searched again
-    /// through Smart's ladder — prefixes, ktiv male/chaser, abbreviations — and
+    /// through Smart's ladder — prefixes, endings, ktiv male/chaser,
+    /// abbreviations — and
     /// the answer says it was widened ([`How::Widened`]). On, the ladder is not
     /// climbed and nothing is offered: the answer is *this phrase, as written,
     /// is in these places*, and zero is a true answer rather than a reason to
@@ -139,9 +140,10 @@ pub enum How {
 /// The window has its own words for these (`search.ts`'s table); a wire name
 /// on the left, a Hebrew clause on the right, and nothing here composing a
 /// second English sentence to translate back.
-const RUNG_SPOKEN: [(&str, &str); 8] = [
+const RUNG_SPOKEN: [(&str, &str); 9] = [
     ("nikud", "ניקוד"),
     ("prefixes", "תחיליות"),
+    ("endings", "סיומות"),
     ("spellings", "כתיב מלא וחסר"),
     ("gershayim", "גרשיים"),
     ("skeleton", "אותיות"),
@@ -322,17 +324,18 @@ fn gather(
         paging,
         &girsa_ref::resolve::Context::default(),
     ) {
-        Answer::Segments { results, rungs, .. } => Ok(Found {
+        Answer::Segments { results, note, .. } => Ok(Found {
             phrase: phrase.to_string(),
             // The names of what actually ran — not the announcement sentence,
             // which is one renderer's English and used to be printed as
             // though it were the rung.
-            how: if rungs.is_empty() {
-                how
-            } else {
-                How::Widened {
-                    rungs: rungs.iter().map(|rung| rung.name().to_string()).collect(),
+            how: match note {
+                Some(crate::bar::Note::Widened { rungs, .. }) if !rungs.is_empty() => {
+                    How::Widened {
+                        rungs: rungs.iter().map(|rung| (*rung).to_string()).collect(),
+                    }
                 }
+                _ => how,
             },
             total: results.total,
             candidates: results

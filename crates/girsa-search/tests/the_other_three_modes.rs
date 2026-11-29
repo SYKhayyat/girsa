@@ -13,6 +13,11 @@
 //! And the chip row underneath them (§9.5), whose acceptance is that typing a
 //! sigil and clicking a chip are **the same search**. If they can differ, the
 //! sigils are a second query language rather than a way of teaching the first.
+//!
+//! The file's name is from when there were five. The sixth, *a mistyped
+//! letter* (#17), is here too, because this is where a mode is asked through
+//! the bar the way a reader asks it — and so is what every mode has to say
+//! about its own search, as the window receives it.
 
 // A panic in a test is a failure report.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -333,6 +338,265 @@ fn a_citation_into_a_place_that_is_not_there_offers_rather_than_lands() {
     assert!(!landing.near.is_empty(), "and it says what it did find");
 }
 
+// ── What a search did, as data ──────────────────────────────────────────────
+//
+// FINDINGS.md F1. Three kinds of search have something to say beyond their
+// hits — Smart's *so many, so many of them other forms*, an instrument's
+// words, a scan's *read off the text* — and each said it as an English
+// sentence. A terminal prints a sentence. The window handed it to the function
+// that words refusals, which had never heard of it, and every one of the three
+// came out as *the action failed*. What crosses to a window is what happened:
+// a kind, numbers, names. Each surface has its own words for those.
+
+/// What the answer says the search did, as the window receives it.
+fn noted(answer: Answer) -> serde_json::Value {
+    match answer {
+        Answer::Segments { note, .. } => serde_json::to_value(&note).expect("a note serializes"),
+        other => panic!("expected segments, got {other:?}"),
+    }
+}
+
+#[test]
+fn smart_says_what_it_added_in_numbers_and_names() {
+    // `כהן` is on this shelf only as `שהכהנים`: nothing as typed, one with a
+    // prefix and an ending on it.
+    let shelf = Shelf::new("girsa-17-note-smart");
+    let bar = shelf.bar();
+    let chips = Chips {
+        mode: Mode::Smart,
+        ..Chips::default()
+    };
+    let note = noted(ask(&bar, "כהן", &chips));
+    assert_eq!(note["what"], "widened", "{note}");
+    assert_eq!(note["exact"], 0, "{note}");
+    assert_eq!(note["total"], 1, "{note}");
+    let rungs: Vec<&str> = note["rungs"]
+        .as_array()
+        .expect("the rungs, by name")
+        .iter()
+        .filter_map(|r| r.as_str())
+        .collect();
+    assert!(rungs.contains(&"prefixes"), "{rungs:?}");
+    assert!(rungs.contains(&"endings"), "{rungs:?}");
+}
+
+#[test]
+fn an_instrument_says_which_words_it_reached_as_a_list() {
+    let shelf = Shelf::new("girsa-17-note-words");
+    let bar = shelf.bar();
+    let chips = Chips {
+        mode: Mode::Instruments,
+        sounding: Sounding::Gematria,
+        ..Chips::default()
+    };
+    let note = noted(ask(&bar, "611", &chips));
+    assert_eq!(note["what"], "words", "{note}");
+    assert!(note["count"].as_u64().is_some_and(|n| n >= 1), "{note}");
+    let named = note["named"].as_array().expect("the words, as words");
+    assert!(named.iter().any(|w| w == "תורה"), "{note}");
+}
+
+#[test]
+fn a_scan_says_how_many_seforim_it_read_through() {
+    let shelf = Shelf::new("girsa-17-note-scan");
+    let bar = shelf.bar();
+    let chips = Chips {
+        mode: Mode::Instruments,
+        sounding: Sounding::Rashei,
+        scope: Scope::everything().only(["bavli/berakhot".to_string()], "ברכות"),
+        ..Chips::default()
+    };
+    let note = noted(ask(&bar, "מקאש", &chips));
+    assert_eq!(note["what"], "read_through", "{note}");
+    assert_eq!(note["seforim"], 1, "{note}");
+}
+
+#[test]
+fn a_literal_search_has_nothing_to_add() {
+    let shelf = Shelf::new("girsa-17-note-literal");
+    let bar = shelf.bar();
+    let note = noted(ask(&bar, "כארי", &Chips::default()));
+    assert!(note.is_null(), "{note}");
+}
+
+// ── A mistyped letter ───────────────────────────────────────────────────────
+//
+// Issue #17's last part, and a mode of its own because that is what it asks
+// for: *"typos are a new explicit mode, never a Smart widening — Torat Emet
+// stays literal."* A reader who is not sure whether it is `כארי` or `כערי`
+// has a zero in the literal mode and a zero from every rung of the ladder,
+// because the ladder widens a word that is right and this one is wrong.
+//
+// The mode forgives **one** mistake in a word — a letter for one that sounds
+// like it, or two neighbours the wrong way round — and nothing else. By name,
+// so this compiles on a tree that has no such mode and fails there.
+
+fn mistyped() -> Chips {
+    Chips {
+        mode: Mode::named("Mistyped").expect("a mode named `Mistyped`"),
+        ..Chips::default()
+    }
+}
+
+/// The lines of the shelf a Mistyped search for these words finds, as text.
+fn forgiven(bar: &Bar, typed: &str) -> Vec<String> {
+    let mut lines: Vec<String> = results(ask(bar, typed, &mistyped()))
+        .hits
+        .iter()
+        .map(|hit| hit.text.clone())
+        .collect();
+    lines.sort();
+    lines
+}
+
+#[test]
+fn a_letter_typed_for_one_that_sounds_like_it_is_forgiven() {
+    let shelf = Shelf::new("girsa-17-mistyped-sound");
+    let bar = shelf.bar();
+    // Nothing as typed, in the mode that says what you typed is what was
+    // searched for.
+    assert_eq!(
+        results(ask(&bar, "כערי", &Chips::default())).total,
+        0,
+        "the literal mode is still literal"
+    );
+    // `ע` for `א`, `כ` for `ק`, `ט` for `ת`.
+    assert_eq!(forgiven(&bar, "כערי"), [ORACH_CHAYIM[2], ORACH_CHAYIM[0]]);
+    assert_eq!(forgiven(&bar, "כורין"), [BERAKHOT[0]]);
+    assert_eq!(forgiven(&bar, "טורה"), [BERAKHOT[3]]);
+}
+
+#[test]
+fn two_letters_the_wrong_way_round_are_forgiven() {
+    let shelf = Shelf::new("girsa-17-mistyped-swap");
+    let bar = shelf.bar();
+    assert_eq!(forgiven(&bar, "תמדי"), [ORACH_CHAYIM[1]]);
+}
+
+#[test]
+fn one_mistake_is_forgiven_and_two_are_not() {
+    let shelf = Shelf::new("girsa-17-mistyped-two");
+    let bar = shelf.bar();
+    // `ק` for `כ` **and** `ע` for `א`.
+    assert!(forgiven(&bar, "קערי").is_empty());
+    // A letter that sounds like nothing else is a different word.
+    assert!(forgiven(&bar, "כארג").is_empty());
+    // And a word of two letters with one changed is every other word of two
+    // letters: `עת` is not `את`.
+    assert!(forgiven(&bar, "עת").is_empty());
+}
+
+#[test]
+fn nothing_else_is_forgiven_with_it() {
+    // Not a prefix, not an ending, not a spelling: `בתורה` is on this shelf
+    // and a mistyped `טורה` does not reach it. A mode does one thing.
+    let shelf = Shelf::new("girsa-17-mistyped-only");
+    let bar = shelf.bar();
+    let found = forgiven(&bar, "טורה");
+    assert!(
+        !found.contains(&ORACH_CHAYIM[1].to_string()),
+        "the mistake was forgiven and then a prefix was peeled: {found:?}"
+    );
+}
+
+#[test]
+fn a_mistyped_word_in_a_phrase_is_forgiven_where_it_stands() {
+    let shelf = Shelf::new("girsa-17-mistyped-phrase");
+    let bar = shelf.bar();
+    let chips = Chips {
+        together: Together::Phrase,
+        ..mistyped()
+    };
+    let found = results(ask(&bar, "יתגבר כערי", &chips));
+    assert_eq!(found.total, 2, "{:?}", found.hits);
+    // And the word that is marked is the one on the page, not the one typed.
+    let marked: Vec<&str> = found
+        .marker
+        .marks(&found.hits[0])
+        .into_iter()
+        .map(|(from, to)| &found.hits[0].text[from..to])
+        .collect();
+    assert_eq!(marked, ["יתגבר", "כארי"]);
+}
+
+#[test]
+fn the_mode_says_how_many_it_forgave_and_offers_no_ladder() {
+    let shelf = Shelf::new("girsa-17-mistyped-note");
+    let bar = shelf.bar();
+    let note = noted(ask(&bar, "כערי", &mistyped()));
+    assert_eq!(note["what"], "mistyped", "{note}");
+    assert_eq!(note["exact"], 0, "{note}");
+    assert_eq!(note["total"], 2, "{note}");
+
+    // Typed right, the mode finds what the literal one finds and says so.
+    let note = noted(ask(&bar, "כארי", &mistyped()));
+    assert_eq!(note["exact"], 2, "{note}");
+    assert_eq!(note["total"], 2, "{note}");
+
+    // On a zero it has forgiven what it forgives. It does not go on to the
+    // ladder: that widens a word that is right, and is one chip away.
+    let Answer::Segments {
+        results, offers, ..
+    } = ask(&bar, "קערי", &mistyped())
+    else {
+        panic!("expected segments");
+    };
+    assert_eq!(results.total, 0);
+    assert!(offers.is_empty(), "{offers:?}");
+}
+
+#[test]
+fn a_literal_zero_is_offered_the_mode_with_its_count_and_nothing_is_applied() {
+    // spec.md §9.6: zero results is a bug in the interface. A misspelled word
+    // gets a zero from the literal mode and a zero from every rung, so without
+    // this the reader is looking at exactly the bare zero the section is named
+    // against — and nothing on the screen says there is a mode for it. Priced
+    // before the click like a rung, and it is not one: taking it sets the mode.
+    let shelf = Shelf::new("girsa-17-mistyped-offer");
+    let bar = shelf.bar();
+    let Answer::Segments {
+        results, offers, ..
+    } = ask(&bar, "כערי", &Chips::default())
+    else {
+        panic!("expected segments");
+    };
+    assert_eq!(results.total, 0, "nothing was applied");
+    assert_eq!(offers.mistyped, Some(Ok(2)), "counted before any click");
+    assert!(
+        !offers.is_empty(),
+        "an offer of the mode is something to show"
+    );
+    // And the count is what taking it produces.
+    assert_eq!(forgiven(&bar, "כערי").len(), 2);
+
+    // A word that is on the shelf has no zero to answer.
+    let Answer::Segments { offers, .. } = ask(&bar, "כארי", &Chips::default()) else {
+        panic!("expected segments");
+    };
+    assert_eq!(offers.mistyped, None);
+
+    // And under *contains* the mode is not what the reader is asking in: it
+    // forgives a letter of a whole word.
+    let contains = Chips {
+        matching: girsa_search::torat_emet::Match::Contains,
+        ..Chips::default()
+    };
+    let Answer::Segments { offers, .. } = ask(&bar, "כערי", &contains) else {
+        panic!("expected segments");
+    };
+    assert_eq!(offers.mistyped, None);
+}
+
+#[test]
+fn the_chip_row_under_it_has_how_the_words_stand_and_not_what_counts_as_one() {
+    // What counts as the word is the mode. Showing the *contains* chip under
+    // it would be showing a control that does nothing.
+    let row = mistyped().row();
+    let keys: Vec<&str> = row.iter().map(|chip| chip.key).collect();
+    assert!(keys.contains(&"together"), "{keys:?}");
+    assert!(!keys.contains(&"match"), "{keys:?}");
+}
+
 // ── Instruments ─────────────────────────────────────────────────────────────
 
 #[test]
@@ -351,7 +615,8 @@ fn a_gematria_finds_the_words_of_the_corpus_that_come_to_the_number() {
         panic!("expected segments");
     };
     assert!(results.total >= 1, "{:?}", results.hits);
-    let note = note.expect("it says which words");
+    // The terminal's sentence, which is what this has always asserted on.
+    let note = note.expect("it says which words").said();
     assert!(note.contains("תורה"), "{note}");
     // And the highlight lands on the word it added up, not on the number.
     let marks = results.marker.marks(&results.hits[0]);
@@ -431,6 +696,7 @@ fn a_dilug_needs_a_sefer_to_read_and_says_so_rather_than_scanning_the_shelf() {
     };
     assert!(
         note.expect("it says what it read")
+            .said()
             .contains("not the index"),
         "a dilug says it read the text rather than the index"
     );

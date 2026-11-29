@@ -624,6 +624,9 @@ const WORDS = {
   chipInstrument: ["איזה כלי", "Which instrument"] as Both,
   modeToratEmet: ["כלשונו", "as written"] as Both,
   modeSmart: ["מרחיב", "widening"] as Both,
+  // The sixth (#17): one mistaken letter a word, forgiven. Named after what
+  // the reader is unsure of, not after what the engine does about it.
+  modeMistyped: ["אולי טעיתי באות", "I may have a letter wrong"] as Both,
   modeRegex: ["תבנית", "pattern"] as Both,
   modeCitation: ["מראה מקום", "a mareh makom"] as Both,
   // *Instruments* is opaque in either language, and it is not one thing: it is
@@ -671,18 +674,58 @@ const WORDS = {
     "אפשר להרחיב את החיפוש בשורת הכפתורים שלמעלה, או להוסיף מדפים ב״היכן לחפש״",
     "widen the search with the chips above, or add shelves under “Where to look”",
   ] as Both,
-  // The relaxation ladder (spec.md §9.6). Eight rungs, offered on a zero with
+  // The relaxation ladder (spec.md §9.6). Nine rungs, offered on a zero with
   // their counts worked out before the click and **nothing applied**. Their
   // names cross the wire; their words are here, because the offers were the one
   // thing on a zero-hit panel that was not blank and they were in English.
   rungNikud: ["בלי ניקוד", "drop nikud"] as Both,
   rungPrefixes: ["בלי אותיות השימוש", "peel the prefixes"] as Both,
+  rungEndings: ["עם סיומות אחרות", "other endings"] as Both,
   rungSpellings: ["כתיב מלא וחסר", "full and defective spelling"] as Both,
   rungGershayim: ["בלי גרשיים", "drop the gershayim"] as Both,
   rungSkeleton: ["לפי האותיות", "its letters, in order"] as Both,
   rungAbbreviations: ["פתיחת ראשי תיבות", "expand abbreviations"] as Both,
   rungRoot: ["לפי השורש", "match the root"] as Both,
   rungProximity: ["בכל הקטע", "widen to the same passage"] as Both,
+  // What a search did beyond finding its hits (`chips.ts` `noteSaid`). Every
+  // one of these was an English sentence composed in the engine, and the panel
+  // drew all of them as *the action failed*.
+  notedWidened: [
+    "{total} תוצאות — {added} מהן בצורות אחרות של המילים ({rungs})",
+    "{total} results — {added} of them in other forms of the words ({rungs})",
+  ] as Both,
+  notedNothingAdded: [
+    "כולן במילים כלשונן — הצורות האחרות לא הוסיפו דבר",
+    "all of them are the words as typed — the other forms added nothing",
+  ] as Both,
+  notedNothingWider: [
+    "גם לא בצורות אחרות ({tried})",
+    "and none in other forms either ({tried})",
+  ] as Both,
+  notedMistyped: [
+    "{total} תוצאות — ב־{added} מהן אות אחת אחרת ממה שהקלדת",
+    "{total} results — in {added} of them one letter is not the one you typed",
+  ] as Both,
+  notedAllAsTyped: ["כולן כפי שהקלדת", "all of them are as you typed it"] as Both,
+  notedNothingForgiven: [
+    "גם לא באות אחת אחרת",
+    "and none with one letter different either",
+  ] as Both,
+  notedWords: ["מילים בספרים ({count}): {named}", "words of the corpus ({count}): {named}"] as Both,
+  notedWordsAndMore: [
+    "מילים בספרים ({count}): {named} … ועוד {rest}",
+    "words of the corpus ({count}): {named} … and {rest} more",
+  ] as Both,
+  notedReadThrough: [
+    "נקרא מתוך הטקסט עצמו ולא מן המפתח — ספרים: {seforim}",
+    "read off the text itself, not the index — seforim: {seforim}",
+  ] as Both,
+  notedRung: [
+    "הוחל: {rung} — לחזרה, חפש שוב בלי ההצעה",
+    "applied: {rung} — search again without the offer to go back",
+  ] as Both,
+  /** spec.md §9.4's *[exact form only]*: the words as typed, one click. */
+  exactOnly: ["רק כלשונן", "exact form only"] as Both,
 
   /** Before anything has been typed: not a refusal, and not a zero. */
   searchNothingAsked: [
@@ -706,10 +749,6 @@ const WORDS = {
     "that is more than one word — highlight one word, or take the phrase to the search",
   ] as Both,
   codeOffline: ["אין חיבור לרשת", "there is no network here"] as Both,
-  codeRungApplied: [
-    "החל — לחזרה, חפש שוב בלי ההצעה",
-    "applied — search again without the offer to go back",
-  ] as Both,
   codeAlreadyThere: [
     "כבר יש שם משהו — לא הוחלף",
     "something is already there — nothing was replaced",

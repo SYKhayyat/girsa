@@ -532,7 +532,9 @@ fn the_semantic_lane_is_its_own_tool_and_discloses_its_coverage() {
         .iter()
         .filter_map(Value::as_str)
         .collect::<Vec<_>>();
-    assert_eq!(modes, ["torat-emet", "smart", "regex"]);
+    // `mistyped` forgives a letter of a word; it is as lexical as the other
+    // three and has nothing to do with meaning.
+    assert_eq!(modes, ["torat-emet", "smart", "mistyped", "regex"]);
 
     // Called, it answers with the label, the state and the coverage sentence —
     // whether or not it found anything. On a shelf where nobody turned the lane

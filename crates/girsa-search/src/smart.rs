@@ -1,7 +1,8 @@
 //! Smart mode (BUILDER.md W13, spec.md §9.3, §9.6).
 //!
 //! The opt-in mode: *type words, and prefixes, male/chaser and abbreviations
-//! are handled for you*. It is the one place in this engine where a query is
+//! are handled for you*, and so are the endings a word takes. It is the one
+//! place in this engine where a query is
 //! widened without being asked each time — and that is allowed for exactly one
 //! reason, which is that **widening is the mode's declared purpose and it
 //! always reports itself**. Take away the report and Smart becomes Sefaria's
@@ -65,6 +66,7 @@ impl Smart {
     pub fn baseline() -> Vec<Rung> {
         vec![
             Rung::Forms(VariantKind::PrefixPeeled),
+            Rung::Endings,
             Rung::Forms(VariantKind::KtivSwapped),
             Rung::Forms(VariantKind::GershayimDropped),
             Rung::Forms(VariantKind::AbbreviationExpanded),
@@ -211,23 +213,32 @@ impl Answered {
     /// spec.md §9.4's shape: *"43 results — 12 match other forms of כתב"*.
     #[must_use]
     pub fn announcement(&self) -> String {
-        if self.found.total == 0 {
-            let tried: Vec<&str> = self.climbed.iter().map(|r| r.label()).collect();
-            return if tried.is_empty() {
-                "no results".to_string()
-            } else {
-                format!("no results, and none after {}", tried.join(", "))
-            };
-        }
-        let extra = self.from_other_forms();
-        if extra == 0 {
-            return format!("{} results", self.found.total);
-        }
-        let how: Vec<&str> = self.applied.iter().map(|r| r.label()).collect();
-        format!(
-            "{} results — {extra} match other forms ({})",
-            self.found.total,
-            how.join(", ")
-        )
+        let applied: Vec<&str> = self.applied.iter().map(|r| r.label()).collect();
+        let tried: Vec<&str> = self.climbed.iter().map(|r| r.label()).collect();
+        announce(self.found.total, self.exact_total, &applied, &tried)
     }
+}
+
+/// The sentence, from the four things it is made of.
+///
+/// Free so that [`crate::bar::Note::said`] says exactly this from the same
+/// four after they have crossed a wire as numbers and names.
+#[must_use]
+pub fn announce(total: usize, exact: usize, applied: &[&str], tried: &[&str]) -> String {
+    if total == 0 {
+        return if tried.is_empty() {
+            "no results".to_string()
+        } else {
+            format!("no results, and none after {}", tried.join(", "))
+        };
+    }
+    // Cannot go negative — see `Answered::from_other_forms`.
+    let extra = total.saturating_sub(exact);
+    if extra == 0 {
+        return format!("{total} results");
+    }
+    format!(
+        "{total} results — {extra} match other forms ({})",
+        applied.join(", ")
+    )
 }

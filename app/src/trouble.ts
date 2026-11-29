@@ -216,11 +216,6 @@ const CODED: Record<string, (doing: string) => string> = {
   // something, and it was a phrase where one word is what a concordance counts.
   "not-one-word": () => say("codeNotOneWord"),
   offline: () => say("codeOffline"),
-  // Not a refusal either — the ladder announcing what it applied. It is in this
-  // table because the window says it, and everything the window says comes from
-  // one place. It used to be a Hebrew sentence written out in `lib.rs`, which
-  // an English window would have shown in Hebrew.
-  "rung-applied": () => say("codeRungApplied"),
   // Not a failure and not a note: a **stop**, on the one write in the drawer
   // that can destroy a document the reader does not have open. The window
   // catches this one by name (`writing.ts`) and asks rather than showing it —

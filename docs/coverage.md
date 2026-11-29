@@ -41,7 +41,7 @@ runs.
 | girsa-plain | plaintext reading and normalization | unit tests in the crate |
 | girsa-personal | the personal layer: append-only logs, tombstones, compaction, six stores | unit tests in the crate, including M2/M3 |
 | girsa-corpus | import, continuity, sections, taxonomy, work, redirects | six integration files, including the re-import invariants |
-| girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | fifteen integration files |
+| girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | seventeen integration files |
 | girsa-link | the link graph, inbound caches, repair | four integration files |
 | girsa-fix | corrections and their application | unit and integration |
 | girsa-note | notes, marks, saved queries, two people's layers | one integration file and unit tests |
@@ -85,6 +85,11 @@ runs.
 | A word inside another word is not that word | `crates/girsa-app/src/inside.rs` — `if word != form` | `a_word_inside_another_word_is_not_that_word` |
 | A concordance row holds the word it is listed under | `crates/girsa-app/src/enough.rs` — `at.saturating_sub(width / 4)` | `a_long_line_is_cut_around_the_word_and_not_from_its_opening` |
 | A stretch of a concordance is cut out of reading order | `crates/girsa-search/src/concordance.rs` — `places.sort_by(|a, b| a.id.cmp(&b.id))` | `every_place_is_reached_by_walking_and_none_of_them_twice` |
+| An ending of one letter is never taken off a typed word | `crates/girsa-search/src/endings.rs` — `if letters < SHORTEST_TAKEN_OFF {` | `an_ending_of_one_letter_is_never_taken_off` |
+| What an ending leaves behind is never a particle | `crates/girsa-search/src/endings.rs` — `if stem.chars().count() >= LEAST_LEFT {` | `what_is_left_under_an_ending_is_never_a_particle` |
+| A word of two letters has no spellings and is not one | `crates/girsa-search/src/spellings.rs` — `if letters.len() < LEAST_LETTERS \|\| …` | `a_word_of_two_letters_is_never_the_answer_and_never_the_question` |
+| A word of two letters is forgiven no mistake | `crates/girsa-search/src/mistyped.rs` — `if letters.len() < LEAST_LETTERS \|\| …` | `one_mistake_is_forgiven_and_two_are_not` |
+| Alef and heh are one sound only at the end of a word | `crates/girsa-search/src/mistyped.rs` — `for meant in sounds_like(*letter, at == last)` | `alef_and_heh_are_one_sound_only_at_the_end` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

@@ -13,8 +13,8 @@
 // `this.run()` written into it. Extracting it is what made a second search bar
 // possible without a second idea of what the options are.
 
-import type { Chip, Choice } from "./api.ts";
-import { say, type Word } from "./say.ts";
+import type { Chip, Choice, Note } from "./api.ts";
+import { fill, say, type Word } from "./say.ts";
 
 /**
  * The menus standing open, and the one listener that closes them.
@@ -221,6 +221,7 @@ export function chipSaid(chip: string, choice: Choice): string {
 const CHOICE_WORDS: Record<string, Word> = {
   "mode/ToratEmet": "modeToratEmet",
   "mode/Smart": "modeSmart",
+  "mode/Mistyped": "modeMistyped",
   "mode/Regex": "modeRegex",
   "mode/Citation": "modeCitation",
   "mode/Instruments": "modeInstruments",
@@ -235,3 +236,76 @@ const CHOICE_WORDS: Record<string, Word> = {
   "instrument/Atbash": "instrumentAtbash",
   "instrument/Dilug": "instrumentDilug",
 };
+
+/** What one rung of the relaxation ladder is called (spec.md §9.6). */
+export function rungSaid(offer: { rung: string; label: string }): string {
+  const word = RUNG_WORDS[offer.rung];
+  return word ? say(word) : offer.label;
+}
+
+/** `Rung::name()` → the word for it. */
+const RUNG_WORDS: Record<string, Word> = {
+  nikud: "rungNikud",
+  prefixes: "rungPrefixes",
+  endings: "rungEndings",
+  spellings: "rungSpellings",
+  gershayim: "rungGershayim",
+  skeleton: "rungSkeleton",
+  abbreviations: "rungAbbreviations",
+  root: "rungRoot",
+  proximity: "rungProximity",
+};
+
+/** Rungs by name, as a list a sentence can hold. A name this window has no
+ * word for is shown as the name: a slug on the screen is a bug somebody can
+ * report, and a gap in a list is not. */
+function rungsSaid(names: string[]): string {
+  return names.map((rung) => rungSaid({ rung, label: rung })).join(", ");
+}
+
+/**
+ * What a search did beyond finding its hits, in the reader's words.
+ *
+ * Empty when there is nothing to add — and empty for a kind of note this
+ * window has not been taught, which is the difference between this and what
+ * was here: the engine's sentence went through `trouble()`, and a sentence
+ * `trouble()` does not recognise comes out as *the action failed*.
+ */
+export function noteSaid(note: Note | { what: string }): string {
+  const known = note as Note;
+  switch (known.what) {
+    case "widened": {
+      if (known.total === 0) {
+        return known.tried.length > 0
+          ? fill("notedNothingWider", { tried: rungsSaid(known.tried) })
+          : "";
+      }
+      const added = known.total - known.exact;
+      if (added <= 0) return say("notedNothingAdded");
+      return fill("notedWidened", {
+        total: known.total,
+        added,
+        rungs: rungsSaid(known.rungs),
+      });
+    }
+    case "mistyped": {
+      if (known.total === 0) return known.forgave ? say("notedNothingForgiven") : "";
+      const added = known.total - known.exact;
+      if (added <= 0) return say("notedAllAsTyped");
+      return fill("notedMistyped", { total: known.total, added });
+    }
+    case "words": {
+      const named = known.named.join(" ");
+      const rest = known.count - known.named.length;
+      return rest > 0
+        ? fill("notedWordsAndMore", { count: known.count, named, rest })
+        : fill("notedWords", { count: known.count, named });
+    }
+    case "read_through":
+      return fill("notedReadThrough", { seforim: known.seforim });
+    case "rung":
+      return fill("notedRung", { rung: rungsSaid([known.rung]) });
+    default:
+      return "";
+  }
+}

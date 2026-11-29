@@ -334,8 +334,12 @@ the relaxation ladder (spec.md \u{a7}9.6). A literal search that finds nothing i
 offered the rungs with their counts and applies none of them; --rung is the
 click:
 
-  --rung NAME        prefixes \u{b7} spellings \u{b7} gershayim \u{b7} abbreviations \u{b7} proximity
+  --rung NAME        prefixes \u{b7} endings \u{b7} spellings \u{b7} gershayim \u{b7} skeleton \u{b7}
+                     abbreviations \u{b7} proximity
   --smart            apply the form rungs, and say what that did
+  --mistyped         forgive one mistaken letter a word \u{2014} one that sounds like
+                     another, or two the wrong way round \u{2014} and say how many
+                     that found. Not the ladder, and nothing is offered on a zero
 
   --page N           which page of the results
   --size N           how many on a page";
@@ -926,6 +930,7 @@ const SWITCHES: &[&str] = &[
     "--letters",
     "--phrase",
     "--smart",
+    "--mistyped",
     "--regex",
     "--citation",
 ];
@@ -993,6 +998,9 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
     if args.switch("--smart") {
         chips.mode = Mode::Smart;
     }
+    if args.switch("--mistyped") {
+        chips.mode = Mode::Mistyped;
+    }
     if args.switch("--regex") {
         chips.mode = Mode::Regex;
     }
@@ -1013,8 +1021,8 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
             Some(rung) => rungs.push(rung),
             None => {
                 eprintln!(
-                    "--rung wants one of: prefixes spellings gershayim skeleton abbreviations \
-                     proximity"
+                    "--rung wants one of: prefixes endings spellings gershayim skeleton \
+                     abbreviations proximity"
                 );
                 return std::process::ExitCode::from(2);
             }
@@ -1145,12 +1153,11 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
             results,
             offers,
             note,
-            rungs: _,
             landing,
         } => {
             println!("searched for: {}", results.header);
             if let Some(note) = note {
-                println!("{note}");
+                println!("{}", note.said());
             }
             // The words also name a place. Offered above the hits, the same way
             // the window offers it, and taken by nothing — a reader who wanted
@@ -1160,7 +1167,12 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
                 cited(&bar, &landing);
             }
             show(&bar, &results, paging);
-            if !offers.is_empty() {
+            // Whenever the ladder was asked, which is a literal zero — and not
+            // only when it had something to offer. The line that says *nothing
+            // on the ladder would find it either* is in `ladder`, and it was
+            // behind `!offers.is_empty()`: the one case it is for could not
+            // reach it, and a zero with no offers printed a bare zero.
+            if !offers.is_empty() || !offers.deferred.is_empty() {
                 ladder(&offers);
             }
             say_what_is_missing(index_dir, &root);
@@ -1354,6 +1366,14 @@ fn ladder(offers: &Offers) {
         if let Standing::Deferred(why) = rung.standing() {
             println!("  [{}] is not built: {why}", rung.label());
         }
+    }
+    // Not a rung: the mode for a word that is wrong. Priced the same way.
+    match &offers.mistyped {
+        Some(Ok(count)) if *count > 0 => {
+            println!("  [a mistyped letter — {count}]   --mistyped");
+        }
+        Some(Err(why)) => println!("  [a mistyped letter] could not be counted: {why}"),
+        _ => {}
     }
     if offers.is_empty() {
         println!("\nnothing on the ladder would find it either.");

@@ -37,6 +37,8 @@
         "crates/girsa-search/tests/a_sefer_that_arrives_later_is_readable.rs",
         "crates/girsa-search/tests/a_typo_you_fixed_is_findable_by_the_word.rs",
         "crates/girsa-search/tests/a_word_and_every_place_it_is_said.rs",
+        "crates/girsa-search/tests/a_word_is_found_in_every_spelling.rs",
+        "crates/girsa-search/tests/a_word_is_found_with_its_endings.rs",
         "crates/girsa-search/tests/narrow_on_the_second_try.rs",
         "crates/girsa-search/tests/offered_not_applied.rs",
         "crates/girsa-search/tests/one_index_two_places.rs",
@@ -478,6 +480,71 @@
       },
       "crate": "girsa-search",
       "why": "#48's acceptance is *lists every occurrence*. An answer holds five hundred places, so the list is walked a stretch at a time, and the walk reaches every place once only if each stretch is cut out of the one order. The first version cut it out of the search's ranking: five hundred places with holes between them and no way to the rest."
+    },
+    {
+      "name": "An ending of one letter is never taken off a typed word",
+      "source": "crates/girsa-search/src/endings.rs",
+      "find": "        if letters < SHORTEST_TAKEN_OFF {",
+      "replace": "        if letters < 1 {",
+      "test": {
+        "file": "crates/girsa-search/tests/a_word_is_found_with_its_endings.rs",
+        "fn": "an_ending_of_one_letter_is_never_taken_off",
+        "keyword": "the one-letter ending was taken off"
+      },
+      "crate": "girsa-search",
+      "why": "#17: seven single letters are endings, and most words end in one of them. Smart applies this rung without being asked, so taking them off answers `שלום` with every `שלו` and `היום` with every `היו` — the drowned result page the issue's own triage names as its risk."
+    },
+    {
+      "name": "What an ending leaves behind is never a particle",
+      "source": "crates/girsa-search/src/endings.rs",
+      "find": "        if stem.chars().count() >= LEAST_LEFT {",
+      "replace": "        if stem.chars().count() >= 1 {",
+      "test": {
+        "file": "crates/girsa-search/tests/a_word_is_found_with_its_endings.rs",
+        "fn": "what_is_left_under_an_ending_is_never_a_particle",
+        "keyword": "a stem of two letters was offered"
+      },
+      "crate": "girsa-search",
+      "why": "#17: `עלינו` really is `על` + `ינו`, and the two-letter words are the particles. Without the floor a reader who typed one inflected preposition is handed every line in Shas that has the preposition."
+    },
+    {
+      "name": "A word of two letters has no spellings and is not one",
+      "source": "crates/girsa-search/src/spellings.rs",
+      "find": "    if letters.len() < LEAST_LETTERS || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "replace": "    if letters.len() < 1 || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "test": {
+        "file": "crates/girsa-search/tests/a_word_is_found_in_every_spelling.rs",
+        "fn": "a_word_of_two_letters_is_never_the_answer_and_never_the_question",
+        "keyword": "a word of two letters was respelled"
+      },
+      "crate": "girsa-search",
+      "why": "#17: `ים` with a letter written in is `יום`. Smart applies the spellings without being asked, and the two-letter words are the commonest on any page — the floor is what stands between a search for a sea and every day in Shas."
+    },
+    {
+      "name": "A word of two letters is forgiven no mistake",
+      "source": "crates/girsa-search/src/mistyped.rs",
+      "find": "    if letters.len() < LEAST_LETTERS || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "replace": "    if letters.len() < 1 || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "test": {
+        "file": "crates/girsa-search/tests/the_other_three_modes.rs",
+        "fn": "one_mistake_is_forgiven_and_two_are_not",
+        "keyword": "every other word of two"
+      },
+      "crate": "girsa-search",
+      "why": "#17: one letter of two changed is another word, and nearly always a real one — `עת` for `את`, `אל` for `על`. The Mistyped mode with no floor answers a particle with every particle that sounds like it."
+    },
+    {
+      "name": "Alef and heh are one sound only at the end of a word",
+      "source": "crates/girsa-search/src/mistyped.rs",
+      "find": "        for meant in sounds_like(*letter, at == last) {",
+      "replace": "        for meant in sounds_like(*letter, true) {",
+      "test": {
+        "file": "crates/girsa-search/src/mistyped.rs",
+        "fn": "alef_and_heh_are_one_sound_only_at_the_end",
+        "keyword": "alef for heh in the middle of a word"
+      },
+      "crate": "girsa-search",
+      "why": "#17: the table of letters that sound alike is closed so that what the mode forgives can be said. `דוגמא` and `דוגמה` are one word; `אמר` and `המר` are two, and a pair that applied anywhere would make the second a spelling of the first."
     }
   ],
   "uncovered": [
