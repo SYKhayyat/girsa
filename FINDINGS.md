@@ -22,13 +22,13 @@ next reader can tell *fixed* from *forgotten*.
 | F4 | No two rungs meet on one word | fixed for the three that are put on a word, `df91878` |
 | F5 | `docs/architecture.md` §7 lists operators as the five modes, and credits the literal mode with morphology | rewritten, `2cc1cde`; still not held by anything |
 | F6 | The find bar cannot land on a shem under the default `Shemos::Changed` | open |
-| F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | open |
-| F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | open |
+| F7 | `tools/readme-numbers.sh` writes padded numbers on macOS | fixed |
+| F8 | The window's tree-walking test fails in a checkout that has `.ink/` worktrees | fixed |
 | F9 | In the window the header of every mode but the literal one is the engine's English | fixed for Smart and Mistyped, `e3c9468`; open for Regex, Citation, Instruments |
 | F10 | `girsa-index build` refuses a personal root that holds no work index | seen, not investigated |
 | F11 | `girsa-index find` printed a bare zero when the ladder had nothing to offer | fixed, `2cc1cde` |
 | F12 | A rung that could not be priced never reaches the window | open |
-| F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | open |
+| F13 | `docs/coverage.md` counts the window's modules and tests in words, and the words are stale | fixed, and it was the whole table |
 | F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | open |
 | F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | open |
 
@@ -197,6 +197,17 @@ reverted by hand.
 **Resolving test.** The script's output for one marker has no space in it,
 asserted on the machine the test runs on.
 
+**Fixed.** `set_marked` takes the spaces off whatever it is handed, once, so
+the next count somebody adds with a bare `wc -l` is right too. The test is
+wider than the one asked for:
+`the_script_writes_what_this_test_counts_and_writes_it_bare` builds a small
+tree in the temporary directory, runs the script over it, and demands every
+page come back holding exactly what the test's own `measurements` counts
+there — so the two halves are compared directly and not only through the
+documents, which is how the script came to count three commands, and then one
+file, without anything saying so. Seen red on macOS with the padding in the
+failure message. `unix` only: the script is `bash`.
+
 ## F8 · The window's tree-walking test fails in a checkout that has `.ink/` worktrees
 
 **Claim.** `app/test/prohibitions.test.mjs` — *nothing spells the sibling
@@ -213,6 +224,16 @@ and the failure lists the three test files under each of five worktrees; 715
 pass in a clone of it with no `.ink/`.
 
 **Resolving test.** The walk skips what git ignores, and `.ink/` is ignored.
+
+**Fixed.** The sweep asks git which directories it ignores (`git ls-files
+--others --ignored --exclude-standard --directory`) and does not go into them;
+`SKIP` stays for a tree that is not a checkout. `.ink/` *was* ignored all
+along — the tool that makes it writes it into `.git/info/exclude`, which is
+why `.gitignore` never needed to name it and why this fix names no directory
+either. The test makes a checkout in the temporary directory with an excluded
+tree in it and an untracked file beside it, and wants the second and not the
+first. Run in this checkout, which has five worktrees under `.ink/`: 717 of
+717.
 
 ## F9 · In the window the header of every mode but the literal one is the engine's English
 
@@ -304,6 +325,21 @@ recounted.
 pages `the_numbers_in_the_readme_are_measurements.rs` recounts — the page's
 own argument, in `docs/tools.md`, is that a number spelled as a word cannot be
 checked.
+
+**Wider than first written.** The window row was one of a dozen. The same
+table said *twenty-four* integration files for `girsa-app` (31), *six* for
+`girsa-corpus` (8), *three* for `girsa-mcp` (4), *the twenty-two gates* (27),
+and further down *7,554 lines* of shell (8,465). `tools/coverage-manifest.json`
+repeated five of them in its notes, where the checker that reads that file
+does not look.
+
+**Fixed.** Every count on the page is marked; `docs/coverage.md` is the fourth
+of `PAGES`. Two measurements are new — `window-tests`, and
+`integration-<crate>` for each crate that has a `tests/` directory, read off
+the tree so that a crate gaining its first integration file has to be put on
+the page. The number of *tests* in the window's suite is gone from the page:
+it is known by running the suite, not by reading the tree, and the page says
+where to read it. The manifest's notes no longer carry counts.
 
 ## F14 · The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms*
 

@@ -1,5 +1,5 @@
 {
-  "_readme": "The coverage manifest. Every surface of the tree, where it is tested, and what is honestly not swept. `node tools/check-coverage.mjs` validates every claim in here against the tree on every gate run: files must exist, named tests must exist, and each invariant's pinning test must actually mention the thing it pins (the `keyword`). The mutation table doubles as the input to `node tools/mutation.mjs`, which breaks each guard and demands the pinning test fail. The narrative version of this file is docs/coverage.md; if the two ever disagree, the checker is right and the prose has rotted.",
+  "_readme": "The coverage manifest. Every surface of the tree, where it is tested, and what is honestly not swept. `node tools/check-coverage.mjs` validates every claim in here against the tree on every gate run: files must exist, named tests must exist, and each invariant's pinning test must actually mention the thing it pins (the `keyword`). The mutation table doubles as the input to `node tools/mutation.mjs`, which breaks each guard and demands the pinning test fail. The narrative version of this file is docs/coverage.md; if the two ever disagree, the checker is right and the prose has rotted. Counts are not kept in here, because nothing in this file recounts one: docs/coverage.md carries them marked, and `the_numbers_in_the_readme_are_measurements` holds them to the tree.",
   "surfaces": [
     {
       "name": "girsa-plain",
@@ -105,7 +105,7 @@
       "name": "girsa-app",
       "what": "the library the shell calls: sending, held, workspace, luach, view, arrangement, session",
       "tests": ["crates/girsa-app/tests"],
-      "note": "twenty-five integration files, including the gates that read the whole tree"
+      "note": "integration files, including the gates that read the whole tree"
     },
     {
       "name": "girsa-export",
@@ -146,13 +146,13 @@
       "name": "app/src-tauri",
       "what": "the Tauri shell: commands, refusal codes, post, clipboard",
       "tests": [],
-      "note": "no test files; held by shell clippy, shell fmt, the window suite's wire tests, and the 22 girsa-app gates that read lib.rs"
+      "note": "no test files; held by shell clippy, shell fmt, the window suite's wire tests, and the girsa-app checks that read the shell's source"
     },
     {
       "name": "app/src (the window)",
-      "what": "35 TypeScript modules",
+      "what": "the window's TypeScript modules",
       "tests": ["app/test"],
-      "note": "24 window test files, ~538 tests, run by `node test/run.mjs`"
+      "note": "the window test files, run by `node test/run.mjs`"
     }
   ],
   "invariants": [
@@ -575,7 +575,7 @@
     },
     {
       "surface": "app/src-tauri",
-      "what": "the 7,554 lines of shell commands",
+      "what": "every line of the shell's commands",
       "status": "no shell test files; held by clippy, fmt, the wire tests and the girsa-app gates — not by tests that drive the commands"
     }
   ],

@@ -58,7 +58,7 @@
 //! instead. It had made the argument and not taken its own advice.
 //!
 //! The file and `tools/readme-numbers.sh` keep their names. The README is
-//! still where all but two of the markers live, `docs/the-record.md` and
+//! still the page a reader meets the numbers on, `docs/the-record.md` and
 //! `docs/the-third-sitting.md` quote the old name as history, and a rename
 //! that rewrites the record to match today is the one edit those pages must
 //! never take.
@@ -212,7 +212,10 @@ fn measurements(root: &Path) -> BTreeMap<String, usize> {
     // modules they hold. The *tests* in them are not counted here: that number
     // is what the runner prints after running them, and a count this file would
     // have to guess at by reading for `check(` is the kind it refuses.
-    out.insert("window-tests", files_ending(&root.join("app/test"), ".test.mjs"));
+    out.insert(
+        "window-tests",
+        files_ending(&root.join("app/test"), ".test.mjs"),
+    );
 
     let mut out: BTreeMap<String, usize> = counted
         .into_iter()
