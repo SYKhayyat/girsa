@@ -351,7 +351,14 @@ Three places it is deliberately not clever:
   it is decoded with the code page written out — and an undefined byte becomes
   `U+FFFD` rather than a plausible letter. The work records which encoding was
   used, because a reader looking at a mangled word deserves to see what it was
-  read as.
+  read as. A file off DOS is the same promise from the other side: CP862 keeps
+  the alphabet at `0x80..=0x9A`, where windows-1255 has curly quotes, dashes
+  and an ellipsis, so `ספק` read as Windows was `'"—` with no `U+FFFD` to say
+  so. It is read as `cp862` when DOS's letters, counted only where two stand
+  together, outnumber both Windows's letters and the Latin ones. What that
+  does **not** do is turn a line round: a good many DOS files keep Hebrew in
+  the order it was drawn on the screen, and such a file arrives with the right
+  letters and every word backwards.
 
 Two seforim of yours with one name are two seforim: the second is minted a new
 slug rather than landing on top of the first, whose ids are permanent and

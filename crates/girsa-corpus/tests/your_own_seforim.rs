@@ -78,6 +78,30 @@ fn a_hebrew_text_file_that_is_not_utf8_is_read_rather_than_mangled() {
 }
 
 #[test]
+fn a_hebrew_text_file_off_dos_is_read_as_its_letters_and_not_as_punctuation() {
+    let dir = scratch("girsa-mine-cp862");
+    let personal = dir.join("personal");
+    // `ספק פסוק` in CP862, the DOS code page, which keeps the alphabet at
+    // 0x80..=0x9A. Windows-1255 has curly quotes, dashes and an ellipsis on
+    // those bytes, so read as that this line is seven punctuation marks and
+    // not one `U+FFFD` to say anything went wrong.
+    let file = write(
+        &dir,
+        "דוס.txt",
+        &[0x91, 0x94, 0x97, b' ', 0x94, 0x91, 0x85, 0x97],
+    );
+
+    let added = import::mine::add(&personal, &file, None).expect("it is added");
+    assert_eq!(added.segments.len(), 1);
+    assert_eq!(added.segments[0].text, "ספק פסוק");
+    let read_as = added.work.version.map(|v| v.edition).unwrap_or_default();
+    assert!(
+        read_as.contains("cp862"),
+        "what it was read as is on the work: {read_as}"
+    );
+}
+
+#[test]
 fn a_docx_keeps_the_headings_word_declared_and_does_not_invent_any() {
     let dir = scratch("girsa-mine-docx");
     let personal = dir.join("personal");
