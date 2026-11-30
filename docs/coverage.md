@@ -109,6 +109,8 @@ that is known by running it and not by reading the tree.
 | An abbreviation is a name only because the schema's own spellings are read | `crates/girsa-corpus/src/lexicon.rs` — `.pointer("/schema/titles")` | `an_abbreviation_reaches_its_sefer_whichever_mark_it_was_typed_with` |
 | A place is put above the hits only when it is really there | `crates/girsa-search/src/bar.rs` — `(!landing.places.is_empty()).then(…)` | `with_no_mode_chosen_a_line_that_names_nothing_here_is_offered_nothing` |
 | One request for a chain answers every sefer in it | `crates/girsa-app/src/link_words.rs` — `out.extend(in_sefer(…))` | `one_request_for_a_walk_says_what_a_request_for_each_sefer_says` |
+| A commentator on two seforim shows both places | `crates/girsa-corpus/src/commentator.rs` — `if !on.contains(base) {` | `one_name_on_two_seforim_is_one_entry_that_shows_both_places` |
+| One commentator spelled two ways is one entry | `crates/girsa-corpus/src/commentator.rs` — `.then(\|\| girsa_hebrew::normalize(written))` | `the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_comments` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

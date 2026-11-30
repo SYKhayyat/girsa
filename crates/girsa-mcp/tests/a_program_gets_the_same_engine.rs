@@ -328,12 +328,26 @@ fn the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_c
         .iter()
         .filter(|row| row["en_name"] == json!("Rashi"))
         .collect();
-    assert_eq!(rashi.len(), 1, "{all}");
-    assert!(on_berakhot(&rashi[0]), "{}", rashi[0]);
-    assert!(
-        rashi[0]["on"].as_array().map_or(0, Vec::len) >= 2,
-        "{}",
+    // The fixture spells him two ways, once on each sefer, which is how a real
+    // catalogue makes two entries out of one man.
+    assert_eq!(rashi.len(), 1, "one name is not one entry: {all}");
+    assert_eq!(
+        rashi[0]["on"],
+        json!(["bavli/berakhot", "genesis"]),
+        "both places are not shown: {}",
         rashi[0]
+    );
+    assert_eq!(rashi[0]["works"], json!(2), "{}", rashi[0]);
+    // And asked from the other place it is the same name that answers.
+    assert!(asked_by_sefer.contains(&rashi[0]["name"]), "{here}");
+    let on_genesis = tool(&mut server, "commentators", json!({"on": "genesis"}));
+    assert!(
+        on_genesis["commentators"]
+            .as_array()
+            .expect("commentators on Genesis")
+            .iter()
+            .any(|row| row["name"] == rashi[0]["name"]),
+        "{on_genesis}"
     );
 
     // The order is the register's and invents no date: those with years by the

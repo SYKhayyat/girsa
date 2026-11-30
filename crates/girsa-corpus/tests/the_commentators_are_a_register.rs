@@ -111,6 +111,87 @@ fn one_man_with_three_seforim_is_one_row() {
 }
 
 #[test]
+fn one_name_on_two_seforim_is_one_entry_that_shows_both_places() {
+    // The two ways this goes wrong look alike from outside: the name is filed
+    // once for each sefer he is on, or it is filed once and only one of the
+    // places survives. A second man stands on one of the two seforim so that
+    // *who is here* has somebody to tell him apart from.
+    let works = vec![
+        commentary(
+            "rashi-on-berakhot",
+            "Rashi on Berakhot",
+            "Rashi on Berakhot",
+            "Rashi",
+            &["bavli/berakhot"],
+        ),
+        commentary(
+            "rashi-on-genesis",
+            "Rashi on Genesis",
+            "Rashi on Genesis",
+            "Rashi",
+            &["torah/genesis"],
+        ),
+        commentary(
+            "ramban-on-genesis",
+            "Ramban on Genesis",
+            "Ramban on Genesis",
+            "Ramban",
+            &["torah/genesis"],
+        ),
+    ];
+    let register = Register::of(&works);
+    let named: Vec<_> = register
+        .people()
+        .iter()
+        .filter(|person| person.name == "Rashi")
+        .collect();
+    assert_eq!(named.len(), 1, "one name is not one entry: {named:?}");
+    let rashi = named[0];
+    assert_eq!(
+        rashi.on,
+        ["bavli/berakhot", "torah/genesis"],
+        "both places are not shown"
+    );
+    // Each of his seforim keeps the place it stands on: the entry is one, and
+    // which sefer speaks where is still two answers.
+    let placed: Vec<(&str, Vec<&str>)> = rashi
+        .works
+        .iter()
+        .map(|written| {
+            (
+                written.slug.as_str(),
+                written.on.iter().map(String::as_str).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        placed,
+        [
+            ("rashi-on-berakhot", vec!["bavli/berakhot"]),
+            ("rashi-on-genesis", vec!["torah/genesis"]),
+        ]
+    );
+    // Asked from either place, and from either sefer of his, it is that entry.
+    for place in ["bavli/berakhot", "torah/genesis"] {
+        let here = register.on(place);
+        assert_eq!(
+            here.iter().filter(|person| person.key == rashi.key).count(),
+            1,
+            "{place}: {here:?}"
+        );
+    }
+    assert_eq!(register.on("bavli/berakhot").len(), 1);
+    assert_eq!(register.on("torah/genesis").len(), 2);
+    for sefer in ["rashi-on-berakhot", "rashi-on-genesis"] {
+        assert_eq!(
+            register.of_work(sefer).map(|person| &person.key),
+            Some(&rashi.key),
+            "{sefer}"
+        );
+    }
+}
+
+#[test]
 fn two_spellings_of_one_name_are_one_row_and_two_men_stay_two() {
     // The corpus writes both because Sefaria and Otzaria punctuate differently.
     // `girsa_hebrew::normalize` is the rule that says they are the same string —

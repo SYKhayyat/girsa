@@ -714,6 +714,32 @@
       },
       "crate": "girsa-app",
       "why": "#14: a chain panel sends one request naming every sefer its walk reached. An answer that kept only the last sefer's words would still be a well-formed list, and the panel would draw it without complaint: most hops would simply have no words."
+    },
+    {
+      "name": "A commentator on two seforim shows both places",
+      "source": "crates/girsa-corpus/src/commentator.rs",
+      "find": "                    if !on.contains(base) {",
+      "replace": "                    if on.is_empty() {",
+      "test": {
+        "file": "crates/girsa-corpus/tests/the_commentators_are_a_register.rs",
+        "fn": "one_name_on_two_seforim_is_one_entry_that_shows_both_places",
+        "keyword": "both places are not shown"
+      },
+      "crate": "girsa-corpus",
+      "why": "#46: a register entry that kept only the first sefer its man stands on is still a well-formed entry with a name, dates and a place, and nothing about it says a second place was dropped. Asked who comments on the second sefer, the register would leave him out."
+    },
+    {
+      "name": "One commentator spelled two ways is one entry",
+      "source": "crates/girsa-corpus/src/commentator.rs",
+      "find": "        .then(|| girsa_hebrew::normalize(written))",
+      "replace": "        .then(|| written.to_string())",
+      "test": {
+        "file": "crates/girsa-mcp/tests/a_program_gets_the_same_engine.rs",
+        "fn": "the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_comments",
+        "keyword": "one name is not one entry"
+      },
+      "crate": "girsa-mcp",
+      "why": "#46: the fixture, like the catalogue, spells one man two ways, once on each sefer he is on. Filed by the spelling as written he is two entries with one place each, and each of them looks complete. Held over the wire because that is where the two spellings meet a shelf."
     }
   ],
   "uncovered": [
