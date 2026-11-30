@@ -389,6 +389,8 @@ async function windowCode() {
         export { connect } from "./api.ts";
         export { PaneView } from "./pane.ts";
         export { ConcordanceView } from "./concordanceview.ts";
+        export { SearchView } from "./search.ts";
+        export { strip as gedolahStrip } from "./gedolah.ts";
       `,
       resolveDir: path.join(APP, "src"),
       loader: "ts",
@@ -1935,6 +1937,378 @@ async function main() {
       "a stretch that will not come leaves the places that did, and the way to ask again",
       walk.refused.rows === 3 && walk.refused.more && walk.refused.trouble,
       JSON.stringify(walk.refused),
+    );
+
+    // ----------------------------- what a search did, over its results (#17, F1)
+    //
+    // `SearchView` itself, with a shell that answers the way the real one
+    // does. The engine's *so many, so many of them other forms* was a sentence
+    // and the panel drew it through `trouble()`: every Smart search, gematria
+    // and scan was headed *the action failed*. What is read here is the head of
+    // a drawn result — the line, the button beside it, and what the button asks.
+    const head = await eye.look(`(async () => {
+      const chips = (mode) => [
+        { key: 'mode', choices: ['ToratEmet', 'Smart', 'Mistyped'].map((key) => ({ key, label: key, sigil: null, chosen: key === mode })) },
+        { key: 'match', choices: [{ key: 'Word', label: 'the word', sigil: null, chosen: true }] },
+        { key: 'together', choices: [{ key: 'Anywhere', label: 'anywhere', sigil: null, chosen: true }] },
+      ];
+      const page = (mode, total, note) => ({
+        header: 'ENGLISH FROM THE ENGINE', note, hits: [], total, page: 1, pages: 1,
+        facets: null, chips: chips(mode), offers: [], mistyped: null, refused: null, landing: null,
+      });
+      let mode = 'Smart';
+      let zero = false;
+      let note = { what: 'widened', exact: 2, total: 6,
+                   rungs: ['prefixes', 'endings', 'spellings'], tried: ['prefixes', 'endings', 'spellings'] };
+      window.asked.length = 0;
+      window.shell = {
+        find: (args) => args.query === '' ? page(mode, 0, null)
+          : mode === 'ToratEmet' ? { ...page('ToratEmet', zero ? 0 : 2, null), mistyped: zero ? 4 : null }
+          : page(mode, note.total ?? 1, note),
+        find_chip: (args) => { if (args.chip === 'mode') mode = args.key; },
+        find_scope: () => ({ said: '', steps: [], everything: true, seforim: 0, shelf: 0 }),
+        lane_state: () => ({ state: 'off', said: null, coverage: '', model: null, may_fetch: false,
+                             everything: true, chosen: [], outside: 0 }),
+        scan_gap: () => null,
+        shelf_tree: () => [],
+      };
+      const view = new girsaWindow.SearchView();
+      document.body.append(view.element);
+      const drawn = async () => {
+        for (let tries = 0; tries < 50; tries += 1) {
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        return {
+          said: view.element.querySelector('.find-said')?.textContent ?? null,
+          notes: [...view.element.querySelectorAll('.find-note')].map((n) => n.textContent),
+          buttons: [...view.element.querySelectorAll('.find-head .find-offer, .find-offer')].map((b) => b.textContent),
+          trouble: view.element.querySelector('.find-said')?.parentElement.classList.contains('is-trouble') ?? null,
+        };
+      };
+      await view.showPhrase(() => {}, 'אמר');
+      const smart = await drawn();
+
+      // The same answer with nothing added by the other forms: a line, and no
+      // button — there is nothing for *exact form only* to take away.
+      note = { what: 'widened', exact: 6, total: 6, rungs: ['prefixes'], tried: ['prefixes'] };
+      await view.showPhrase(() => {}, 'אמר');
+      const same = await drawn();
+
+      // An instrument's words, and a scan.
+      note = { what: 'words', count: 14, named: ['תורה', 'גמול'] };
+      await view.showPhrase(() => {}, 'אמר');
+      const words = await drawn();
+      note = { what: 'read_through', seforim: 3 };
+      await view.showPhrase(() => {}, 'אמר');
+      const scan = await drawn();
+
+      // The other mode that looks past what was typed.
+      mode = 'Mistyped';
+      note = { what: 'mistyped', exact: 1, total: 4, forgave: true };
+      await view.showPhrase(() => {}, 'כערי');
+      const mistyped = await drawn();
+      mode = 'Smart';
+
+      // And the click.
+      note = { what: 'widened', exact: 2, total: 6, rungs: ['prefixes'], tried: ['prefixes'] };
+      await view.showPhrase(() => {}, 'אמר');
+      await drawn();
+      window.asked.length = 0;
+      const exact = [...view.element.querySelectorAll('.find-offer')].find((b) => b.textContent === 'רק כלשונן');
+      exact?.click();
+      const literal = await drawn();
+      const asked = window.asked.map((a) => a.cmd + (a.cmd === 'find_chip' ? ':' + a.args.chip + '=' + a.args.key : ''));
+
+      // A literal zero that the mode for a wrong letter would answer.
+      zero = true;
+      await view.showPhrase(() => {}, 'כערי');
+      const offered = await drawn();
+      window.asked.length = 0;
+      [...view.element.querySelectorAll('.find-offer')].find((b) => b.textContent.includes('אולי טעיתי באות'))?.click();
+      const taken = await drawn();
+      const took = window.asked.map((a) => a.cmd + (a.cmd === 'find_chip' ? ':' + a.args.chip + '=' + a.args.key : ''));
+      view.element.remove();
+      return { smart, same, words, scan, mistyped, literal, asked, clicked: Boolean(exact), offered, taken, took };
+    })()`);
+
+    const failedSentence = "הפעולה נכשלה";
+    seen(
+      "a Smart result says how many it found and how many the other forms added",
+      head.smart.notes.length === 1 &&
+        head.smart.notes[0].includes("6") &&
+        head.smart.notes[0].includes("4") &&
+        head.smart.notes[0].includes("כתיב מלא וחסר") &&
+        !head.smart.notes[0].includes(failedSentence) &&
+        head.smart.trouble === false,
+      JSON.stringify(head.smart),
+    );
+    seen(
+      "and its header is the window's own words, not the engine's English",
+      head.smart.said !== null &&
+        !head.smart.said.includes("ENGLISH") &&
+        head.smart.said.includes("אמר") &&
+        head.smart.said.includes("מרחיב"),
+      JSON.stringify(head.smart.said),
+    );
+    seen(
+      "with exact-form-only beside it",
+      head.smart.buttons.includes("רק כלשונן"),
+      JSON.stringify(head.smart.buttons),
+    );
+    seen(
+      "other forms that added nothing say so, and offer nothing to take away",
+      head.same.notes.length === 1 &&
+        !head.same.notes[0].includes(failedSentence) &&
+        !head.same.buttons.includes("רק כלשונן"),
+      JSON.stringify(head.same),
+    );
+    seen(
+      "an instrument's words and a scan are said as what they are",
+      head.words.notes.length === 1 &&
+        head.words.notes[0].includes("תורה") &&
+        head.words.notes[0].includes("14") &&
+        head.scan.notes.length === 1 &&
+        head.scan.notes[0].includes("3") &&
+        ![...head.words.notes, ...head.scan.notes].some((n) => n.includes(failedSentence)),
+      JSON.stringify({ words: head.words.notes, scan: head.scan.notes }),
+    );
+    seen(
+      "a mistyped search says how many it forgave, under its own name, with the same way back",
+      head.mistyped.notes.length === 1 &&
+        head.mistyped.notes[0].includes("4") &&
+        head.mistyped.notes[0].includes("3") &&
+        head.mistyped.said.includes("אולי טעיתי באות") &&
+        !head.mistyped.said.includes("ENGLISH") &&
+        head.mistyped.buttons.includes("רק כלשונן"),
+      JSON.stringify(head.mistyped),
+    );
+    seen(
+      "a literal zero offers the mode for a wrong letter, with its count, and taking it sets the mode",
+      head.offered.buttons.some((b) => b.includes("אולי טעיתי באות") && b.includes("4")) &&
+        head.took[0] === "find_chip:mode=Mistyped" &&
+        head.took[1] === "find" &&
+        head.taken.notes.length === 1,
+      JSON.stringify({ offered: head.offered.buttons, took: head.took, taken: head.taken }),
+    );
+    seen(
+      "exact-form-only sets the mode to the literal one and searches again",
+      head.clicked &&
+        head.asked[0] === "find_chip:mode=ToratEmet" &&
+        head.asked[1] === "find" &&
+        head.literal.notes.length === 0,
+      JSON.stringify({ asked: head.asked, literal: head.literal }),
+    );
+
+    // ------------------- the mefarshim beside a sefer, and their shelf (#44)
+    //
+    // `gedolah.ts`'s own strip and a real `PaneView`. What Rust decides is
+    // held in Rust; what is looked at here is what a reader would see being
+    // wrong and no string search can: that the commentator with nothing on
+    // this sefer is **drawn** — struck and quiet, not absent — that only the
+    // shut one is a thing to press, that the buttons are off exactly when
+    // they could do nothing, that *forget* is still on the screen in a narrow
+    // window, and that a column with nothing on the line steps back in place.
+    const desk = await eye.look(`(async () => {
+      const shelf = (key, title, kept) => ({ key, title, kept });
+      const one = (name, standing, kept, works) => ({ class: name, name, en_name: null, works, standing, kept });
+      const view = {
+        base: 1,
+        kept: null,
+        classes: [
+          one('שבתי כהן', 'absent', true, []),
+          one('דוד הלוי סגל', 'open', true, ['taz']),
+          one('ישראל מאיר הכהן', 'open', false, ['mb']),
+          one('אברהם גומבינר', 'shut', true, ['magen-avraham']),
+        ],
+        unnamed: ['pnei-yehoshua'],
+        shelves: [shelf('sa', 'שולחן ערוך', true), shelf('halakhah', 'הלכה', false)],
+        keeps: 3,
+      };
+      const did = [];
+      const doing = {
+        open: (works) => { did.push('open:' + works.join(',')); },
+        keep: (key) => { did.push('keep:' + key); },
+        forget: (key) => { did.push('forget:' + key); },
+        titleOf: (slug) => 'פני יהושע',
+      };
+      const host = document.createElement('div');
+      host.style.cssText = 'width:900px';
+      document.body.append(host);
+      // Two shelves above, one of them kept and this tab opened from neither:
+      // the reader has to say which.
+      const bar = girsaWindow.gedolahStrip({ ...view, shelves: view.shelves.map((s) => ({ ...s, kept: true })) }, doing);
+      host.append(bar);
+      const chip = (name) => [...bar.querySelectorAll('.gedolah-chip')].find((c) => c.textContent === name);
+      const drawn = (name) => {
+        const c = chip(name);
+        if (!c) return null;
+        const style = getComputedStyle(c);
+        const box = c.getBoundingClientRect();
+        return { tag: c.tagName, struck: style.textDecorationLine, opacity: Number(style.opacity),
+                 edge: style.borderTopStyle, wide: Math.round(box.width), title: c.title };
+      };
+      const chips = {
+        absent: drawn('שבתי כהן'), open: drawn('דוד הלוי סגל'),
+        added: drawn('ישראל מאיר הכהן'), shut: drawn('אברהם גומבינר'),
+      };
+      const keep = bar.querySelector('.gedolah-keep');
+      const forget = bar.querySelector('.gedolah-forget');
+      const box = bar.querySelector('.gedolah-shelf');
+      const unchosen = { value: box.value, keep: keep.disabled, forget: forget.disabled };
+      keep.click(); forget.click();
+      const pressedOff = did.length;
+      box.value = 'halakhah';
+      box.dispatchEvent(new Event('change'));
+      const chosen = { keep: keep.disabled, forget: forget.disabled };
+      keep.click(); forget.click();
+      // Optional, so that a chip that is not drawn is a check that says so
+      // below rather than a script that stops here.
+      chip('אברהם גומבינר')?.click();
+      chip('דוד הלוי סגל')?.click();
+      chip('שבתי כהן')?.click();
+      const unnamed = bar.querySelector('.gedolah-unnamed')?.textContent ?? null;
+      const head = bar.querySelector('.gedolah-head')?.textContent ?? null;
+
+      // A shelf with nothing kept: there is nothing to forget, and something to keep.
+      host.replaceChildren(girsaWindow.gedolahStrip(view, doing));
+      const second = host.firstElementChild;
+      const preset = second.querySelector('.gedolah-shelf').value;
+      const onKept = { keep: second.querySelector('.gedolah-keep').disabled,
+                       forget: second.querySelector('.gedolah-forget').disabled };
+      second.querySelector('.gedolah-shelf').value = 'halakhah';
+      second.querySelector('.gedolah-shelf').dispatchEvent(new Event('change'));
+      const onBare = { keep: second.querySelector('.gedolah-keep').disabled,
+                       forget: second.querySelector('.gedolah-forget').disabled };
+
+      // Nothing to keep and nothing kept above: one sentence, and no furniture.
+      host.replaceChildren(girsaWindow.gedolahStrip(
+        { ...view, classes: [], keeps: 0, shelves: view.shelves.map((s) => ({ ...s, kept: false })) }, doing));
+      const bare = { tools: host.querySelectorAll('.gedolah-tools').length,
+                     unnamed: host.querySelector('.gedolah-unnamed')?.textContent ?? null };
+
+      // Narrow: everything is still inside the window.
+      host.style.width = '340px';
+      host.replaceChildren(girsaWindow.gedolahStrip(view, doing));
+      const narrow = host.firstElementChild;
+      const edge = host.getBoundingClientRect();
+      const inside = [...narrow.querySelectorAll('.gedolah-chip, .gedolah-tools .tool, .gedolah-shelf')]
+        .map((e) => e.getBoundingClientRect())
+        .every((r) => r.left >= edge.left - 1 && r.right <= edge.right + 1 && r.width > 0);
+      const lines = Math.round(narrow.getBoundingClientRect().height);
+      host.remove();
+
+      // A column whose sefer has nothing on the line being read.
+      const frame = document.createElement('div');
+      frame.style.cssText = 'width:420px;height:300px;display:flex;flex-direction:column';
+      document.body.append(frame);
+      const pane = new girsaWindow.PaneView(98, 'eyes/rashi', () => {}, () => {});
+      frame.append(pane.element);
+      const lines2 = [];
+      for (let n = 0; n < 30; n += 1) lines2.push({ id: 'r' + n, address: 'r' + n, runs: [{ text: 'דיבור ' + n }] });
+      pane.show({
+        work: { slug: 'eyes/rashi', he_title: 'רש"י', en_title: 'Rashi', categories: [],
+                author: null, era: null, source: 'sefaria', scan: false },
+        lines: lines2, from: 0, at: 'r0', total: lines2.length, has_nikud: false,
+      }, null);
+      const body = pane.element.querySelector('.pane-body');
+      const strength = () => ({
+        body: Number(getComputedStyle(body).opacity),
+        note: Number(getComputedStyle(pane.element.querySelector('.pane-note')).opacity),
+        said: pane.element.querySelector('.pane-note').textContent,
+        scrolled: body.scrollTop,
+      });
+      const declared = { declared: { follower_is_commentary: true } };
+      pane.goTo({ kind: 'at', ids: ['r3'] }, declared);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const at = strength();
+      pane.goTo({ kind: 'no_place' }, declared);
+      const nothing = strength();
+      pane.goTo({ kind: 'at', ids: ['r5'] }, declared);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const back = strength();
+      pane.goTo({ kind: 'unrelated' }, 'unrelated');
+      const rough = strength();
+      frame.remove();
+
+      return { chips, unchosen, pressedOff, chosen, did, unnamed, head, preset, onKept, onBare, bare,
+               inside, lines, at, nothing, back, rough };
+    })()`);
+    seen(
+      "a commentator with nothing on this sefer is drawn on the strip, struck and quiet, and says why",
+      desk.chips.absent !== null &&
+        desk.chips.absent.tag === "SPAN" &&
+        desk.chips.absent.struck.includes("line-through") &&
+        desk.chips.absent.opacity < 1 &&
+        desk.chips.absent.wide > 20 &&
+        desk.chips.absent.title.length > 0,
+      JSON.stringify(desk.chips.absent),
+    );
+    seen(
+      "only the shut column is a thing to press, and pressing it opens his sefer",
+      desk.chips.shut?.tag === "BUTTON" &&
+        desk.chips.open?.tag === "SPAN" &&
+        desk.chips.added?.tag === "SPAN" &&
+        desk.did.filter((d) => d.startsWith("open:")).join("|") === "open:magen-avraham",
+      JSON.stringify({ chips: desk.chips, did: desk.did }),
+    );
+    seen(
+      "a column opened since is told apart from the ones that are kept",
+      desk.chips.added?.edge === "dashed" && desk.chips.open?.edge === "solid",
+      JSON.stringify({ added: desk.chips.added, open: desk.chips.open }),
+    );
+    seen(
+      "with two kept shelves above the sefer no shelf is chosen for the reader, and both buttons are off",
+      desk.unchosen.value === "" &&
+        desk.unchosen.keep === true &&
+        desk.unchosen.forget === true &&
+        desk.pressedOff === 0,
+      JSON.stringify({ unchosen: desk.unchosen, pressedOff: desk.pressedOff }),
+    );
+    seen(
+      "once a shelf is chosen, keep and forget name that shelf",
+      desk.chosen.keep === false &&
+        desk.chosen.forget === false &&
+        desk.did.includes("keep:halakhah") &&
+        desk.did.includes("forget:halakhah"),
+      JSON.stringify({ chosen: desk.chosen, did: desk.did }),
+    );
+    seen(
+      "the one kept shelf is offered, and forget is off on a shelf that keeps nothing",
+      desk.preset === "sa" &&
+        desk.onKept.keep === false &&
+        desk.onKept.forget === false &&
+        desk.onBare.keep === false &&
+        desk.onBare.forget === true,
+      JSON.stringify({ preset: desk.preset, onKept: desk.onKept, onBare: desk.onBare }),
+    );
+    seen(
+      "a mefaresh with no author is named on the strip as one that is not kept",
+      (desk.unnamed ?? "").includes("פני יהושע") && (desk.bare.unnamed ?? "").includes("פני יהושע"),
+      JSON.stringify({ unnamed: desk.unnamed, bare: desk.bare }),
+    );
+    seen(
+      "with nothing to keep and nothing kept the strip has no box and no buttons",
+      desk.bare.tools === 0,
+      JSON.stringify(desk.bare),
+    );
+    seen(
+      "in a narrow window the strip wraps, and every chip and button is still inside it",
+      desk.inside === true && desk.lines > 30,
+      JSON.stringify({ inside: desk.inside, height: desk.lines }),
+    );
+    seen(
+      "a column with nothing on the line steps back in place, and says so at full strength",
+      desk.at.body === 1 &&
+        desk.nothing.body < 0.6 &&
+        desk.nothing.note === 1 &&
+        desk.nothing.said === "אין כאן" &&
+        desk.nothing.scrolled === desk.at.scrolled,
+      JSON.stringify({ at: desk.at, nothing: desk.nothing }),
+    );
+    seen(
+      "and comes back to full strength on the next line it speaks on",
+      desk.back.body === 1 && desk.rough.body === 1,
+      JSON.stringify({ back: desk.back, rough: desk.rough }),
     );
   } finally {
     // **Close the browser that is actually listening**, not only the process

@@ -13,8 +13,9 @@
 // `this.run()` written into it. Extracting it is what made a second search bar
 // possible without a second idea of what the options are.
 
-import type { Chip, Choice } from "./api.ts";
-import { say, type Word } from "./say.ts";
+import type { Chip, Choice, Instrument, Landing, NearMiss, Note, Unpriced } from "./api.ts";
+import { fill, say, type Word } from "./say.ts";
+import { trouble, type Trouble } from "./trouble.ts";
 
 /**
  * The menus standing open, and the one listener that closes them.
@@ -221,6 +222,7 @@ export function chipSaid(chip: string, choice: Choice): string {
 const CHOICE_WORDS: Record<string, Word> = {
   "mode/ToratEmet": "modeToratEmet",
   "mode/Smart": "modeSmart",
+  "mode/Mistyped": "modeMistyped",
   "mode/Regex": "modeRegex",
   "mode/Citation": "modeCitation",
   "mode/Instruments": "modeInstruments",
@@ -235,3 +237,148 @@ const CHOICE_WORDS: Record<string, Word> = {
   "instrument/Atbash": "instrumentAtbash",
   "instrument/Dilug": "instrumentDilug",
 };
+
+/** What one rung of the relaxation ladder is called (spec.md §9.6). */
+export function rungSaid(offer: { rung: string; label: string }): string {
+  const word = RUNG_WORDS[offer.rung];
+  return word ? say(word) : offer.label;
+}
+
+/** `Rung::name()` → the word for it. */
+const RUNG_WORDS: Record<string, Word> = {
+  nikud: "rungNikud",
+  prefixes: "rungPrefixes",
+  endings: "rungEndings",
+  spellings: "rungSpellings",
+  gershayim: "rungGershayim",
+  skeleton: "rungSkeleton",
+  abbreviations: "rungAbbreviations",
+  root: "rungRoot",
+  proximity: "rungProximity",
+};
+
+/** Rungs by name, as a list a sentence can hold. A name this window has no
+ * word for is shown as the name: a slug on the screen is a bug somebody can
+ * report, and a gap in a list is not. */
+function rungsSaid(names: string[]): string {
+  return names.map((rung) => rungSaid({ rung, label: rung })).join(", ");
+}
+
+/**
+ * What a search did beyond finding its hits, in the reader's words.
+ *
+ * Empty when there is nothing to add — and empty for a kind of note this
+ * window has not been taught, which is the difference between this and what
+ * was here: the engine's sentence went through `trouble()`, and a sentence
+ * `trouble()` does not recognise comes out as *the action failed*.
+ */
+export function noteSaid(note: Note | { what: string }): string {
+  const known = note as Note;
+  switch (known.what) {
+    case "widened": {
+      if (known.total === 0) {
+        return known.tried.length > 0
+          ? fill("notedNothingWider", { tried: rungsSaid(known.tried) })
+          : "";
+      }
+      const added = known.total - known.exact;
+      if (added <= 0) return say(known.total === 1 ? "notedNothingAddedOne" : "notedNothingAdded");
+      const rungs = rungsSaid(known.rungs);
+      if (known.total === 1) return fill("notedWidenedOne", { rungs });
+      if (added === 1) return fill("notedWidenedOneAdded", { total: known.total, rungs });
+      return fill("notedWidened", { total: known.total, added, rungs });
+    }
+    case "mistyped": {
+      if (known.total === 0) return known.forgave ? say("notedNothingForgiven") : "";
+      const added = known.total - known.exact;
+      if (added <= 0) return say(known.total === 1 ? "notedAllAsTypedOne" : "notedAllAsTyped");
+      if (known.total === 1) return say("notedMistypedOne");
+      if (added === 1) return fill("notedMistypedOneAdded", { total: known.total });
+      return fill("notedMistyped", { total: known.total, added });
+    }
+    case "words": {
+      const named = known.named.join(" ");
+      const rest = known.count - known.named.length;
+      return rest > 0
+        ? fill("notedWordsAndMore", { count: known.count, named, rest })
+        : fill("notedWords", { count: known.count, named });
+    }
+    case "read_through":
+      return fill("notedReadThrough", { seforim: known.seforim });
+    case "rung":
+      return fill("notedRung", { rung: rungsSaid([known.rung]) });
+    default:
+      return "";
+  }
+}
+
+/**
+ * What an instrument was asked, for the line over its results.
+ *
+ * It was `Instrument::describe` — *"words that come to 611, as תורה does"* —
+ * shown as it came, an English sentence around the reader's own word. The
+ * instrument crosses as what it is and the sentence is made here. One the
+ * window has not been taught says nothing, and the caller falls back to what
+ * was typed.
+ */
+export function instrumentSaid(instrument: Instrument | { what: string }): string {
+  const known = instrument as Instrument;
+  switch (known.what) {
+    case "gematria":
+      return known.of === null
+        ? fill("askedGematria", { value: known.value })
+        : fill("askedGematriaOf", { value: known.value, word: known.of });
+    case "notarikon":
+      return fill(known.at === "end" ? "askedSofei" : "askedRashei", { letters: known.letters });
+    case "atbash":
+      return fill("askedAtbash", { typed: known.typed, becomes: known.becomes });
+    case "dilug":
+      return fill("askedDilug", {
+        letters: known.letters,
+        from: known.skips.start,
+        to: known.skips.end,
+      });
+    default:
+      return "";
+  }
+}
+
+/**
+ * The line over a mareh makom: the place, when it is one, and otherwise how
+ * many it could be. `Landing::describe` said the second in English.
+ */
+export function landingSaid(landing: Landing): string {
+  const [only, ...others] = landing.places;
+  if (only && others.length === 0) return only.said;
+  return landing.candidates === 0
+    ? fill("landingNowhere", { typed: landing.typed })
+    : fill("landingSeveral", { typed: landing.typed, count: landing.candidates });
+}
+
+/** Something the reader may have meant — offered under a landing, never taken. */
+export function nearSaid(near: NearMiss | { what: string }): string {
+  const known = near as NearMiss;
+  switch (known.what) {
+    case "address_not_there":
+      return fill("nearAddressNotThere", { work: known.work, address: known.address });
+    case "not_on_the_shelf":
+      return fill("nearNotOnTheShelf", { work: known.work });
+    case "other_title":
+      return known.spelling;
+    default:
+      return "";
+  }
+}
+
+/**
+ * A rung that could not be counted: which, and why — the why being a refusal
+ * like any other, read by its name, with the engine's sentence for the hover.
+ */
+export function unpricedSaid(unpriced: Unpriced): Trouble {
+  const why = trouble(unpriced.why);
+  const rung =
+    unpriced.rung === "mistyped"
+      ? say("modeMistyped")
+      : rungSaid({ rung: unpriced.rung, label: unpriced.rung });
+  return { said: fill("offerUnpriced", { rung, why: why.said }), detail: why.detail };
+}

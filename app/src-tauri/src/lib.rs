@@ -125,6 +125,10 @@ fn state(shared: tauri::State<'_, Shared>) -> Result<girsa_app::view::Opening, S
             .queue
             .as_ref()
             .map_or(0, girsa_fix::suspect::Queue::waiting),
+        gedolah: shelf.as_ref().and_then(|shelf| {
+            let tab = state.session.workspace.active_tab()?;
+            girsa_app::view::GedolahView::of(tab, shelf, &state.kept)
+        }),
     })
 }
 
@@ -307,6 +311,11 @@ pub fn run() {
             // is missing too, because that is the fact the reader needs first.
             let (session, session_noted) = Session::load(&session_path);
             let personal = girsa_corpus::roots::personal(&data);
+            // The mefarshim kept for each shelf (#44). Read here, beside the
+            // session, because it is the reader's and not the corpus's: it is
+            // there before any shelf is, and a different corpus does not
+            // change what somebody reads a Gemara with.
+            let (kept, kept_noted) = girsa_app::gedolah::Profiles::load(&personal);
 
             // The one directory of the reader's own disk the window may read:
             // where a dropped PDF was copied to (W25). A scan is hundreds of
@@ -349,10 +358,11 @@ pub fn run() {
                     // it anything*, and the shelf's absence comes first when
                     // there are two things to say: a reader with no seforim
                     // needs that sentence, not the one about their tabs.
-                    trouble: shelf_trouble.or(session_noted),
+                    trouble: shelf_trouble.or(session_noted).or(kept_noted),
                     personal,
                     session,
                     session_path,
+                    kept,
                     desk: None,
                     no_post: None,
                     lexicon,
@@ -453,6 +463,8 @@ pub fn run() {
             commands::panes::swap_split,
             commands::panes::move_tab,
             commands::panes::set_pointing,
+            commands::panes::keep_mefarshim,
+            commands::panes::forget_mefarshim,
             commands::luach::set_shemos,
             commands::luach::set_day_turns_at,
             commands::luach::luach,

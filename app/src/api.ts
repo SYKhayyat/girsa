@@ -719,6 +719,14 @@ export interface Tab {
   layout: Layout;
   panes: Pane[];
   focused: PaneId;
+  /** What this tab was opened with, when it opened with the mefarshim kept
+   * for a shelf (#44) — `girsa_app::workspace::Gedolah`. The window does not
+   * read it: how each class stands is `AppState.gedolah`, worked out in Rust. */
+  gedolah?: {
+    base: PaneId;
+    shelf: string;
+    classes: { key: string; name: string; en_name?: string; works: string[] }[];
+  };
 }
 
 export interface Workspace {
@@ -978,6 +986,48 @@ export interface Luach {
   tomorrow: Limud[];
 }
 
+/** How one commentator stands in the tab being read —
+ * `girsa_app::workspace::Standing`. `absent` is *he has nothing on this
+ * sefer*, which is said and not left out. */
+export type ColumnStanding = "open" | "shut" | "absent";
+
+/** A shelf the sefer being read stands on — somewhere its mefarshim could be
+ * kept for. */
+export interface GedolahShelf {
+  key: string;
+  title: string;
+  /** Whether any are kept for it now. */
+  kept: boolean;
+}
+
+/** One commentator beside the sefer being read. */
+export interface GedolahClass {
+  class: string;
+  name: string;
+  en_name: string | null;
+  /** His seforim on this sefer; none where he is `absent`. */
+  works: string[];
+  standing: ColumnStanding;
+  /** Whether he is one of those the tab was opened with. */
+  kept: boolean;
+}
+
+/** A base text and the mefarshim beside it, and where they could be kept
+ * (#44). Everything in it is decided in `girsa_app::gedolah`; `gedolah.ts`
+ * draws it. */
+export interface GedolahView {
+  base: PaneId;
+  /** The shelf this tab was opened from; `null` for columns nobody has kept. */
+  kept: GedolahShelf | null;
+  classes: GedolahClass[];
+  /** Mefarshim open here that the catalogue names no author for, by slug. */
+  unnamed: string[];
+  /** The shelves the base stands on, nearest first. */
+  shelves: GedolahShelf[];
+  /** How many commentators keeping would keep; nought is nothing to keep. */
+  keeps: number;
+}
+
 export interface AppState {
   workspace: Workspace;
   pointing: Pointing;
@@ -1020,6 +1070,8 @@ export interface AppState {
   fixes: number;
   /** How many OCR candidates are waiting to be looked at. */
   suspects: number;
+  /** The sefer being read and the mefarshim beside it, where there are any. */
+  gedolah: GedolahView | null;
 }
 
 /**
@@ -1502,6 +1554,13 @@ export const api = {
   /** Move a tab along the strip. `to` is where it lands after being taken out. */
   moveTab: (from: number, to: number) => call<boolean>("move_tab", { from, to }),
   setPointing: (pointing: Pointing) => call<void>("set_pointing", { pointing }),
+  /** Keep the mefarshim open beside the sefer being read, for one of the
+   * shelves it stands on (#44). What is kept, and every refusal, is
+   * `girsa_app::gedolah::keep`; the result is read off `state`. */
+  keepMefarshim: (shelf: string) => call<void>("keep_mefarshim", { shelf }),
+  /** Stop keeping any for a shelf. Answers whether it had any; the columns
+   * that are open stay open. */
+  forgetMefarshim: (shelf: string) => call<boolean>("forget_mefarshim", { shelf }),
   setShemos: (shemos: Shemos) => call<void>("set_shemos", { shemos }),
   /** **The window says which day, and what time it is.** `std::time` knows
    * seconds since 1970 and nothing about this machine's timezone; `new Date()`
@@ -2009,11 +2068,48 @@ export interface Offer {
   rung: string;
 }
 
-export interface Landing {
-  said: string;
-  places: PlaceRow[];
-  near: string[];
+/** A rung the ladder could not put a count on, and why — `ladder::Unpriced`.
+ *
+ * Named and not dropped: a chip that is missing reads as *nothing down that
+ * road*, which is a different statement from *this could not be checked*. */
+export interface Unpriced {
+  /** `Rung::name`, or `mistyped` for the mode that is priced beside the rungs. */
+  rung: string;
+  /** The refusal, the way every refusal crosses: its name, a colon, and the
+   * engine's sentence. `trouble()` reads it. */
+  why: string;
 }
+
+export interface Landing {
+  /** What was typed, for the sentence when it is not one place. */
+  typed: string;
+  /** How many places it could be: the ones here and the ones the shelf could
+   * not rule out. More than `places` when a candidate's sefer is not here. */
+  candidates: number;
+  places: PlaceRow[];
+  near: NearMiss[];
+}
+
+/** Something the reader may have meant, offered and never taken —
+ * `citation::NearMiss`, as what it is and not as a sentence about it. */
+export type NearMiss =
+  /** The sefer is on the shelf and has no such address. */
+  | { what: "address_not_there"; work: string; address: string }
+  /** The sefer would answer it, and there is no text of it here. */
+  | { what: "not_on_the_shelf"; work: string }
+  /** A title close to what was typed. */
+  | { what: "other_title"; spelling: string };
+
+/** What an instrument was asked — `instruments::Instrument`. */
+export type Instrument =
+  /** Words that come to `value`; `of` is the word it was read off, if one was. */
+  | { what: "gematria"; value: number; of: string | null }
+  /** Words whose first (`start`) or last (`end`) letters spell `letters`. */
+  | { what: "notarikon"; letters: string; at: "start" | "end" }
+  /** `becomes` is `typed` under atbash, and is what was looked for. */
+  | { what: "atbash"; typed: string; becomes: string }
+  /** `letters`, at every skip in the range, through the text of a sefer. */
+  | { what: "dilug"; letters: string; skips: { start: number; end: number } };
 
 /** One place a citation landed on. */
 export interface PlaceRow {
@@ -2027,9 +2123,29 @@ export interface PlaceRow {
   work: string;
 }
 
+/** What a search did beyond finding its hits — `girsa_search::bar::Note`.
+ *
+ * The kind, the numbers and the names, and **not a sentence**: it was one, in
+ * English, and the panel gave it to `trouble()` — the only thing it had for a
+ * string from the engine — which worded every Smart search as a failure. What
+ * it says is `noteSaid` in `chips.ts`. */
+export type Note =
+  /** Smart looked for other forms: `total` found, `exact` of them the words
+   * as typed, by these rungs (`Rung::name`). `tried` is what a zero tried. */
+  | { what: "widened"; exact: number; total: number; rungs: string[]; tried: string[] }
+  /** The Mistyped mode: `total` found, `exact` of them the words as typed.
+   * `forgave` is false when no word was long enough to forgive anything in. */
+  | { what: "mistyped"; exact: number; total: number; forgave: boolean }
+  /** The words of the corpus an instrument reached; `named` is the first few. */
+  | { what: "words"; count: number; named: string[] }
+  /** Read off the text of this many seforim, not off the index. */
+  | { what: "read_through"; seforim: number }
+  /** One rung, applied by a click on its offer. */
+  | { what: "rung"; rung: string };
+
 export interface Found {
   header: string;
-  note: string | null;
+  note: Note | null;
   hits: Hit[];
   total: number;
   page: number;
@@ -2037,6 +2153,15 @@ export interface Found {
   facets: Facets | null;
   chips: Chip[];
   offers: Offer[];
+  /** How many the Mistyped mode would find for these words, on a literal zero.
+   * Beside the ladder and not a rung: taking it sets the mode chip. */
+  mistyped: number | null;
+  /** The rungs, and that mode, whose count could not be worked out. */
+  unpriced: Unpriced[];
+  /** What the instrument was, in the Instruments mode. The header is made of
+   * it; `header` is the engine's English and is for a mode this window has not
+   * been taught. */
+  instrument: Instrument | null;
   /** A refusal is an answer and it says why — never a shorter list of results
    * with nothing attached. */
   refused: string | null;
@@ -2174,6 +2299,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       showing: "fixed",
       fixes: 0,
       suspects: 0,
+      gedolah: null,
       // Coded, like every refusal Rust sends, so the window says it in Hebrew
       // and keeps this sentence on the hover — a browser with no fixtures is a
       // window with no shelf, and the developer's instruction is the detail.
@@ -2606,6 +2732,12 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     // keep the sefer and the place, which is what they had before.
     case "link_words":
       return [] as T;
+    // What is kept for a shelf is a file in your own layer, and there is no
+    // layer out here. Refused out loud: a button that appeared to keep them
+    // would be the browser build teaching whoever is looking that it works.
+    case "keep_mefarshim":
+    case "forget_mefarshim":
+      throw new Error("keeping mefarshim for a shelf is the shell's");
     // An arrangement is a thing the session holds and there is no session out
     // here — the browser build's workspace is a fixture. An empty list is the
     // honest answer: no desks have been named, because none can be.
@@ -2638,6 +2770,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         facets: null,
         chips: [],
         offers: [],
+        mistyped: null,
         refused:
           say("browserSearch"),
         landing: null,

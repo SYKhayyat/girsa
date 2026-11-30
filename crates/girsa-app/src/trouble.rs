@@ -119,16 +119,19 @@ pub enum Code {
     /// reader highlights something, here they highlight less, or take the
     /// phrase to the search.
     NotOneWord,
+    /// The reader asked to keep the mefarshim beside a sefer for its shelf
+    /// (#44), and none of what is open there can be kept: nothing stands
+    /// beside the sefer, or every mefaresh that does is one the catalogue
+    /// names no author for.
+    ///
+    /// Not [`Code::NothingChosen`], whose sentence tells the reader to
+    /// highlight something. Here the step is to open a mefaresh.
+    NothingToKeep,
     /// The one request this application makes, and it did not land. The
     /// network is not there, or GitHub is not, or the reader is on a machine
     /// that has never been on a network — which is a perfectly ordinary way to
     /// run this and is why the word is *offline* and not *failed*.
     Offline,
-    /// A widening from the ladder was applied, and here is how to go back. Not
-    /// a refusal at all — a **note** — and it is in this table because the
-    /// window says it, and everything the window says has to come from one
-    /// place.
-    RungApplied,
     /// Something is already at that name, and going ahead would replace it.
     ///
     /// A refusal that exists so that a **destructive** write cannot happen by
@@ -175,8 +178,8 @@ girsa_corpus::spelled!(Code {
     WillNotSerialize => "will-not-serialize",
     NothingChosen => "nothing-chosen",
     NotOneWord => "not-one-word",
+    NothingToKeep => "nothing-to-keep",
     Offline => "offline",
-    RungApplied => "rung-applied",
     AlreadyThere => "already-there",
     AlreadyWorking => "already-working",
     NotKept => "not-kept",

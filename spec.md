@@ -531,7 +531,7 @@ Rules, not models. Invisible when it works, which is the point. Read
 `Sefaria-ElasticSearch` for *which* prefixes it strips; reimplement in Rust — the
 GPL forbids taking the code into a codebase sharing crates with Ksav.
 
-### 9.3 **5**<!--=search-modes--> explicit modes — Torat Emet is the default
+### 9.3 **6**<!--=search-modes--> explicit modes — Torat Emet is the default
 
 Mode is always a visible selector, and the other modes are one click away, not
 buried. The default is the literal one.
@@ -546,6 +546,13 @@ buried. The default is the literal one.
 3. **Regex** — full power, no hand-holding.
 4. **Citation** — type a mareh makom, jump (§4.3).
 5. **Instruments** — gematria, notarikon, atbash, dilug.
+6. **Mistyped** — the words as typed, each forgiven **one** mistake: a letter
+   for one that sounds like it (`כערי` for `כארי`), or two neighbours the wrong
+   way round. Opt-in like Smart, and for the opposite case: Smart widens a word
+   that is right, and this is for one that is not. Nothing else is forgiven
+   with it — no prefix, no ending, no spelling — it says how many of its hits
+   the forgiveness added, and the words as typed are one click back. It is
+   never a rung of the ladder and Smart never applies it.
 
 **Why literal is the default.** Predictability is the feature. A search you can
 predict is one you can *aim* — you know why you got a result and why you didn't,
@@ -614,6 +621,7 @@ click applies it, and the result header then says what was changed, reversibly.
 | Smart | Auto-relax in order, announce what changed, one-click undo. |
 | Regex | Nothing. You wrote a pattern; it matched nothing. |
 | Citation | Offer near-miss refs — this is the resolver's ambiguity path (§4.3). |
+| Mistyped | Nothing further. One mistake a word was forgiven and that is all the mode does; the ladder is one chip away. |
 
 The ladder in order: drop nikud → other forms → root → expand abbreviations →
 widen proximity.
@@ -624,6 +632,33 @@ in this order, with others between (the `~` rule of §9.5). It is not morphology
 cheap half of what the root rung was named for. Because it reaches far looser
 than the variant table, it is offered on a zero in the literal mode and is never
 auto-applied by Smart.
+
+"Other forms" also includes the **endings** a word takes: `כתב` reaches `כתבו`,
+`ספר` reaches `ספרים`, and a typed `ספרים` reaches `ספר`. It is the prefix rung's
+mirror and the same kind of thing — a closed table of letters, not morphology
+(§9.4 stands), which does not know which endings a given word really takes. So
+it is bounded structurally, as the prefixes are: the ending goes on the whole
+typed word and nothing goes in front (`חי` is not inside `אחיו`), an ending of
+one letter is put on but never taken off (`שלום` is not `שלו`), and what is left
+after taking one off is never under three letters (`עלינו` is not every `על`).
+Smart applies it.
+
+And the **spellings** are every `ו` and `י` inside a word at once, not one:
+between the first letter and the last, any the word has may be left out and
+one more may be written in where two letters meet, so `דבר` reaches `דיבור` and
+`קידושין` reaches `קדשין`. One is never turned into the other (`עיר` is not
+`עור`), and a word of two letters is neither asked for nor asked from (`יום` is
+not `ים`).
+
+A word wears its prefixes, its spelling and its ending together, so where more
+than one of those three rungs is applied they are a single alternative:
+`והכוהנים` answers `כהן`.
+
+Every rung widens a word that was typed right, so a word that was typed
+**wrong** is a zero on all of them. On a zero the literal mode therefore also
+prices the Mistyped mode (§9.3) and offers it beside the ladder with its count.
+It is not a rung: nothing is applied, and taking it sets the mode chip, where
+it can be seen and taken back.
 
 **The rule underneath both columns: the engine never changes your query without
 you knowing.** Auto-applying is acceptable in Smart because widening is the mode's
@@ -958,7 +993,7 @@ depends on this.
 honestly.
 
 **M3 — Search that feels like Torat Emet.** Normalization, tantivy, the
-**5**<!--=search-modes--> modes, chips, relaxation ladder with Pattern/Regex exempt. *No syntax
+**6**<!--=search-modes--> modes, chips, relaxation ladder with Pattern/Regex exempt. *No syntax
 anywhere in the UI.*
 
 **M4 — The Ksav loop.** Source Packet crate, layered clipboard, send-selection,
@@ -990,8 +1025,9 @@ document is worth more than another month of ingest.
 | 3 | Text files are truth, database is a cache (§4.1) |
 | 4 | Otzaria's structure need not be preserved — convert freely |
 | 5 | Nikud/te'amim always stripped, every mode, no toggle (§9.1) |
-| 6 | **Torat Emet literal search is the default mode**; Smart, Regex, Citation and Instruments are one click away (§9.3) |
+| 6 | **Torat Emet literal search is the default mode**; Smart, Regex, Citation, Instruments and Mistyped are one click away (§9.3) |
 | 6b | Zero results offers the relaxation ladder with counts; auto-applies only in Smart (§9.6) |
+| 6c | **A typing mistake is a mode of its own** — Mistyped, the sixth — and never a rung or a part of Smart. It forgives one mistake a word from a closed table, reports what that added, and is offered with a count on a literal zero (§9.3, §9.6; issue #17, 28 November 2026) |
 | 7 | Morphology deferred; rules + root table for v1 (§9.4) |
 | 8 | Corrections are overlay patches, never edits; typo and girsa variant unified (§7) |
 | 9 | Links imported + repair UI; type field stored from day one (§8) |

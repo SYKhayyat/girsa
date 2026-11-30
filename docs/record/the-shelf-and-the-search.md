@@ -134,6 +134,91 @@ title, categories, author and era, and not the sefer a commentary is *on*.
 has to be re-imported for one new field is a shelf nobody will ever add a field
 to again.
 
+### The mefarshim you read with, kept for a shelf
+
+Issue #44 — *the Gedolah desk: one base text, any set of commentary classes
+you choose, per corpus*. Most of it was already here. A commentary opens in a
+column and keeps step; several open at once; a line with nothing on it says
+so. What was missing is the part the issue is named for: **it did not
+remember**. The columns were chosen on one sefer, so a reader who learns
+Gemara with Rashi and Tosfos built that arrangement again on every masechta,
+out of a list of forty.
+
+Three decisions, and each is narrower than the word it answers.
+
+**A class is a commentator, by the name the catalogue gives him.** *Rashi* on
+Berakhos is one sefer and on Shabbos another, so what is kept cannot be a
+sefer. It is `girsa_corpus::commentator::key_of` — the normalized author, the
+key the register of commentators already groups people by, so `רש"י` and
+`רש״י` are one man and nothing is matched on a title. On each sefer he is
+looked up among the seforim the corpus places **on** it. The cost is stated
+where it falls: a mefaresh the catalogue carries with no author is not a class,
+because there is nothing to find it by on the next sefer except its title. It
+still opens beside a sefer; it is not kept, and the strip names it as one that
+was not.
+
+**A corpus is a shelf.** The issue wants one set for Shas and another for
+Tanach. This tree already has a word for that grouping, and it is the reader's
+own: the bookcase, keyed so that moving or renaming a shelf does not break what
+names it. Classes are kept under a shelf key and apply to everything beneath
+it; where two shelves on the way up both keep some, the nearest decides, so
+`סדר נשים` may differ from the rest of `בבלי` without a second mechanism. Which
+shelf is the reader's to say — the box does not start on one unless the tab
+already answers it. A rule that Tanach is one corpus and Halacha is three would
+have been a list somebody typed.
+
+**A lane that has nothing is said in two places, and neither is an empty
+column.** AlHaTorah greys a lane, because its page is one unit wide. Here a
+column is a pane with a sefer in it, so:
+
+- a commentator with nothing **on this sefer** is a chip on the strip over the
+  columns, struck and quiet, with the reason on it. He was asked for. A set that
+  lost a member between Nedarim and Shabbos would read as a window that forgot.
+  And he stays kept: pressing *keep* again on a sefer where he has nothing does
+  not take him off the shelf — only a column the reader **shut** is given up;
+- a column with nothing **on this line** stays where it is, as it always did,
+  and now steps back: what it is showing is a comment on some other line, and it
+  used to sit at full strength beside a line it does not speak on with two small
+  words in the header to say so.
+
+A sefer opens with its mefarshim **when a tab is made for it**. Asked for again
+while it is open, it is gone to, and a column shut an hour ago stays shut. The
+tab keeps its own copy of what it was opened with, so an arrangement named in
+Elul does not open in Tishrei with different columns because of something kept
+while reading another sefer.
+
+What is kept is `personal/mefarshim.json` — yours, with no copy upstream, moved
+aside rather than written over if it will not read. Which tabs were opened that
+way is the session's, with the rest of the workspace.
+
+**The word.** The issue says *desk*. That is taken: `Session::desks` are the
+arrangements a reader names, `שולחנות` in the window. So the code says
+`gedolah`, after the Mikraos Gedolos, and the window says *קבועים למדף* · *kept
+for the shelf*.
+
+**What it does not do.**
+
+- **Nothing rides in the Source Packet.** The issue asks for the chosen set to
+  travel with a citation so that it opens the right companions. That is a field
+  on a cross-repository contract, which is a ruling and not a patch.
+- **A commentator is one author string.** Two spellings the normalizer does not
+  fold are two classes, and so are a man's own name and the name of his sefer —
+  the Taz is kept as `דוד הלוי סגל` where the catalogue writes that. A reader
+  thinks *the Taz*.
+- **A shelf with something kept can only be forgotten from a tab that shows
+  the strip** — a sefer with a mefaresh open beside it. There is no list of
+  every shelf that keeps something.
+- **The issue's fifth item is not touched**: nikud, te'amim, theme and fonts
+  were already settings of the window; they are not settings of one tab.
+- **None of it has been opened in the shell.** The decisions are held by
+  tests on a shelf the importer built
+  (`a_sefer_opens_with_the_mefarshim_kept_for_its_shelf.rs`), and the strip and
+  the dimmed column by checks in a browser against a pretend shell. The two
+  commands are type-checked and cross-checked, not run. And it has met the
+  fixture shelf only: how the authors of a real catalogue fall into classes —
+  how many mefarshim have none, how many men are written two ways — is not
+  measured.
+
 ### Two things the window found that the tests had not
 
 - **A segment id serialized two ways.** `SegmentId` derived its `Serialize`, so
@@ -266,7 +351,19 @@ Three places it is deliberately not clever:
   it is decoded with the code page written out — and an undefined byte becomes
   `U+FFFD` rather than a plausible letter. The work records which encoding was
   used, because a reader looking at a mangled word deserves to see what it was
-  read as.
+  read as. A file off DOS is the same promise from the other side: CP862 keeps
+  the alphabet at `0x80..=0x9A`, where windows-1255 has curly quotes, dashes
+  and an ellipsis, so `ספק` read as Windows was `'"—` with no `U+FFFD` to say
+  so. It is read as `cp862` when DOS's letters, counted only where two stand
+  together, outnumber both Windows's letters and the Latin ones. What that
+  does **not** do is turn a line round: a good many DOS files keep Hebrew in
+  the order it was drawn on the screen, and such a file arrives with the right
+  letters and every word backwards. It is **said, not mended** — the five
+  final letters close a word, so a file in which more words open on one than
+  close on one is read from the wrong end, and the work's edition says *in the
+  order the screen drew it, so every word is backwards*. Turning it round
+  needs to know which runs were numbers and where a bracket was mirrored, and
+  a wrong guess there is a sefer rearranged under permanent ids.
 
 Two seforim of yours with one name are two seforim: the second is minted a new
 slug rather than landing on top of the first, whose ids are permanent and
@@ -620,6 +717,188 @@ for: the old index was refused rather than read, and rebuilt. It cost time —
 **1,215s against W11's 248s**, because the build now reads 964 MB of graph
 alongside the text — and 3.5 GB on disk, and both are the price of a facet that
 is a count rather than an estimate.
+
+### A word, and what it wears
+
+*Added 28 November 2026, with #17.*
+
+The ladder could reach letters in front of a word and had nothing for letters
+behind it. `מלך` found `וכשהמלך`; `כתב` did not find `כתבו`, in the offers on a
+zero or in Smart, which is the mode whose sentence in spec.md §9.4 is *"43
+results — 12 match other forms of כתב"*. On the 28-work test shelf:
+
+```
+$ girsa-index find index corpus דבר
+searched for: the words דבר, anywhere in a segment
+0 in 65 segments · showing 0
+
+  [other endings — 1]   --rung endings
+
+$ girsa-index find index corpus --smart אמר
+searched for: אמר (or …אמר… in any spelling, אמר with gershayim), anywhere in a segment — other forms, other endings, other spellings, without gershayim, expand abbreviations
+6 results — 4 match other forms (other forms, other endings, other spellings, without gershayim, expand abbreviations)
+  [אמר] יצחק בן יהודה אברבנאל
+  [אָמַר] רַבִּי אֱלִיעֶזֶר שָׁלֹשׁ מִשְׁמָרוֹת הָוֵי הַלַּיְלָה
+  יָצְאָה בַּת קוֹל [וְאָמְרָה] מַה לָּכֶם אֵצֶל רַבִּי אֱלִיעֶזֶר
+  וַחֲכָמִים [אוֹמְרִים] עַד חֲצוֹת
+  בראשית - יש [אומרים] כי בי"ת בראשית משרת
+```
+
+The one offered is `דִּבְרֵי`. Before this the second answered two.
+
+**The endings are a table, and it is not morphology.**
+`girsa_search::endings::ENDINGS` is a closed list written out from the
+paradigms — number and gender, whose, who did it, and the Gemara's own — and
+the index is asked for *the typed word, whole, followed by one of them*. It
+does not know that `כתב` is a verb or that the `ת` of `שבת` belongs to the
+word, so `שב` with endings shows `שבת`, the way `משה` with its prefixes peeled
+shows `שה`. §9.4's ruling stands and the root rung is still named and not
+built. Otzaria ships an expansion table for this and it was not read; the
+licence on it is personal-use.
+
+**Three floors, because Smart applies this without being asked.** The word in
+front of an ending is the whole typed word, so `חי` does not match inside
+`אחיו`. An ending of one letter is put on and never taken off: seven single
+letters are endings and most words end in one, so taking them off answers
+`שלום` with every `שלו` and `היום` with every `היו`. And what is left after
+taking an ending off is at least three letters, because `עלינו` really is `על`
++ `ינו` and the two-letter words are the particles. The last two each have a
+row in the mutation table.
+
+**The spellings are one rule now, and it was one letter.** `girsa_hebrew`'s
+rung puts one `ו` or `י` in, or takes one out, and each result is a word of its
+own: `דבר` reached `דיבר` and never `דיבור`, `קידושין` never reached `קדשין`.
+`girsa_search::spellings` says the whole of it — *between the first letter and
+the last, any `ו` or `י` the word has may be left out, and where two letters
+meet one more may be written in* — as one pattern. It will not turn one into
+the other (`עיר` is not `עור`), and it will not make or take a word of two
+letters: `יום` used to reach `ים`, and in a mode that applies the rung unasked
+that was every sea on the shelf under a search for a day. That floor is the
+one place the new rule is narrower than the old, and it has a mutation row.
+Under *contains* the same pattern is looked for inside a word; under *letters*
+the typed word's own `ו` and `י` stop being required, which is all that
+operator had left to give.
+
+**The three meet on one word.** A word wears its prefixes, its spelling and
+its ending at once — `אוֹמְרִים` above is `אמר` with two of them, and
+`והכוהנים` is `כהן` with all three. So where more than one of those rungs is
+applied they are **one** alternative, `…אמר… in any spelling`, and not three
+that each stop short. A typed word's own prefix and own ending come off
+together as well: `ובספרים` reaches `ספר`.
+
+**And that is what made a phrase askable.** Every alternative at a position
+multiplies the exact searches a phrase costs, and the ceiling is 1,024. With
+each spelling an alternative of its own, a word of four letters was eight of
+them; three words under Smart were 576, and four were refused whatever they
+were:
+
+```
+$ girsa-index find index corpus --smart --phrase "אמר רבי אליעזר שלש"
+widening those words into all their forms would take 4032 exact searches (the limit is 1024) — narrow the query, or take one rung at a time
+```
+
+A word is three or four alternatives now — itself, one pattern, its
+gershayim, and whatever was taken off it — and that phrase answers. Eight
+words are still over, and say so.
+
+What it is narrower than it sounds:
+
+- **Not a root.** `כותב` and `כתבו` are reached from `כתב`; `נכתב` and
+  `יכתוב` are not, because the letter in front is not one of the eight
+  prefixes.
+- **What is taken off a typed word is asked for as it stands.** `הכהן` reaches
+  `כהן` and not `כוהנים`: a peeled stem is a guess — `משה` is not `מ` + `שה` —
+  and putting prefixes and endings back on a guess compounds it.
+- **The first and the last letter are never respelled**, so `אמר` does not
+  reach `יאמר`. Issue #17's own example asks for that; a leading `י` there is a
+  tense, not a spelling.
+- **Without nikud a consonant cannot be told from a vowel letter**, so `מצוה`
+  reaches `מצה`. It always did.
+- **The window says it in its own words, and has not been seen saying it.**
+  *6 תוצאות — 4 מהן בצורות אחרות של המילים (…)*, with *[רק כלשונן]* beside it,
+  which is §9.4's *[exact form only]* and sets the mode back to the literal
+  one. Until this the engine's English sentence was handed to the function
+  that words refusals, and every Smart search — and every gematria, and every
+  scan — was headed *the action failed* (FINDINGS.md F1). What crosses now is
+  what happened (`girsa_search::bar::Note`) and the sentence is the window's.
+  It is drawn in a browser against a pretend shell by `eyes`; the shell itself
+  was not opened.
+- **Measured on the test shelf only.** No corpus was on the machine this was
+  built on, so how many more hits Smart returns on the real shelf, and what
+  the wider pattern costs in time there, are not known.
+
+### A word that was typed wrong
+
+*Added 28 November 2026, with #17. Six modes, where the section above this
+one counts five.*
+
+Every rung of the ladder widens a word that was typed right. A reader who is
+not sure whether it is `אליעזר` or `אליאזר` therefore had a zero in the literal
+mode and a zero on every rung, and nothing on the screen to say what to do
+next — the bare zero §9.6 is named against:
+
+```
+$ girsa-index find index corpus אליאזר
+searched for: the words אליאזר, anywhere in a segment
+0 in 65 segments · showing 0
+
+  [match the root] is not built: …
+  [a mistyped letter — 4]   --mistyped
+
+$ girsa-index find index corpus --mistyped --phrase "רבי אליאזר"
+searched for: רבי (or רבי with one letter mistaken) אליאזר (or אליאזר with one letter mistaken), one after the other
+4 results — 4 with one letter mistaken
+  עַד סוֹף הָאַשְׁמוּרָה הָרִאשׁוֹנָה דִּבְרֵי [רַבִּי] [אֱלִיעֶזֶר]
+  אָמַר [רַבִּי] [אֱלִיעֶזֶר] שָׁלֹשׁ מִשְׁמָרוֹת הָוֵי הַלַּיְלָה
+```
+
+**A mode, because that is what #17 asks for and because it is a different
+promise.** A rung says *the same word, in another form*. This says *another
+word, one mistake from yours*. Smart applying it unasked would be the engine
+deciding the reader cannot spell. So the reader says it — the chip reads
+*אולי טעיתי באות*, *I may have a letter wrong* — and spec.md §16 has the
+decision as 6c. That section is the one a change is supposed to stop and ask
+about; the ruling here was delegated with the work and is written down so it
+can be read and reversed.
+
+**What a mistake is: two things, one a word.** A letter for one that *sounds*
+like it — `א`/`ע`, `ב`/`ו`, `ח`/`כ`, `ט`/`ת`, `כ`/`ק`, `ס`/`ש`, `ס` for the `ת` an
+Ashkenazi mouth says as one, and `א`/`ה` at the end of a word only — or two
+neighbours the wrong way round. `tantivy` has a Levenshtein query that forgives
+*any* letter in a line of code, and it is not used: one arbitrary letter of
+three is a third of the dictionary, and nobody can predict it. A table can be
+read. Otzaria's fuzzy mode also loosens how far apart the words may stand; here
+that is a chip the reader already has, and the mode leaves it where it was set.
+
+**Nothing else is forgiven with it.** No prefix, no ending, no spelling: a
+mistyped `טורה` finds `תורה` and not `בתורה`. The word it found is marked on
+the page, and typing it right in Smart is the next search.
+
+**It is offered on a zero, and it is not a rung.** The literal mode prices it
+beside the ladder — the `4` above is counted by the query the mode would run —
+and applies nothing. Taking it sets the mode, in the window by the chip and on
+a terminal by the flag, because that is a thing a reader can see and take
+back; `Rung::ALL` is still nine and Smart still applies none of this. On its
+own zero the mode offers nothing further.
+
+Two things came with it that were not asked for. The window's line and
+*[רק כלשונן]* are the same ones Smart has. And `girsa-index` only walked the
+ladder when it had an offer on it, so a zero with nothing to offer printed
+nothing at all — the sentence *nothing on the ladder would find it either* was
+in the code and could not be reached.
+
+What it is narrower than it sounds:
+
+- **Sound, not sight and not fingers.** A letter missing, a letter doubled,
+  `ד` for `ר`, the key beside the one meant: none of those is forgiven.
+  `אליעסר` finds nothing — `ז` and `ס` are not one sound.
+- **One mistake a word**, and words of two letters are forgiven none.
+- **Five words *near* each other are refused**, with the count: every ordering
+  times each word right or wrong. A phrase of ten, or any number anywhere in a
+  segment, is not.
+- **The table is one person's ear.** It was written from how the letters are
+  said and has not been checked against what readers actually mistype.
+- **Not seen in the shell, and not run on a real shelf.**
 
 ### One word, and every place it is said
 

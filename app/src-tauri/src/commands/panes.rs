@@ -24,13 +24,82 @@ pub(crate) fn open_tab(
     // — `Workspace::open`, and the reason is in its doc comment. `again` is the
     // reader having asked for the other thing in so many words: see
     // `Workspace::open_again`.
-    let pane = if again.unwrap_or(false) {
-        state.session.workspace.open_again(&slug, at)
-    } else {
-        state.session.workspace.open(&slug, at)
+    //
+    // And where a tab is made, it opens with the mefarshim kept for the shelf
+    // the sefer stands on (#44). Whether it does, and with which, is
+    // `girsa_app::gedolah::open`'s to say.
+    let State {
+        shelf,
+        session,
+        kept,
+        ..
+    } = &mut *state;
+    let shelf = match shelf.as_ref() {
+        Some(shelf) => Some(shelf.read().map_err(|_| State::poisoned())?),
+        None => None,
     };
+    let pane = girsa_app::gedolah::open(
+        &mut session.workspace,
+        shelf.as_deref(),
+        kept,
+        &slug,
+        at,
+        again.unwrap_or(false),
+    );
+    drop(shelf);
     state.save();
     Ok(pane)
+}
+
+/// Keep the mefarshim open beside the sefer being read, for one of the shelves
+/// it stands on (#44).
+///
+/// Which columns are mefarshim, whose they are, what is kept from a tab that
+/// was already opened this way, and every refusal — nothing to keep, a shelf
+/// this sefer is not on, a layer that will not take the write — are
+/// `girsa_app::gedolah::keep`'s. The window reads the result off `state`.
+#[tauri::command(async)]
+pub(crate) fn keep_mefarshim(
+    shared: tauri::State<'_, Shared>,
+    shelf: String,
+) -> Result<(), String> {
+    let mut state = shared.lock().map_err(|_| State::poisoned())?;
+    let trouble = state.trouble();
+    let State {
+        shelf: held,
+        session,
+        kept,
+        ..
+    } = &mut *state;
+    let held = held
+        .as_ref()
+        .ok_or(trouble)?
+        .read()
+        .map_err(|_| State::poisoned())?;
+    girsa_app::gedolah::keep(&mut session.workspace, &held, kept, &shelf)?;
+    drop(held);
+    state.save();
+    Ok(())
+}
+
+/// Stop keeping any mefarshim for a shelf. Answers whether it had any.
+///
+/// The columns that are open stay open: see `girsa_app::gedolah::forget`.
+#[tauri::command(async)]
+pub(crate) fn forget_mefarshim(
+    shared: tauri::State<'_, Shared>,
+    shelf: String,
+) -> Result<bool, String> {
+    let mut state = shared.lock().map_err(|_| State::poisoned())?;
+    let State {
+        personal,
+        session,
+        kept,
+        ..
+    } = &mut *state;
+    let had = girsa_app::gedolah::forget(&mut session.workspace, personal, kept, &shelf)?;
+    state.save();
+    Ok(had)
 }
 
 /// One sefer that is open, for the switcher.

@@ -367,16 +367,18 @@ fn a_phrase_in_no_sefer_at_all_says_so_rather_than_offering_the_nearest() {
 
 #[test]
 fn a_phrase_too_long_to_widen_says_that_rather_than_saying_it_is_nowhere() {
-    // Found by writing the test above with a five-word phrase: widening it is
+    // Found by writing the test above with a five-word phrase: widening it was
     // 34,300 exact searches and W13 refuses past a limit rather than freezing
-    // the window. That refusal has to reach the reader — *nothing was found*
+    // the window. Five words widen now (#17 made a word's spellings one
+    // alternative), so this is eight, which is 11,664. The ceiling is further
+    // off and it is still there, and the refusal has to reach the reader — *nothing was found*
     // and *nothing beyond the literal was looked for* are different answers,
     // and only one of them means "keep looking".
     let shelf = Shelf::new("girsa-w18-toolong");
     let bar = shelf.bar();
     let found = where_from(
         &bar,
-        "פרה אדומה תמימה בלי מום",
+        "פרה אדומה תמימה בלי מום אשר לא עלה",
         Asking {
             limit: 10,
             ..Asking::default()

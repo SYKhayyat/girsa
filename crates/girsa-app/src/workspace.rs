@@ -278,12 +278,88 @@ pub struct Pane {
     pub follows: Option<PaneId>,
 }
 
+/// One commentator on a gedolah, and the seforim of his that stand on its base.
+///
+/// A **class** and not a sefer, which is the whole of what a gedolah adds to a
+/// split: *Rashi* is one choice for a shelf of thirty-seven masechtos, and on
+/// each of them it is a different sefer — or none. [`crate::gedolah`] is where
+/// a class is worked out; this is what a tab keeps of the answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Class {
+    /// The commentator's key — `girsa_corpus::commentator::key_of`.
+    pub key: String,
+    /// His name as the catalogue writes it, and in English where it has one.
+    /// Kept with the key because a class that has **no** sefer on this base
+    /// still has to be named, and there is no work here to read the name off.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub en_name: Option<String>,
+    /// His seforim on this base, in the order they are printed in. Empty is an
+    /// answer: he wrote nothing on this sefer that the shelf holds.
+    #[serde(default)]
+    pub works: Vec<String>,
+}
+
+/// How one class of a gedolah stands in its tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing {
+    /// A column of his is open.
+    Open,
+    /// He has a sefer on this base and the reader shut its column.
+    Shut,
+    /// The shelf holds nothing of his on this base. Said, and not left out: a
+    /// class that silently went missing between Nedarim and Shabbos would read
+    /// as a gedolah that forgot what it was asked for.
+    Absent,
+}
+
+girsa_corpus::spelled!(Standing {
+    Open => "open",
+    Shut => "shut",
+    Absent => "absent",
+});
+
+/// A tab that was opened as a gedolah: one base text, and the classes it was
+/// opened with.
+///
+/// The issue (#44) calls this *the Gedolah desk*. **Desk** is taken in this
+/// tree — `Session::desks` are the arrangements a reader names, `שולחנות` in
+/// the window — so this is called after the Mikraos Gedolos alone: a text with
+/// its mefarshim round it.
+///
+/// # Why the tab keeps its own copy
+///
+/// The classes a reader keeps for a shelf live in their own layer
+/// ([`crate::gedolah::Profiles`]) and change when they say so. A gedolah that read
+/// them live would show different columns in Tishrei from the ones it was built
+/// with in Elul, because of something ticked while reading another sefer — so
+/// what a gedolah was opened with is written into the tab, and travels with it
+/// into a named arrangement.
+///
+/// # What is not here
+///
+/// Which panes are the columns. A column is a pane like any other — it can be
+/// shut, moved to another tab, opened again from the door — and a list of pane
+/// ids kept beside the layout would be a second account of what is open.
+/// [`Tab::standing`] asks the panes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Gedolah {
+    /// The pane holding the base text.
+    pub base: PaneId,
+    /// The shelf whose kept classes this was opened from, by key.
+    pub shelf: String,
+    pub classes: Vec<Class>,
+}
+
 /// One tab: a layout, its panes, and which one has the cursor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tab {
     pub layout: Layout,
     pub panes: Vec<Pane>,
     pub focused: PaneId,
+    /// What this tab was opened as, when it was opened as a gedolah (#44).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gedolah: Option<Gedolah>,
 }
 
 impl Tab {
@@ -304,6 +380,56 @@ impl Tab {
             .into_iter()
             .filter(|id| self.pane(*id).and_then(|p| p.follows) == Some(leader))
             .collect()
+    }
+
+    /// The pane this tab is arranged around: the gedolah's base, or else the
+    /// first pane that another one follows.
+    ///
+    /// `None` is a tab where nothing follows anything — one sefer, or several
+    /// that the reader scrolls separately — and such a tab has no base to keep
+    /// columns *for*.
+    #[must_use]
+    pub fn base(&self) -> Option<PaneId> {
+        if let Some(gedolah) = &self.gedolah {
+            return Some(gedolah.base);
+        }
+        self.layout
+            .panes()
+            .into_iter()
+            .find(|id| !self.followers_of(*id).is_empty())
+    }
+
+    /// The panes beside `base`, in the order they are laid out.
+    #[must_use]
+    pub fn beside(&self, base: PaneId) -> Vec<&Pane> {
+        self.layout
+            .panes()
+            .into_iter()
+            .filter(|id| *id != base)
+            .filter_map(|id| self.pane(id))
+            .collect()
+    }
+
+    /// How one class of this tab's gedolah stands: open, shut, or not on this
+    /// sefer at all.
+    ///
+    /// Asked of the panes rather than remembered, and **not** of `follows`: a
+    /// reader who gave the Rashi column its own scroll has not shut it.
+    #[must_use]
+    pub fn standing(&self, class: &Class) -> Standing {
+        if class.works.is_empty() {
+            return Standing::Absent;
+        }
+        let base = self.gedolah.as_ref().map(|gedolah| gedolah.base);
+        let open = self
+            .panes
+            .iter()
+            .any(|pane| Some(pane.id) != base && class.works.contains(&pane.slug));
+        if open {
+            Standing::Open
+        } else {
+            Standing::Shut
+        }
     }
 }
 
@@ -428,6 +554,7 @@ impl Workspace {
                 follows: None,
             }],
             focused: id,
+            gedolah: None,
         });
         self.active = self.tabs.len() - 1;
         self.touched(&self.tabs[self.active].panes[0].slug.clone());
@@ -507,6 +634,100 @@ impl Workspace {
             self.touched(&slug);
         }
         Some(id)
+    }
+
+    /// Make the tab holding `base` a gedolah: open every sefer of every class
+    /// beside it, each following the base, and record what it was opened with.
+    ///
+    /// Answers the panes it opened. A sefer that already has a pane in the tab
+    /// is left where it is — a reader who built the columns by hand and then
+    /// kept them is not handed a second copy of each.
+    ///
+    /// # Even columns
+    ///
+    /// [`Self::split`] halves the pane it splits, so three mefarshim opened one
+    /// after another are a half, a quarter and two eighths. That is the right
+    /// answer to *put this beside that* and the wrong one to *open it with my mefarshim*,
+    /// where no column was asked for before any other. When the tab was one
+    /// pane — the case of a sefer just opened — every column gets the same
+    /// share. A tab that already had an arrangement keeps it: those widths are
+    /// the reader's.
+    pub fn seat(&mut self, base: PaneId, shelf: &str, classes: Vec<Class>) -> Vec<PaneId> {
+        let Some(tab) = self.tabs.iter().position(|t| t.pane(base).is_some()) else {
+            return Vec::new();
+        };
+        let alone = self.tabs.get(tab).is_some_and(|t| t.panes.len() == 1);
+        let mut opened = Vec::new();
+        let mut from = self
+            .tabs
+            .get(tab)
+            .and_then(|t| t.layout.panes().last().copied())
+            .unwrap_or(base);
+        for slug in classes.iter().flat_map(|class| &class.works) {
+            let here = self
+                .tabs
+                .get(tab)
+                .is_some_and(|t| t.panes.iter().any(|p| p.id != base && &p.slug == slug));
+            if here {
+                continue;
+            }
+            let Some(new) = self.split(from, Axis::Vertical, slug.clone(), true) else {
+                continue;
+            };
+            // Every column follows the **base**. `split` follows the pane it
+            // was split from, which from the second column on is a mefaresh.
+            self.set_follows(new, Some(base));
+            opened.push(new);
+            from = new;
+        }
+        if let Some(t) = self.tabs.get_mut(tab) {
+            if alone {
+                // Split `i` in walking order has column `i` as its first half
+                // and every later column in its second, so an equal share is
+                // one over however many are left.
+                let columns = opened.len() + 1;
+                for i in 0..opened.len() {
+                    let share = 1000 / (columns - i);
+                    t.layout.set_ratio(i, u16::try_from(share).unwrap_or(500));
+                }
+            }
+        }
+        self.adopt(base, shelf, classes);
+        // The reader opened a sefer, and that is the one they are in — not the
+        // last column `split` happened to make.
+        self.focus(base);
+        opened
+    }
+
+    /// Record that the tab holding `base` is a gedolah of these classes, and
+    /// open nothing.
+    ///
+    /// The half of [`Self::seat`] that a reader who has just **kept** their
+    /// columns needs: what is on the screen is what they kept, and a second
+    /// sefer of Rashi's that they had shut is not theirs to be handed back
+    /// because they pressed a button about something else.
+    pub fn adopt(&mut self, base: PaneId, shelf: &str, classes: Vec<Class>) {
+        if let Some(tab) = self.tab_holding_mut(base) {
+            tab.gedolah = Some(Gedolah {
+                base,
+                shelf: shelf.to_string(),
+                classes,
+            });
+        }
+    }
+
+    /// Stop every open tab that was opened from this shelf's classes being a
+    /// gedolah. The columns stay open: they are panes, and nobody shut them.
+    pub fn unseat(&mut self, shelf: &str) {
+        for tab in &mut self.tabs {
+            if tab
+                .gedolah
+                .as_ref()
+                .is_some_and(|gedolah| gedolah.shelf == shelf)
+            {
+                tab.gedolah = None;
+            }
+        }
     }
 
     /// Move a pane into another tab (A12).
@@ -620,6 +841,16 @@ impl Workspace {
                 }
                 if tab.focused == pane {
                     tab.focused = tab.layout.panes().first().copied().unwrap_or(pane);
+                }
+                // A gedolah is its base text and what stands beside it. With the
+                // base gone there is nothing for the rest to be a gedolah *of*,
+                // and the columns that are left are just panes.
+                if tab
+                    .gedolah
+                    .as_ref()
+                    .is_some_and(|gedolah| gedolah.base == pane)
+                {
+                    tab.gedolah = None;
                 }
             }
             None => {
@@ -1349,5 +1580,225 @@ mod tests {
 
         assert!(!space.move_tab(1, 1), "nowhere is not a move");
         assert!(!space.move_tab(0, 9), "and neither is off the end");
+    }
+
+    // ── #44: a tab that is a gedolah ────────────────────────────────────────────
+
+    fn class(key: &str, works: &[&str]) -> Class {
+        Class {
+            key: key.to_string(),
+            name: key.to_string(),
+            en_name: None,
+            works: works.iter().map(ToString::to_string).collect(),
+        }
+    }
+
+    #[test]
+    fn a_gedolah_opens_every_class_beside_the_base_and_each_follows_the_base() {
+        let mut w = Workspace::default();
+        let base = w.open_tab("bavli/berakhot", None);
+        let opened = w.seat(
+            base,
+            "Talmud/Bavli",
+            vec![
+                class("rashi", &["bavli/rashi-on-berakhot"]),
+                class("ran", &[]),
+                class("tosafot", &["bavli/tosafot-on-berakhot"]),
+            ],
+        );
+        let tab = w.active_tab().unwrap();
+        assert_eq!(
+            opened.len(),
+            2,
+            "two classes have a sefer here, one has none"
+        );
+        let slugs: Vec<&str> = tab
+            .layout
+            .panes()
+            .into_iter()
+            .map(|id| tab.pane(id).unwrap().slug.as_str())
+            .collect();
+        assert_eq!(
+            slugs,
+            [
+                "bavli/berakhot",
+                "bavli/rashi-on-berakhot",
+                "bavli/tosafot-on-berakhot"
+            ],
+            "the columns stand in the order the classes were chosen in"
+        );
+        for id in &opened {
+            assert_eq!(
+                tab.pane(*id).unwrap().follows,
+                Some(base),
+                "a column follows the daf, not the column it was split from"
+            );
+        }
+        assert_eq!(tab.focused, base, "the reader is in the sefer they opened");
+        let gedolah = tab.gedolah.as_ref().expect("the tab is a gedolah");
+        assert_eq!(gedolah.base, base);
+        assert_eq!(gedolah.shelf, "Talmud/Bavli");
+        let standing: Vec<Standing> = gedolah.classes.iter().map(|c| tab.standing(c)).collect();
+        assert_eq!(
+            standing,
+            [Standing::Open, Standing::Absent, Standing::Open],
+            "the class with nothing on this sefer is still a class of the gedolah"
+        );
+    }
+
+    #[test]
+    fn a_gedolah_opened_on_a_lone_sefer_gives_every_column_the_same_share() {
+        let mut w = Workspace::default();
+        let base = w.open_tab("genesis", None);
+        w.seat(
+            base,
+            "Tanakh",
+            vec![
+                class("rashi", &["rashi-on-genesis"]),
+                class("ramban", &["ramban-on-genesis"]),
+                class("ibn ezra", &["ibn-ezra-on-genesis"]),
+            ],
+        );
+        // Four columns: the first split gives the base a quarter, the next
+        // gives the first mefaresh a third of what is left, the last a half.
+        let mut ratios = Vec::new();
+        let mut walk = &w.active_tab().unwrap().layout;
+        while let Layout::Split { ratio, second, .. } = walk {
+            ratios.push(*ratio);
+            walk = second;
+        }
+        assert_eq!(ratios, [250, 333, 500]);
+    }
+
+    #[test]
+    fn a_shut_column_is_shut_and_not_absent_and_the_door_can_open_it_again() {
+        let mut w = Workspace::default();
+        let base = w.open_tab("bavli/berakhot", None);
+        let opened = w.seat(
+            base,
+            "Talmud/Bavli",
+            vec![class("rashi", &["bavli/rashi-on-berakhot"])],
+        );
+        w.close(opened[0]);
+        let tab = w.active_tab().unwrap();
+        let gedolah = tab
+            .gedolah
+            .clone()
+            .expect("shutting a column does not end the gedolah");
+        assert_eq!(tab.standing(&gedolah.classes[0]), Standing::Shut);
+
+        // Opened again the ordinary way — from the door, as any sefer is.
+        w.split(base, Axis::Vertical, "bavli/rashi-on-berakhot", true);
+        let tab = w.active_tab().unwrap();
+        assert_eq!(tab.standing(&gedolah.classes[0]), Standing::Open);
+    }
+
+    #[test]
+    fn a_column_given_its_own_scroll_is_still_open() {
+        let mut w = Workspace::default();
+        let base = w.open_tab("bavli/berakhot", None);
+        let opened = w.seat(
+            base,
+            "Talmud/Bavli",
+            vec![class("rashi", &["bavli/rashi-on-berakhot"])],
+        );
+        w.set_follows(opened[0], None);
+        let tab = w.active_tab().unwrap();
+        let gedolah = tab.gedolah.as_ref().unwrap();
+        assert_eq!(tab.standing(&gedolah.classes[0]), Standing::Open);
+    }
+
+    #[test]
+    fn closing_the_base_ends_the_gedolah_and_leaves_the_columns() {
+        let mut w = Workspace::default();
+        let base = w.open_tab("bavli/berakhot", None);
+        w.seat(
+            base,
+            "Talmud/Bavli",
+            vec![class("rashi", &["bavli/rashi-on-berakhot"])],
+        );
+        w.close(base);
+        let tab = w.active_tab().unwrap();
+        assert_eq!(tab.gedolah, None);
+        assert_eq!(tab.panes.len(), 1);
+        assert_eq!(tab.panes[0].slug, "bavli/rashi-on-berakhot");
+    }
+
+    #[test]
+    fn seating_a_tab_that_already_has_the_columns_opens_nothing_and_moves_nothing() {
+        let mut w = Workspace::default();
+        let base = w.open_tab("bavli/berakhot", None);
+        let rashi = w
+            .split(base, Axis::Vertical, "bavli/rashi-on-berakhot", true)
+            .unwrap();
+        w.set_ratio(0, 700);
+        let before = w.active_tab().unwrap().layout.clone();
+        let opened = w.seat(
+            base,
+            "Talmud/Bavli",
+            vec![class("rashi", &["bavli/rashi-on-berakhot"])],
+        );
+        assert!(opened.is_empty(), "the column was already there");
+        let tab = w.active_tab().unwrap();
+        assert_eq!(tab.layout, before, "the reader's widths are the reader's");
+        assert!(tab.pane(rashi).is_some());
+        assert!(tab.gedolah.is_some());
+    }
+
+    #[test]
+    fn a_session_written_before_gedolahs_reads_back_and_a_gedolah_survives_the_file() {
+        let old = r#"{"tabs":[{"layout":{"kind":"leaf","pane":1},"panes":[{"id":1,"slug":"genesis"}],"focused":1}],"active":0,"next_pane":1}"#;
+        let mut w: Workspace = serde_json::from_str(old).unwrap();
+        assert_eq!(w.tabs[0].gedolah, None);
+
+        let base = w.tabs[0].panes[0].id;
+        w.seat(
+            base,
+            "Tanakh",
+            vec![class("rashi", &["rashi-on-genesis"]), class("ran", &[])],
+        );
+        let written = serde_json::to_string(&w).unwrap();
+        let back: Workspace = serde_json::from_str(&written).unwrap();
+        assert_eq!(back, w);
+        assert_eq!(back.tabs[0].gedolah.as_ref().unwrap().classes.len(), 2);
+    }
+
+    #[test]
+    fn forgetting_a_shelf_leaves_its_open_tabs_their_columns_and_no_more() {
+        let mut w = Workspace::default();
+        let base = w.open_tab("bavli/berakhot", None);
+        w.seat(
+            base,
+            "Talmud/Bavli",
+            vec![class("rashi", &["bavli/rashi-on-berakhot"])],
+        );
+        let other = w.open_tab("genesis", None);
+        w.seat(other, "Tanakh", vec![class("rashi", &["rashi-on-genesis"])]);
+
+        w.unseat("Talmud/Bavli");
+        assert_eq!(w.tabs[0].gedolah, None);
+        assert_eq!(w.tabs[0].panes.len(), 2, "nobody shut Rashi");
+        assert!(
+            w.tabs[1].gedolah.is_some(),
+            "the other shelf was not forgotten"
+        );
+    }
+
+    #[test]
+    fn the_base_of_a_tab_that_is_not_a_gedolah_is_the_pane_the_others_follow() {
+        let mut w = Workspace::default();
+        let gemara = w.open_tab("bavli/berakhot", None);
+        assert_eq!(
+            w.active_tab().unwrap().base(),
+            None,
+            "one sefer has no base"
+        );
+        let rashi = w
+            .split(gemara, Axis::Vertical, "bavli/rashi-on-berakhot", true)
+            .unwrap();
+        let tab = w.active_tab().unwrap();
+        assert_eq!(tab.base(), Some(gemara));
+        let beside: Vec<PaneId> = tab.beside(gemara).iter().map(|p| p.id).collect();
+        assert_eq!(beside, [rashi]);
     }
 }

@@ -453,6 +453,7 @@ pub fn shelf() -> Vec<Sefer> {
             ),
         )
         .dated("RI", "1200 CE")
+        .by("תוספות")
         .on("bavli/berakhot"),
         // Reaches daf 59b, so `בבא מציעא נט:` has a place to settle on. The
         // hundred and sixteen amudim before it are empty arrays, which is what
@@ -670,6 +671,7 @@ pub fn shelf() -> Vec<Sefer> {
             ),
         )
         .dated("AH", "1646 CE")
+        .by("דוד הלוי סגל")
         .on("shulchan-arukh/orach-chayim"),
         sefer(
             "shulchan-arukh/yoreh-deah",
@@ -699,6 +701,7 @@ pub fn shelf() -> Vec<Sefer> {
             ),
         )
         .dated("AH", "1646 CE")
+        .by("שבתי כהן")
         .on("shulchan-arukh/yoreh-deah")
         .also_called("ש\"ך"),
         sefer(
@@ -714,6 +717,7 @@ pub fn shelf() -> Vec<Sefer> {
             ),
         )
         .dated("AH", "1646 CE")
+        .by("דוד הלוי סגל")
         .on("shulchan-arukh/yoreh-deah"),
         // On the shelf so that `a_commentary_is_not_attached_to_a_sefer_it_was_never_written_on`
         // has the two volumes the Mishnah Berurah and the Magen Avraham are *not*
@@ -773,7 +777,11 @@ pub fn shelf() -> Vec<Sefer> {
             "RI",
             "1090 CE",
             "בראשית ברא - אין המקרא הזה אומר אלא דרשני",
-        ),
+        )
+        // Spelled with a gershayim where `Rashi on Berakhot` uses the ASCII
+        // quote. The corpus writes one man both ways, and a desk that keeps
+        // *Rashi* for a shelf has to find him under either.
+        .by("רש״י"),
         commentary_on_genesis(
             "ramban-on-genesis",
             "רמב\"ן על בראשית",
@@ -781,7 +789,8 @@ pub fn shelf() -> Vec<Sefer> {
             "RI",
             "1270 CE",
             "בראשית ברא אלהים - הפסוק הזה סוד גדול",
-        ),
+        )
+        .by("רמב\"ן"),
         commentary_on_genesis(
             "ibn-ezra-on-genesis",
             "אבן עזרא על בראשית",
@@ -789,7 +798,8 @@ pub fn shelf() -> Vec<Sefer> {
             "RI",
             "1150 CE",
             "בראשית - יש אומרים כי בי\"ת בראשית משרת",
-        ),
+        )
+        .by("אברהם אבן עזרא"),
         commentary_on_genesis(
             "sforno-on-genesis",
             "ספורנו על בראשית",

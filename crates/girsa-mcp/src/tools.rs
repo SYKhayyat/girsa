@@ -118,14 +118,16 @@ pub fn catalogue(writable: bool) -> Value {
     for, with nikud and te'amim stripped on both sides and nothing else changed. \
     On zero results you are handed the relaxation ladder with counts already \
     computed — nothing is applied. Pass mode='smart' to let the engine widen, and \
-    it will tell you that it did.",
+    it will tell you that it did. Pass mode='mistyped' when a word may be \
+    misspelled: one letter a word is forgiven — one that sounds like another, or \
+    two the wrong way round — and the note says how many hits that added.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "query": {"type": "string", "description": "Hebrew, unpointed or pointed."},
                     "mode": {
                         "type": "string",
-                        "enum": ["torat-emet", "smart", "regex"],
+                        "enum": ["torat-emet", "smart", "mistyped", "regex"],
                         "description": "Default torat-emet: literal, nothing expanded or guessed."
                     },
                     "sefer": {"type": "string", "description": "A work slug, to search inside one sefer."},
@@ -804,6 +806,7 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
     let mode = match args.get("mode").and_then(Value::as_str) {
         None | Some("torat-emet") => Mode::ToratEmet,
         Some("smart") => Mode::Smart,
+        Some("mistyped") => Mode::Mistyped,
         Some("regex") => Mode::Regex,
         Some(other) => return Err(format!("no such mode: {other}")),
     };
@@ -852,7 +855,6 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
             results,
             offers,
             note,
-            rungs: _,
             // The place these words also name. An agent asking this tool is
             // asking for hits; the offer is the window's affordance and there
             // is nothing here to click.
@@ -874,6 +876,7 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
                 "mode": match mode {
                     Mode::ToratEmet => "torat-emet",
                     Mode::Smart => "smart",
+                    Mode::Mistyped => "mistyped",
                     _ => "regex",
                 },
                 "searched_for": results.header,
@@ -893,14 +896,24 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
                 // that there is another thing it did not search.
                 "did_not_search": girsa_nearby::Unseen::over_layer(server.unindexed(), None).said(),
                 "hits": hits,
-                "note": note,
+                // The sentence, as it has always been here. The window takes
+                // the numbers and names instead (`girsa_search::bar::Note`).
+                "note": note.map(|note| note.said()),
                 // §9.6: priced, and applied to nothing. The counts are computed
                 // from the same query a click would run.
                 "offered_and_not_applied": offers.offers.iter().map(|offer| json!({
                     "rung": offer.label,
                     "would_find": offer.count,
                 })).collect::<Vec<Value>>(),
-                "could_not_be_priced": offers.refused.iter().map(|r| json!(r.why)).collect::<Vec<Value>>(),
+                "could_not_be_priced": offers.refused.iter().map(|r| json!(r.why.said))
+                    .chain(offers.mistyped.iter().filter_map(|m| m.as_ref().err()).map(|why| json!(why.said)))
+                    .collect::<Vec<Value>>(),
+                // Not a rung: what mode='mistyped' would find for these words,
+                // on a zero. Counted and not run.
+                "if_a_letter_was_mistyped": match &offers.mistyped {
+                    Some(Ok(count)) if *count > 0 => json!({"mode": "mistyped", "would_find": count}),
+                    _ => Value::Null,
+                },
             }))
         }
         Answer::Cited(landing) => Ok(json!({
@@ -908,7 +921,7 @@ fn search(server: &Server, args: &Value) -> Result<Value, String> {
             "typed": landing.typed,
             "places": landing.places.iter().map(|place| named(server, &place.run.first)).collect::<Vec<Value>>(),
         })),
-        Answer::Refused(why) => Err(why),
+        Answer::Refused(why) => Err(why.said),
     }
 }
 
@@ -1015,7 +1028,7 @@ fn resolve(server: &Server, args: &Value) -> Result<Value, String> {
     };
     let landing = match server.bar.ask(&citation, &chips, Paging::first(), &context) {
         Answer::Cited(landing) => landing,
-        Answer::Refused(why) => return Err(why),
+        Answer::Refused(why) => return Err(why.said),
         Answer::Segments { .. } => return Err("that did not read as a citation".to_string()),
     };
     let places: Vec<Value> = landing

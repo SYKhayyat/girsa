@@ -11,7 +11,10 @@ use std::sync::Arc;
 use girsa_app::display;
 use girsa_app::shelf::Shelf;
 use girsa_app::trouble::{refuse, Code};
-use girsa_app::view::{AtRow, ConcordanceRow, HitRow, LandingRow, OfferRow, PlaceRow, SaidRow};
+use girsa_app::view::{
+    AtRow, ConcordanceRow, HitRow, LandingRow, NearMissRow, OfferRow, PlaceRow, SaidRow,
+    UnpricedRow,
+};
 use girsa_search::bar::{Answer, Bar};
 use girsa_search::chips::{Chip, Chips};
 use girsa_search::facets::{self, Dimension, Facets, Row};
@@ -240,8 +243,9 @@ pub(crate) fn concordance(
 pub(crate) struct FoundPage {
     /// What was searched for, read off the query that ran.
     header: String,
-    /// What the mode did, where that is worth announcing.
-    note: Option<String>,
+    /// What the search did, where that is worth announcing — the kind, the
+    /// numbers and the names, for the window to put into its own words.
+    note: Option<girsa_search::bar::Note>,
     hits: Vec<HitRow>,
     total: usize,
     page: usize,
@@ -251,6 +255,18 @@ pub(crate) struct FoundPage {
     chips: Vec<Chip>,
     /// The relaxation ladder, priced and not applied (spec.md §9.6).
     offers: Vec<OfferRow>,
+    /// What the Mistyped mode would find for these words, on a literal zero —
+    /// beside the ladder, priced the same way, and not a rung: taking it sets
+    /// the mode chip. Absent when there is nothing down that road.
+    mistyped: Option<usize>,
+    /// The rungs, and that mode, whose count could not be worked out — named,
+    /// each with why. The ladder says which these are so that a chip that is
+    /// not there is not read as *nothing down that road*, and this is where
+    /// they were dropped.
+    unpriced: Vec<UnpricedRow>,
+    /// The instrument that answered, as itself. The line over an instrument's
+    /// results is made of this in the window; `header` says it in English.
+    instrument: Option<girsa_search::instruments::Instrument>,
     /// A refusal, in the words the engine gave.
     refused: Option<String>,
     /// A citation, when the mode was Citation.
@@ -331,7 +347,6 @@ pub(crate) fn find(
             results,
             offers,
             note,
-            rungs: _,
             landing,
         } => {
             let pages = results.total.div_ceil(size.max(1));
@@ -357,6 +372,32 @@ pub(crate) fn find(
                         rung: offer.rung.name().to_string(),
                     })
                     .collect(),
+                mistyped: offers
+                    .mistyped
+                    .as_ref()
+                    .and_then(|priced| priced.as_ref().ok().copied())
+                    .filter(|count| *count > 0),
+                unpriced: offers
+                    .refused
+                    .iter()
+                    .map(|unpriced| UnpricedRow {
+                        rung: unpriced.rung.name().to_string(),
+                        why: crate::state::search_said(&unpriced.why),
+                    })
+                    .chain(
+                        offers
+                            .mistyped
+                            .as_ref()
+                            .and_then(|priced| priced.as_ref().err())
+                            .map(|why| UnpricedRow {
+                                // Not a rung, and named as the window names
+                                // the offer it would have been.
+                                rung: "mistyped".to_string(),
+                                why: crate::state::search_said(why),
+                            }),
+                    )
+                    .collect(),
+                instrument: results.instrument.clone(),
                 refused: None,
                 // The place the words also name, offered above the hits and
                 // taken by nothing — the resolver was the best thing in this
@@ -374,10 +415,13 @@ pub(crate) fn find(
             facets: None,
             chips: chips.row(),
             offers: Vec::new(),
+            mistyped: None,
+            unpriced: Vec::new(),
+            instrument: None,
             refused: None,
             landing: Some(landing_row(&landing, shelf.as_deref(), style)),
         },
-        Answer::Refused(why) => FoundPage::refused(&chips, why),
+        Answer::Refused(why) => FoundPage::refused(&chips, crate::state::search_said(&why)),
     })
 }
 
@@ -395,6 +439,9 @@ impl FoundPage {
             facets: None,
             chips: chips.row(),
             offers: Vec::new(),
+            mistyped: None,
+            unpriced: Vec::new(),
+            instrument: None,
             refused: Some(why),
             landing: None,
         }
@@ -413,6 +460,9 @@ impl FoundPage {
             facets: None,
             chips: chips.row(),
             offers: Vec::new(),
+            mistyped: None,
+            unpriced: Vec::new(),
+            instrument: None,
             refused: None,
             landing: None,
         }
@@ -463,29 +513,43 @@ fn landing_row(
             work: place.run.first.work().to_string(),
         })
         .collect();
+    // A sefer by the name on its spine where the shelf has one, and by its
+    // slug where it does not — which is every sefer that is not on the shelf.
+    let called = |slug: &str| {
+        shelf
+            .and_then(|shelf| shelf.work(slug))
+            .map_or_else(|| slug.to_string(), |work| work.he_title.clone())
+    };
     LandingRow {
-        // With one candidate the sentence *is* the place, and `Landing::describe`
-        // hands back the ref's own spelling of it. With several it is a count,
-        // which is a sentence about the answer and stays where it is.
-        said: match places.as_slice() {
-            [only] => only.said.clone(),
-            _ => landing.describe(),
-        },
+        typed: landing.typed.clone(),
+        // The count `Landing::describe` says, and not the length of `places`:
+        // a candidate whose sefer is not here is still one it could be.
+        candidates: landing.places.len() + landing.unrefuted(),
         places,
-        near: landing.near.iter().map(near_said).collect(),
+        near: landing
+            .near
+            .iter()
+            .map(|near| near_row(near, &called))
+            .collect(),
     }
 }
 
-fn near_said(near: &girsa_search::citation::NearMiss) -> String {
+/// A near miss, as what it is. The window has the sentence for each kind; this
+/// used to write them, in English, around a slug.
+fn near_row(
+    near: &girsa_search::citation::NearMiss,
+    called: &impl Fn(&str) -> String,
+) -> NearMissRow {
     use girsa_search::citation::NearMiss;
     match near {
-        NearMiss::AddressNotThere { reference, work } => {
-            format!("{work} is here, and has no {}", reference.from())
-        }
-        NearMiss::NotOnTheShelf { work, .. } => {
-            format!("{work} would answer it, and is not on this shelf")
-        }
-        NearMiss::OtherTitle { spelling, .. } => spelling.clone(),
+        NearMiss::AddressNotThere { reference, work } => NearMissRow::AddressNotThere {
+            work: called(work),
+            address: reference.from().to_string(),
+        },
+        NearMiss::NotOnTheShelf { work, .. } => NearMissRow::NotOnTheShelf { work: called(work) },
+        NearMiss::OtherTitle { spelling, .. } => NearMissRow::OtherTitle {
+            spelling: spelling.clone(),
+        },
     }
 }
 
@@ -531,7 +595,7 @@ pub(crate) fn find_rung(
     let found = bar
         .index()
         .search_widened_in(&widened, &chips.scope, paging)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| crate::state::search_said(&e.into()))?;
 
     let state = shared.lock().map_err(|_| State::poisoned())?;
     let pointing = state.session.pointing;
@@ -550,15 +614,10 @@ pub(crate) fn find_rung(
     let names = shelf.as_ref().map(|shelf| state.names(shelf));
     Ok(FoundPage {
         header,
-        // The rung that was applied, and how to go back — **coded**, not
-        // written out. A Hebrew sentence composed in the shell is the same
-        // defect as an English one: an English window would have shown it in
-        // Hebrew. `app/src/trouble.ts` says it in whichever language the reader
+        // The rung that was applied, by name. The window has a word for it
+        // and a sentence about going back, in whichever language the reader
         // is in.
-        note: Some(girsa_app::trouble::refuse(
-            girsa_app::trouble::Code::RungApplied,
-            "a rung was applied — search again without it to go back",
-        )),
+        note: Some(girsa_search::bar::Note::Rung { rung: rung.name() }),
         hits: found
             .hits
             .iter()
@@ -570,6 +629,9 @@ pub(crate) fn find_rung(
         facets: None,
         chips: chips.row(),
         offers: Vec::new(),
+        mistyped: None,
+        unpriced: Vec::new(),
+        instrument: None,
         refused: None,
         landing: None,
     })

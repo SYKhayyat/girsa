@@ -399,6 +399,102 @@ body {
   color: var(--mark);
 }
 
+/* --- the mefarshim beside the sefer, and the shelf they are kept for ---- *
+ *
+ * One line over the columns (#44). It wraps rather than scrolls: six
+ * commentators and a box of shelves do not fit a narrow window on one line,
+ * and a strip that hid the *forget* button off its edge would be a setting
+ * with no way back. */
+.gedolah {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
+.gedolah-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gedolah-chip {
+  font: inherit;
+  font-family: var(--hebrew);
+  font-size: 13px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 1px 8px;
+}
+
+/* Opened since, and not one of those kept: the same chip with a broken
+ * edge, so *keep* visibly has something to add. */
+.gedolah-chip.is-new {
+  border-style: dashed;
+}
+
+/* He has a sefer here and its column is shut. A button — the one chip that
+ * does something — and quieter than an open one. */
+.gedolah-chip.is-shut {
+  color: var(--ink-quiet);
+  cursor: pointer;
+}
+
+.gedolah-chip.is-shut:hover {
+  color: var(--ink);
+  border-color: var(--mark);
+}
+
+/* Nothing of his on this sefer. Greyed and struck rather than left out: he
+ * was asked for, and the strip is where that is said. */
+.gedolah-chip.is-absent {
+  color: var(--ink-quiet);
+  text-decoration: line-through;
+  opacity: 0.6;
+  cursor: help;
+}
+
+.gedolah-unnamed {
+  font-style: italic;
+  cursor: help;
+}
+
+.gedolah-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.gedolah-shelf {
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 2px 4px;
+  max-width: 220px;
+}
+
+.gedolah-tools .tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A column whose sefer has nothing on the line being read (#44). It stays
+ * where it was — see `PaneView.goTo` — and what it is showing is a comment on
+ * some other line, so it steps back. The header keeps its strength: `אין כאן`
+ * is the one thing on this column that is about the line. */
+.pane.is-nothing-here .pane-body {
+  opacity: 0.4;
+}
+
 /* --- the splits -------------------------------------------------------- */
 
 .panes {

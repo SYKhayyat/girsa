@@ -70,6 +70,7 @@ const CALLED = new Map([
   ["PageWordsRow", "PageWords"],
 
   ["ReadingRow", "Reading"],
+  ["UnpricedRow", "Unpriced"],
   ["SaidRow", "SaidPlace"],
   ["ScanMarkRow", "ScanMark"],
   ["ScanView", "ScanOpen"],

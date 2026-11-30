@@ -100,6 +100,7 @@ export type Doing =
   // name because its commonest failure is the engine's refusal to change the
   // arrangement, and the button's whole job is to change it.
   | "follow"
+  | "keep_mefarshim"
   | "general";
 
 export interface Trouble {
@@ -146,6 +147,7 @@ const DOING: Record<Doing, () => string> = {
   close_tab: () => say("doingCloseTab"),
   theme: () => say("doingTheme"),
   follow: () => say("doingFollow"),
+  keep_mefarshim: () => say("doingKeepMefarshim"),
   general: () => say("doingSomething"),
 };
 
@@ -215,12 +217,12 @@ const CODED: Record<string, (doing: string) => string> = {
   // Not a failure either, and not the same step: the reader did highlight
   // something, and it was a phrase where one word is what a concordance counts.
   "not-one-word": () => say("codeNotOneWord"),
+  // Not a failure: the reader asked to keep the mefarshim beside a sefer for
+  // its shelf and there is none there that can be found again on the next
+  // sefer. The strip does not offer the button then; this is what a click on
+  // a strip that has gone stale meets.
+  "nothing-to-keep": () => say("codeNothingToKeep"),
   offline: () => say("codeOffline"),
-  // Not a refusal either — the ladder announcing what it applied. It is in this
-  // table because the window says it, and everything the window says comes from
-  // one place. It used to be a Hebrew sentence written out in `lib.rs`, which
-  // an English window would have shown in Hebrew.
-  "rung-applied": () => say("codeRungApplied"),
   // Not a failure and not a note: a **stop**, on the one write in the drawer
   // that can destroy a document the reader does not have open. The window
   // catches this one by name (`writing.ts`) and asks rather than showing it —
@@ -249,6 +251,27 @@ const CODED: Record<string, (doing: string) => string> = {
   // reader needs — permission against not-found — lives only in their own
   // words. Those fall through to `FAMILIES` below, where matching somebody
   // else's prose is honest because there is nothing else to match.
+  // The search engine's refusals: `girsa_search::refusal::Why::name`, which
+  // `trouble.test.mjs` reads off the Rust and wants a line here for each.
+  "nothing-asked": () => say("codeNothingAsked"),
+  "too-broad": () => say("codeTooBroad"),
+  "too-many-words": () => say("codeTooManyWords"),
+  "too-many-forms": () => say("codeTooManyForms"),
+  "too-many-mistakes": () => say("codeTooManyMistakes"),
+  "too-many-patterns": () => say("codeTooManyPatterns"),
+  "pattern-too-long": () => say("codePatternTooLong"),
+  "pattern-has-marks": () => say("codePatternHasMarks"),
+  "pattern-has-final": () => say("codePatternHasFinal"),
+  "pattern-anchored": () => say("codePatternAnchored"),
+  "pattern-near": () => say("codePatternNear"),
+  "pattern-will-not-compile": () => say("codePatternWillNotCompile"),
+  "not-letters": () => say("codeNotLetters"),
+  "needs-a-sefer": () => say("codeNeedsASefer"),
+  "skip-too-long": () => say("codeSkipTooLong"),
+  "skip-zero": () => say("codeSkipZero"),
+  "skip-backwards": () => say("codeSkipBackwards"),
+  "no-lexicon": () => say("codeNoLexicon"),
+
   "post-not-running": () => fill("codePostNotRunning", { ksav: KSAV }),
   "post-unreachable": (doing) => fill("codePostUnreachable", { doing }),
   "post-refused": (doing) => fill("codePostRefused", { doing }),

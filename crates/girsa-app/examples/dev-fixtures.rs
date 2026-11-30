@@ -68,6 +68,9 @@ fn main() -> std::process::ExitCode {
         .split(leader_pane, Axis::Vertical, FOLLOWER, true)
         .unwrap_or(leader_pane);
     workspace.set_ratio(0, 550);
+    let columns_tab = workspace.active_tab().cloned().unwrap_or_else(|| {
+        unreachable!("a tab was opened three lines up");
+    });
 
     // `girsa_app::view::Opening`, the real type.
     //
@@ -102,6 +105,13 @@ fn main() -> std::process::ExitCode {
         showing: session.showing,
         fixes: 0,
         suspects: 0,
+        // Nothing is kept out here — keeping writes to your own layer — so
+        // this is the strip a reader sees over columns they opened by hand.
+        gedolah: girsa_app::view::GedolahView::of(
+            &columns_tab,
+            &shelf,
+            &girsa_app::gedolah::Profiles::default(),
+        ),
     };
     write(&out.join("state.json"), &serde_json::json!(state));
 

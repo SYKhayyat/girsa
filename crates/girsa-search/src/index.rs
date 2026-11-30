@@ -54,7 +54,7 @@ use tantivy::{
 };
 
 use crate::ladder::{
-    Alternative, Form, Offer, Offers, Position, Refusal, Rung, Standing, Widened, Widening,
+    Alternative, Form, Offer, Offers, Position, Rung, Standing, Unpriced, Widened, Widening,
     MOST_EXACT_QUERIES,
 };
 use crate::proximity::{OrderedProximity, Slot};
@@ -1085,6 +1085,22 @@ impl SearchIndex {
         Ok(self.confined(built, scope))
     }
 
+    /// Build a widening that did not come off the ladder — what
+    /// [`crate::mistyped::Mistyped`] asks.
+    ///
+    /// # Errors
+    ///
+    /// As [`SearchIndex::search_widened`].
+    pub fn prepare_widening(
+        &self,
+        widening: &Widening,
+        max_expansions: u32,
+        scope: &Scope,
+    ) -> Result<Prepared, IndexError> {
+        let built = self.build(widening, max_expansions)?;
+        Ok(self.confined(built, scope))
+    }
+
     /// Confine a built query to a scope.
     ///
     /// Every clause added here is a `Must` or a `MustNot`, so a scope can only
@@ -1301,9 +1317,9 @@ impl SearchIndex {
                             count,
                             widened,
                         }),
-                        Err(why) => offers.refused.push(Refusal {
+                        Err(why) => offers.refused.push(Unpriced {
                             rung,
-                            why: why.to_string(),
+                            why: why.into(),
                         }),
                     }
                 }

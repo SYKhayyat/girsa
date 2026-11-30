@@ -30,8 +30,10 @@
 // the thing it is exempt for turns this red too.
 
 import { check, ok } from "./harness.mjs";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import os from "node:os";
 import path from "node:path";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -49,14 +51,48 @@ const SKIP = new Set([
   "personal",
 ]);
 
-/** Every source file in the repository, with comments stripped. */
-function sources() {
+/**
+ * The directories under `root` that git ignores, as paths from `root`.
+ *
+ * `SKIP` is a list of names somebody thought of, and the directory that broke
+ * this sweep was one nobody had: an agent session keeps its worktrees under
+ * `.ink/`, each a whole second copy of this tree, and every exempt file was met
+ * again under a path its exemption does not name. Git already knew — the tool
+ * that makes the directory writes it into `.git/info/exclude` — so the question
+ * *is this ours* is asked of the one program that has the answer, and the next
+ * tool's directory is skipped without this file hearing about it.
+ *
+ * A tree that is not a checkout (a tarball, an unpacked release) has no answer
+ * to give, and `SKIP` alone is what it had before.
+ */
+function ignored(root) {
+  try {
+    const listed = execFileSync(
+      "git",
+      ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"],
+      { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    );
+    return new Set(
+      listed
+        .split("\0")
+        .filter((entry) => entry.endsWith("/"))
+        .map((entry) => entry.slice(0, -1)),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/** Every source file under `root`, with comments stripped. */
+function sources(root = ROOT) {
   const out = [];
+  const notOurs = ignored(root);
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       if (SKIP.has(name)) continue;
       const full = path.join(dir, name);
       if (statSync(full).isDirectory()) {
+        if (notOurs.has(path.relative(root, full).replace(/\\/gu, "/"))) continue;
         walk(full);
         continue;
       }
@@ -65,10 +101,10 @@ function sources() {
       // for it, which is the one exemption every prohibition sweep needs and
       // the only one any of them has.
       if (name === "prohibitions.test.mjs") continue;
-      out.push([path.relative(ROOT, full).replace(/\\/gu, "/"), strip(readFileSync(full, "utf8"))]);
+      out.push([path.relative(root, full).replace(/\\/gu, "/"), strip(readFileSync(full, "utf8"))]);
     }
   };
-  walk(ROOT);
+  walk(root);
   return out;
 }
 
@@ -270,7 +306,48 @@ function breaks(rule, body) {
   return rule.contains.some((fragment) => body.includes(fragment));
 }
 
+/**
+ * A checkout with a directory in it that git was told is not part of it.
+ *
+ * Made in the temporary directory rather than found here, because this
+ * repository only proves the arrangement it happens to be in: the sweep was
+ * green for months in every checkout that had no such directory.
+ */
+function aCheckoutWithSomebodyElsesTreeInIt() {
+  const root = mkdtempSync(path.join(os.tmpdir(), "girsa-sweep-"));
+  try {
+    execFileSync("git", ["init", "--quiet", root], { stdio: "ignore" });
+  } catch {
+    rmSync(root, { recursive: true, force: true });
+    return null;
+  }
+  const put = (file, body) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), body);
+  };
+  put("app/src/ours.ts", "export const ours = 1;\n");
+  put(".elsewhere/worktrees/one/app/src/theirs.ts", "export const theirs = 1;\n");
+  put("kept/app/src/untracked.ts", "export const untracked = 1;\n");
+  // Where a tool that makes such a directory writes it: the checkout's own
+  // exclude file, which is not committed and so is in nobody's `.gitignore`.
+  put(".git/info/exclude", "/.elsewhere/\n");
+  return root;
+}
+
 export async function run() {
+  const checkout = aCheckoutWithSomebodyElsesTreeInIt();
+  ok("git is here to be asked what it ignores", checkout !== null);
+  if (checkout !== null) {
+    check(
+      "the sweep reads what git does not ignore, and a file nobody has added yet is in it",
+      sources(checkout)
+        .map(([f]) => f)
+        .sort(),
+      ["app/src/ours.ts", "kept/app/src/untracked.ts"],
+    );
+    rmSync(checkout, { recursive: true, force: true });
+  }
+
   const files = sources();
   ok("the sweep found the repository", files.length > 100, `${files.length} files`);
   for (const ext of ["ts", "mjs", "rs"]) {

@@ -569,11 +569,12 @@ pub fn paragraphs(text: &str) -> Vec<RawSegment> {
 
 /// Read bytes as text, and say how.
 ///
-/// UTF-8 first, with or without a BOM, then UTF-16 if it says so, then
-/// **windows-1255** — which is what a Hebrew `.txt` off a Windows machine is,
-/// and which as UTF-8 is not a string at all. Which one was used goes into the
-/// work's `edition`, because a reader looking at a mangled word deserves to be
-/// able to see what it was read as.
+/// UTF-8 first, with or without a BOM, then UTF-16 if it says so, then one of
+/// the two Hebrew code pages: **windows-1255** — which is what a Hebrew `.txt`
+/// off a Windows machine is, and which as UTF-8 is not a string at all — or
+/// **cp862** where `is_dos_hebrew` says the letters are DOS's. Which one was
+/// used goes into the work's `edition`, because a reader looking at a mangled
+/// word deserves to be able to see what it was read as.
 #[must_use]
 pub fn decode(bytes: &[u8]) -> (String, &'static str) {
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
@@ -598,7 +599,112 @@ pub fn decode(bytes: &[u8]) -> (String, &'static str) {
             .collect();
         return (String::from_utf16_lossy(&wide), "utf-16");
     }
-    (from_1255(bytes), "windows-1255")
+    if is_dos_hebrew(bytes) {
+        let text = from_862(bytes);
+        let how = if is_drawn(&text) {
+            "cp862, in the order the screen drew it, so every word is backwards"
+        } else {
+            "cp862"
+        };
+        return (text, how);
+    }
+    let text = from_1255(bytes);
+    let how = if is_drawn(&text) {
+        "windows-1255, in the order the screen drew it, so every word is backwards"
+    } else {
+        "windows-1255"
+    };
+    (text, how)
+}
+
+/// Whether Hebrew was written down in the order a screen drew it, left to
+/// right, rather than the order it is read in.
+///
+/// DOS had no notion of direction, so a good many of its files are this way,
+/// and ISO-8859-8 is this way by definition. The letters decode correctly and
+/// every word is backwards. Nothing here turns them round — that needs to know
+/// which runs were numbers and Latin and where a bracket was mirrored, and a
+/// wrong guess is a sefer rearranged under permanent ids — so the one thing
+/// done is to **say so** on the work.
+///
+/// The five final letters tell: `ך ם ן ף ץ` close a word, so text in which
+/// more words open on one than close on one is being read from the wrong end.
+/// Words of one letter are not counted, which is what keeps `רמב"ם` out of it.
+fn is_drawn(text: &str) -> bool {
+    let is_final = |letter: char| matches!(letter, 'ך' | 'ם' | 'ן' | 'ף' | 'ץ');
+    let letters: String = text
+        .chars()
+        // The points and the te'amim sit inside a word; maqaf, paseq and sof
+        // pasuq are in the same block and end one.
+        .filter(|c| {
+            !('\u{0591}'..='\u{05C7}').contains(c)
+                || matches!(c, '\u{05BE}' | '\u{05C0}' | '\u{05C3}' | '\u{05C6}')
+        })
+        .collect();
+    let (mut open, mut close) = (0_usize, 0_usize);
+    for word in letters.split(|c: char| !('א'..='ת').contains(&c)) {
+        let mut within = word.chars();
+        let (Some(first), Some(last)) = (within.next(), within.next_back()) else {
+            continue;
+        };
+        open += usize::from(is_final(first));
+        close += usize::from(is_final(last));
+    }
+    open > close
+}
+
+/// Whether these bytes are Hebrew off DOS rather than off Windows.
+///
+/// The two code pages keep the alphabet in different places — CP862 at
+/// `0x80..=0x9A`, windows-1255 at `0xE0..=0xFA` — and windows-1255 has curly
+/// quotes, dashes and an ellipsis on seven of the bytes DOS spells letters
+/// with. So a DOS file read as Windows is not all `U+FFFD`: `ספק` is `'"—`,
+/// which is the plausible-and-wrong reading [`from_1255`] exists to refuse.
+///
+/// The letters vote, and only the ones standing in a word: a lone byte in
+/// DOS's range is a quote or a dash in a Windows file, and two together are
+/// Hebrew. DOS has it when its letters outnumber both Windows's and the Latin
+/// ones — the second so that an English file with curly quotes in it is not
+/// given a `ף` for each of them.
+fn is_dos_hebrew(bytes: &[u8]) -> bool {
+    let dos = |byte: &u8| (0x80..=0x9A).contains(byte);
+    let in_words = bytes
+        .iter()
+        .enumerate()
+        .filter(|(i, byte)| {
+            dos(byte)
+                && (i
+                    .checked_sub(1)
+                    .and_then(|before| bytes.get(before))
+                    .is_some_and(dos)
+                    || bytes.get(i + 1).is_some_and(dos))
+        })
+        .count();
+    let windows = bytes.iter().filter(|b| (0xE0..=0xFA).contains(*b)).count();
+    let latin = bytes.iter().filter(|b| b.is_ascii_alphabetic()).count();
+    in_words > windows && in_words > latin
+}
+
+/// CP862, the Hebrew code page of DOS.
+///
+/// The alphabet and nothing clever, as [`from_1255`] is: the code page has no
+/// nikud, and the rest of its upper half is line-drawing and Greek, which stay
+/// **visible** as `U+FFFD` rather than being guessed at.
+fn from_862(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .map(|byte| match byte {
+            0x00..=0x7F => char::from(*byte),
+            // א through ת.
+            0x80..=0x9A => point(0x05D0 + u32::from(byte - 0x80)),
+            0xAB => '½',
+            0xAC => '¼',
+            0xAE => '«',
+            0xAF => '»',
+            0xFF => ' ',
+            _ => char::REPLACEMENT_CHARACTER,
+        })
+        .collect()
 }
 
 /// Windows-1255, the Hebrew code page.
@@ -773,6 +879,73 @@ mod tests {
         // table skipped on its way from sheva to qubuts.
         let (holam, _) = decode(&[0xE5, 0xCA]);
         assert_eq!(holam, "\u{05D5}\u{05BA}");
+    }
+
+    #[test]
+    fn dos_hebrew_is_read_as_letters_and_windows_punctuation_is_left_alone() {
+        // The whole alphabet, in the order the code page keeps it.
+        let alphabet: Vec<u8> = (0x80..=0x9A).collect();
+        let (text, encoding) = decode(&alphabet);
+        assert_eq!(encoding, "cp862");
+        assert_eq!(text, "אבגדהוזחטיךכלםמןנסעףפץצקרשת");
+
+        // A byte DOS draws a box with is not quietly turned into a letter.
+        let (boxed, encoding) = decode(&[0x99, 0x8C, 0x85, 0x8D, 0xC4]);
+        assert_eq!(encoding, "cp862");
+        assert_eq!(boxed, "שלום\u{FFFD}");
+
+        // The other way round, which is what a guess can get wrong. A Windows
+        // file whose words are Hebrew keeps its dash and its quotes: `אב–גד`
+        // and `“אב”`, where 0x96, 0x93 and 0x94 are `צ`, `ף` and `פ` to DOS.
+        let (dashed, encoding) = decode(&[0xE0, 0xE1, 0x96, 0xE2, 0xE3]);
+        assert_eq!(encoding, "windows-1255");
+        assert_eq!(dashed, "אב–גד");
+        let (quoted, encoding) = decode(&[0x93, 0xE0, 0xE1, 0x94]);
+        assert_eq!(encoding, "windows-1255");
+        assert_eq!(quoted, "\"אב\"");
+
+        // An English file with a dash against a closing quote has two of
+        // DOS's letters side by side, and is still not Hebrew.
+        let mut english = b"he said".to_vec();
+        english.extend_from_slice(&[0x97, 0x94]);
+        let (said, encoding) = decode(&english);
+        assert_eq!(encoding, "windows-1255");
+        assert_eq!(said, "he said—\"");
+
+        // Nor is a file with no letters in it at all: `1–2`.
+        let (range, encoding) = decode(&[b'1', 0x96, b'2']);
+        assert_eq!(encoding, "windows-1255");
+        assert_eq!(range, "1–2");
+    }
+
+    #[test]
+    fn a_word_that_opens_on_a_final_letter_was_written_as_the_screen_drew_it() {
+        // `שלום עולם`, read and drawn.
+        let read = [0x99, 0x8C, 0x85, 0x8D, b' ', 0x92, 0x85, 0x8C, 0x8D];
+        let drawn = [0x8D, 0x8C, 0x85, 0x92, b' ', 0x8D, 0x85, 0x8C, 0x99];
+        assert_eq!(decode(&read).1, "cp862");
+        let (text, how) = decode(&drawn);
+        assert_eq!(text, "םלוע םולש", "the letters are not moved");
+        assert!(
+            how.starts_with("cp862") && how.contains("backwards"),
+            "{how}"
+        );
+
+        // The same of a Windows file, which is what ISO-8859-8 is by rule.
+        let (text, how) = decode(&[0xED, 0xE5, 0xEC, 0xF9]);
+        assert_eq!(text, "םולש");
+        assert!(
+            how.starts_with("windows-1255") && how.contains("backwards"),
+            "{how}"
+        );
+
+        // A sefer with no final letter in it has nothing to be told by, and
+        // is not accused; nor is one where a lone final stands after gershayim.
+        assert!(!is_drawn("אבג דהו"));
+        assert!(!is_drawn("רמב\"ם כתב"));
+        // Nikud does not hide where a word ends: `שָׁלוֹם`.
+        assert!(!is_drawn("שָׁלוֹם"));
+        assert!(is_drawn("םוֹלָׁש"));
     }
 
     #[test]

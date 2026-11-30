@@ -1,16 +1,21 @@
 {
-  "_readme": "The coverage manifest. Every surface of the tree, where it is tested, and what is honestly not swept. `node tools/check-coverage.mjs` validates every claim in here against the tree on every gate run: files must exist, named tests must exist, and each invariant's pinning test must actually mention the thing it pins (the `keyword`). The mutation table doubles as the input to `node tools/mutation.mjs`, which breaks each guard and demands the pinning test fail. The narrative version of this file is docs/coverage.md; if the two ever disagree, the checker is right and the prose has rotted.",
+  "_readme": "The coverage manifest. Every surface of the tree, where it is tested, and what is honestly not swept. `node tools/check-coverage.mjs` validates every claim in here against the tree on every gate run: files must exist, named tests must exist, and each invariant's pinning test must actually mention the thing it pins (the `keyword`). The mutation table doubles as the input to `node tools/mutation.mjs`, which breaks each guard and demands the pinning test fail. The narrative version of this file is docs/coverage.md; if the two ever disagree, the checker is right and the prose has rotted. Counts are not kept in here, because nothing in this file recounts one: docs/coverage.md carries them marked, and `the_numbers_in_the_readme_are_measurements` holds them to the tree.",
   "surfaces": [
     {
       "name": "girsa-plain",
       "what": "plaintext reading and normalization",
-      "tests": ["crates/girsa-plain/src/lib.rs"],
+      "tests": [
+        "crates/girsa-plain/src/lib.rs"
+      ],
       "note": "unit-tested inside the crate"
     },
     {
       "name": "girsa-personal",
       "what": "the personal layer: append-only logs, tombstones, compaction, six stores",
-      "tests": ["crates/girsa-personal/src/log.rs", "crates/girsa-personal/src/store.rs"],
+      "tests": [
+        "crates/girsa-personal/src/log.rs",
+        "crates/girsa-personal/src/store.rs"
+      ],
       "note": "unit-tested inside the crate, including the durability findings M2/M3"
     },
     {
@@ -31,12 +36,15 @@
       "name": "girsa-search",
       "what": "the index, citation, facets, the widening ladder, proximity",
       "tests": [
+        "crates/girsa-search/tests/a_build_takes_a_personal_layer_with_no_seforim_in_it.rs",
         "crates/girsa-search/tests/a_note_is_searchable_before_the_next_rebuild.rs",
         "crates/girsa-search/tests/a_section_named_like_a_level_word.rs",
         "crates/girsa-search/tests/a_sefer_of_yours_is_citable.rs",
         "crates/girsa-search/tests/a_sefer_that_arrives_later_is_readable.rs",
         "crates/girsa-search/tests/a_typo_you_fixed_is_findable_by_the_word.rs",
         "crates/girsa-search/tests/a_word_and_every_place_it_is_said.rs",
+        "crates/girsa-search/tests/a_word_is_found_in_every_spelling.rs",
+        "crates/girsa-search/tests/a_word_is_found_with_its_endings.rs",
         "crates/girsa-search/tests/narrow_on_the_second_try.rs",
         "crates/girsa-search/tests/offered_not_applied.rs",
         "crates/girsa-search/tests/one_index_two_places.rs",
@@ -63,13 +71,19 @@
     {
       "name": "girsa-fix",
       "what": "corrections and their application",
-      "tests": ["crates/girsa-fix/tests", "crates/girsa-fix/src/lib.rs"],
+      "tests": [
+        "crates/girsa-fix/tests",
+        "crates/girsa-fix/src/lib.rs"
+      ],
       "note": "unit and integration"
     },
     {
       "name": "girsa-note",
       "what": "notes, marks, saved queries, two people's layers",
-      "tests": ["crates/girsa-note/tests/two_peoples_layers_become_one.rs", "crates/girsa-note/src/lib.rs"],
+      "tests": [
+        "crates/girsa-note/tests/two_peoples_layers_become_one.rs",
+        "crates/girsa-note/src/lib.rs"
+      ],
       "note": "merge-across-layers refusal is the hard case and is pinned"
     },
     {
@@ -101,26 +115,35 @@
     },
     {
       "name": "girsa-app",
-      "what": "the library the shell calls: sending, held, workspace, luach, view, arrangement, session",
-      "tests": ["crates/girsa-app/tests"],
-      "note": "twenty-five integration files, including the gates that read the whole tree"
+      "what": "the library the shell calls: sending, held, workspace, gedolah, luach, view, arrangement, session",
+      "tests": [
+        "crates/girsa-app/tests"
+      ],
+      "note": "integration files, including the gates that read the whole tree"
     },
     {
       "name": "girsa-export",
       "what": "fixed seforim out to text and word files",
-      "tests": ["crates/girsa-export/tests/a_fixed_sefer_comes_out.rs"],
+      "tests": [
+        "crates/girsa-export/tests/a_fixed_sefer_comes_out.rs"
+      ],
       "note": "the word-file round-trip is the interop half"
     },
     {
       "name": "girsa-nearby",
       "what": "adjacency and what you have not seen",
-      "tests": ["crates/girsa-nearby/tests", "crates/girsa-nearby/src/unseen.rs"],
+      "tests": [
+        "crates/girsa-nearby/tests",
+        "crates/girsa-nearby/src/unseen.rs"
+      ],
       "note": "thin — one integration file and the unseen unit tests"
     },
     {
       "name": "girsa-desk",
       "what": "the desk: sessions, refreshing, citing, documents",
-      "tests": ["crates/girsa-desk/src"],
+      "tests": [
+        "crates/girsa-desk/src"
+      ],
       "note": "unit-tested inside the crate; no integration file"
     },
     {
@@ -137,20 +160,24 @@
     {
       "name": "girsa-fixture",
       "what": "the test shelf",
-      "tests": ["crates/girsa-fixture/src/lib.rs"],
+      "tests": [
+        "crates/girsa-fixture/src/lib.rs"
+      ],
       "note": "what every other crate's tests stand on"
     },
     {
       "name": "app/src-tauri",
       "what": "the Tauri shell: commands, refusal codes, post, clipboard",
       "tests": [],
-      "note": "no test files; held by shell clippy, shell fmt, the window suite's wire tests, and the 22 girsa-app gates that read lib.rs"
+      "note": "no test files; held by shell clippy, shell fmt, the window suite's wire tests, and the girsa-app checks that read the shell's source"
     },
     {
       "name": "app/src (the window)",
-      "what": "35 TypeScript modules",
-      "tests": ["app/test"],
-      "note": "24 window test files, ~538 tests, run by `node test/run.mjs`"
+      "what": "the window's TypeScript modules",
+      "tests": [
+        "app/test"
+      ],
+      "note": "the window test files, run by `node test/run.mjs`"
     }
   ],
   "invariants": [
@@ -243,7 +270,7 @@
         "keyword": "inserted"
       },
       "crate": "girsa-corpus",
-      "why": "A pin is the one placement in the links panel a reader vouched for, and it was placed by `SegmentId::covers` and by raw offsets \u2014 the two predicates this repository keeps two types for. A mutation that accepts any segment must be caught: `covers` says yes to a cut's child and to a se'if inserted beside it, and only the first is the parent's words. This is the only test that separates the two \u2014 through the panel they agree on every input it can produce, because an inserted se'if is not reachable by the link either."
+      "why": "A pin is the one placement in the links panel a reader vouched for, and it was placed by `SegmentId::covers` and by raw offsets — the two predicates this repository keeps two types for. A mutation that accepts any segment must be caught: `covers` says yes to a cut's child and to a se'if inserted beside it, and only the first is the parent's words. This is the only test that separates the two — through the panel they agree on every input it can produce, because an inserted se'if is not reachable by the link either."
     },
     {
       "name": "A broken queue is not an empty queue",
@@ -256,7 +283,7 @@
         "keyword": "QueuePoisoned"
       },
       "crate": "girsa-corpus",
-      "why": "#55: `queue.lock().ok()?` made a poisoned queue answer as an empty one, every worker stood down, and `run` returned `Ok(0)` \u2014 which `girsa-fetch` prints as *complete* and exits 0 on. The comment above that line named the failure mode and the code could not express it, which is the audit's own finding. A mutation that restores the `None` must be caught."
+      "why": "#55: `queue.lock().ok()?` made a poisoned queue answer as an empty one, every worker stood down, and `run` returned `Ok(0)` — which `girsa-fetch` prints as *complete* and exits 0 on. The comment above that line named the failure mode and the code could not express it, which is the audit's own finding. A mutation that restores the `None` must be caught."
     },
     {
       "name": "A damaged index refuses rather than answering with less",
@@ -269,17 +296,17 @@
         "keyword": "a body row that will not parse is its own reason"
       },
       "crate": "girsa-link",
-      "why": "#56 proposed skipping a row that will not parse. A row names the byte range the edges landing on one place live in, so skipping it makes the index answer with *fewer* edges than the gate \u2014 and it is the fast path, so nothing notices. That breaks the only property licensing a second read path: it may differ in speed and may not differ in answers. A mutation that skips instead of refusing must be caught, because this is the shape the proposal would have taken."
+      "why": "#56 proposed skipping a row that will not parse. A row names the byte range the edges landing on one place live in, so skipping it makes the index answer with *fewer* edges than the gate — and it is the fast path, so nothing notices. That breaks the only property licensing a second read path: it may differ in speed and may not differ in answers. A mutation that skips instead of refusing must be caught, because this is the shape the proposal would have taken."
     },
     {
       "name": "A citation resolves against the document it names",
       "source": "spec.md",
-      "find": "### 9.4 Morphology \u2014 deliberately deferred",
-      "replace": "### 9.4a Morphology \u2014 deliberately deferred",
+      "find": "### 9.4 Morphology — deliberately deferred",
+      "replace": "### 9.4a Morphology — deliberately deferred",
       "test": {
         "file": "crates/girsa-app/tests/a_citation_names_something_that_is_there.rs",
         "fn": "every_section_a_comment_cites_is_a_section",
-        "keyword": "\u00a79.4"
+        "keyword": "§9.4"
       },
       "crate": "girsa-app",
       "why": "lamdan item 11: §9.4 is cited from the search crate, the ladder and the shell, and a renumbering is the one edit no compiler sees. The citation reads like a fact for exactly as long as nobody checks it, which is item 13 in the wild."
@@ -478,6 +505,123 @@
       },
       "crate": "girsa-search",
       "why": "#48's acceptance is *lists every occurrence*. An answer holds five hundred places, so the list is walked a stretch at a time, and the walk reaches every place once only if each stretch is cut out of the one order. The first version cut it out of the search's ranking: five hundred places with holes between them and no way to the rest."
+    },
+    {
+      "name": "An ending of one letter is never taken off a typed word",
+      "source": "crates/girsa-search/src/endings.rs",
+      "find": "        if letters < SHORTEST_TAKEN_OFF {",
+      "replace": "        if letters < 1 {",
+      "test": {
+        "file": "crates/girsa-search/tests/a_word_is_found_with_its_endings.rs",
+        "fn": "an_ending_of_one_letter_is_never_taken_off",
+        "keyword": "the one-letter ending was taken off"
+      },
+      "crate": "girsa-search",
+      "why": "#17: seven single letters are endings, and most words end in one of them. Smart applies this rung without being asked, so taking them off answers `שלום` with every `שלו` and `היום` with every `היו` — the drowned result page the issue's own triage names as its risk."
+    },
+    {
+      "name": "What an ending leaves behind is never a particle",
+      "source": "crates/girsa-search/src/endings.rs",
+      "find": "        if stem.chars().count() >= LEAST_LEFT {",
+      "replace": "        if stem.chars().count() >= 1 {",
+      "test": {
+        "file": "crates/girsa-search/tests/a_word_is_found_with_its_endings.rs",
+        "fn": "what_is_left_under_an_ending_is_never_a_particle",
+        "keyword": "a stem of two letters was offered"
+      },
+      "crate": "girsa-search",
+      "why": "#17: `עלינו` really is `על` + `ינו`, and the two-letter words are the particles. Without the floor a reader who typed one inflected preposition is handed every line in Shas that has the preposition."
+    },
+    {
+      "name": "A word of two letters has no spellings and is not one",
+      "source": "crates/girsa-search/src/spellings.rs",
+      "find": "    if letters.len() < LEAST_LETTERS || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "replace": "    if letters.len() < 1 || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "test": {
+        "file": "crates/girsa-search/tests/a_word_is_found_in_every_spelling.rs",
+        "fn": "a_word_of_two_letters_is_never_the_answer_and_never_the_question",
+        "keyword": "a word of two letters was respelled"
+      },
+      "crate": "girsa-search",
+      "why": "#17: `ים` with a letter written in is `יום`. Smart applies the spellings without being asked, and the two-letter words are the commonest on any page — the floor is what stands between a search for a sea and every day in Shas."
+    },
+    {
+      "name": "A word of two letters is forgiven no mistake",
+      "source": "crates/girsa-search/src/mistyped.rs",
+      "find": "    if letters.len() < LEAST_LETTERS || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "replace": "    if letters.len() < 1 || !letters.iter().all(|c| is_hebrew_letter(*c)) {",
+      "test": {
+        "file": "crates/girsa-search/tests/the_other_three_modes.rs",
+        "fn": "one_mistake_is_forgiven_and_two_are_not",
+        "keyword": "every other word of two"
+      },
+      "crate": "girsa-search",
+      "why": "#17: one letter of two changed is another word, and nearly always a real one — `עת` for `את`, `אל` for `על`. The Mistyped mode with no floor answers a particle with every particle that sounds like it."
+    },
+    {
+      "name": "Alef and heh are one sound only at the end of a word",
+      "source": "crates/girsa-search/src/mistyped.rs",
+      "find": "        for meant in sounds_like(*letter, at == last) {",
+      "replace": "        for meant in sounds_like(*letter, true) {",
+      "test": {
+        "file": "crates/girsa-search/src/mistyped.rs",
+        "fn": "alef_and_heh_are_one_sound_only_at_the_end",
+        "keyword": "alef for heh in the middle of a word"
+      },
+      "crate": "girsa-search",
+      "why": "#17: the table of letters that sound alike is closed so that what the mode forgives can be said. `דוגמא` and `דוגמה` are one word; `אמר` and `המר` are two, and a pair that applied anywhere would make the second a spelling of the first."
+    },
+    {
+      "name": "A commentator with nothing on this sefer is absent, and is not a shut column",
+      "source": "crates/girsa-app/src/workspace.rs",
+      "find": "            return Standing::Absent;",
+      "replace": "            return Standing::Shut;",
+      "test": {
+        "file": "crates/girsa-app/tests/a_sefer_opens_with_the_mefarshim_kept_for_its_shelf.rs",
+        "fn": "a_class_with_nothing_on_this_sefer_is_still_a_class_of_its_gedolah",
+        "keyword": "Standing::Absent"
+      },
+      "crate": "girsa-app",
+      "why": "#44: the reader kept the Shach for the Shulchan Arukh and Orach Chayim has none. *Shut* offers to open a column that cannot open and is dropped by the next keep; *absent* is said on the strip and stays kept. One word apart, and the wrong one takes a commentator off every sefer of a shelf because of the one he is not on."
+    },
+    {
+      "name": "Keeping again does not drop the commentator who has nothing here",
+      "source": "crates/girsa-app/src/gedolah.rs",
+      "find": "            if tab.standing(class) != Standing::Shut {",
+      "replace": "            if tab.standing(class) == Standing::Open {",
+      "test": {
+        "file": "crates/girsa-app/tests/a_sefer_opens_with_the_mefarshim_kept_for_its_shelf.rs",
+        "fn": "keeping_again_from_a_gedolah_does_not_drop_the_class_that_has_nothing_here",
+        "keyword": "is still kept for the shelf"
+      },
+      "crate": "girsa-app",
+      "why": "#44: keeping *what is open* is the obvious rule and it is wrong for a tab that was opened from a shelf — on a sefer where one of the kept commentators has nothing, it rewrites the shelf without him. Only a column the reader shut is a column the reader gave up."
+    },
+    {
+      "name": "A sefer that is already open is gone to, and is not given its columns back",
+      "source": "crates/girsa-app/src/gedolah.rs",
+      "find": "    if workspace.tabs.len() > before {",
+      "replace": "    if workspace.tabs.len() >= before {",
+      "test": {
+        "file": "crates/girsa-app/tests/a_sefer_opens_with_the_mefarshim_kept_for_its_shelf.rs",
+        "fn": "a_sefer_that_is_already_open_is_gone_to_and_not_seated_a_second_time",
+        "keyword": "stays shut"
+      },
+      "crate": "girsa-app",
+      "why": "#44: a sefer opens with its mefarshim when a tab is made for it. Asked for again while it is open, it is gone to — and a reader who shut Rashi an hour ago did not ask for him back by clicking the shelf."
+    },
+    {
+      "name": "The nearest shelf with anything kept decides",
+      "source": "crates/girsa-app/src/gedolah.rs",
+      "find": "            .iter()\n            .find_map(|key| self.of.get(key)",
+      "replace": "            .iter()\n            .rev()\n            .find_map(|key| self.of.get(key)",
+      "test": {
+        "file": "crates/girsa-app/src/gedolah.rs",
+        "fn": "the_nearest_shelf_with_anything_kept_is_the_one_that_applies",
+        "keyword": "Seder Nashim"
+      },
+      "crate": "girsa-app",
+      "why": "#44: mefarshim are kept for a shelf and apply to everything beneath it, so a seder may differ from the rest of Shas without a second mechanism. Walked from the top instead, the widest shelf wins and the narrower one a reader set up afterwards never applies."
     }
   ],
   "uncovered": [
@@ -508,7 +652,7 @@
     },
     {
       "surface": "app/src-tauri",
-      "what": "the 7,554 lines of shell commands",
+      "what": "every line of the shell's commands",
       "status": "no shell test files; held by clippy, fmt, the wire tests and the girsa-app gates — not by tests that drive the commands"
     }
   ],

@@ -1,4 +1,4 @@
-//! The search bar: five modes, three chips, five facets, one call (W14).
+//! The search bar: six modes, three chips, five facets, one call (W14).
 //!
 //! Everything under this module is a mode or a control; this is the thing that
 //! puts them together, and it exists so there is exactly **one** place that
@@ -24,6 +24,8 @@ use crate::facets::{Catalogue, Facets};
 use crate::index::{Counts, Found, Hit, Paging, Prepared, SearchIndex};
 use crate::instruments::{Counting, Instrument, InstrumentError, Stream, Where};
 use crate::ladder::{Offers, Widening};
+use crate::mistyped::Mistyped;
+pub use crate::refusal::{Refusal, Why};
 use crate::regex_mode;
 use crate::smart::Smart;
 use crate::torat_emet::{self, Plan};
@@ -86,11 +88,128 @@ impl Marker {
     }
 }
 
+/// What a search did beyond finding its hits, **as what happened** — a kind,
+/// numbers, names — and not as a sentence about it.
+///
+/// It was a `String`, in English, and it was right for the one reader it was
+/// written for: a terminal prints it. The window is a second reader with its
+/// own language and its own words for a rung, and it was handed the sentence.
+/// It gave it to the function that words *refusals* — the only thing it had
+/// for a string from the engine — which had never heard of it, and so every
+/// Smart search, every gematria and every scan was announced as *the action
+/// failed* (FINDINGS.md F1). [`Note::said`] is the terminal's sentence, as it
+/// was; nothing else should call it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "what", rename_all = "snake_case")]
+pub enum Note {
+    /// Smart looked for other forms of the words (spec.md §9.4: *"43 results —
+    /// 12 match other forms of כתב"*).
+    Widened {
+        /// How many the words as typed find by themselves. The query that
+        /// finds them is the one-click undo.
+        exact: usize,
+        /// How many were found with the other forms among them.
+        total: usize,
+        /// The rungs that were applied, by the names an offer travels under
+        /// ([`crate::ladder::Rung::name`]).
+        rungs: Vec<&'static str>,
+        /// Every rung reached for, including ones that changed nothing — what
+        /// a zero has to own up to having tried.
+        tried: Vec<&'static str>,
+    },
+    /// The Mistyped mode forgave one mistaken letter a word.
+    Mistyped {
+        /// How many the words as typed find by themselves.
+        exact: usize,
+        /// How many were found with a mistake forgiven.
+        total: usize,
+        /// Whether there was anything to forgive: false for words of two
+        /// letters, where the mode did what the literal one does.
+        forgave: bool,
+    },
+    /// The words of the corpus an instrument reached.
+    Words {
+        /// How many there are.
+        count: usize,
+        /// The first [`WORDS_NAMED`] of them. What is cut is `count` less
+        /// these, and is counted rather than dropped.
+        named: Vec<String>,
+    },
+    /// The answer was read off the text of this many seforim, not the index.
+    ReadThrough { seforim: usize },
+    /// One rung of the ladder, applied by a click on its offer.
+    Rung { rung: &'static str },
+}
+
+impl Note {
+    /// What Smart did, off the answer it gave.
+    #[must_use]
+    pub fn widened(answered: &crate::smart::Answered) -> Self {
+        Self::Widened {
+            exact: answered.exact_total,
+            total: answered.found.total,
+            rungs: answered.applied.iter().map(|r| r.name()).collect(),
+            tried: answered.climbed.iter().map(|r| r.name()).collect(),
+        }
+    }
+
+    /// The line a terminal prints. One renderer's English, and only that
+    /// renderer's: a window composes its own from the fields.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let labels = |names: &[&'static str]| -> Vec<&'static str> {
+            names
+                .iter()
+                .map(|name| crate::ladder::Rung::named(name).map_or(*name, |rung| rung.label()))
+                .collect()
+        };
+        match self {
+            Self::Widened {
+                exact,
+                total,
+                rungs,
+                tried,
+            } => crate::smart::announce(*total, *exact, &labels(rungs), &labels(tried)),
+            Self::Mistyped {
+                exact,
+                total,
+                forgave,
+            } => crate::mistyped::announce(*total, *exact, *forgave),
+            Self::Words { count, named } => {
+                let rest = count.saturating_sub(named.len());
+                format!(
+                    "{count} word{} of the corpus: {}{}",
+                    if *count == 1 { "" } else { "s" },
+                    named.join(" "),
+                    if rest > 0 {
+                        format!(" … and {rest} more")
+                    } else {
+                        String::new()
+                    }
+                )
+            }
+            Self::ReadThrough { seforim } => format!(
+                "read through {seforim} sefer{} of text, not the index",
+                if *seforim == 1 { "" } else { "im" }
+            ),
+            Self::Rung { rung } => format!(
+                "{} — search again without it to go back",
+                labels(&[*rung]).first().copied().unwrap_or(rung)
+            ),
+        }
+    }
+}
+
 /// One page of results, whatever mode found them.
 #[derive(Debug, Clone)]
 pub struct Results {
-    /// What was searched for, read off what ran.
+    /// What was searched for, read off what ran. **A terminal's line**: a
+    /// reader with its own language makes its own from the chips, from what
+    /// was typed, and from [`Results::instrument`].
     pub header: String,
+    /// The instrument that answered, in the Instruments mode — as itself, so
+    /// that the line over its results need not be this engine's English.
+    pub instrument: Option<Instrument>,
     pub hits: Vec<Hit>,
     pub total: usize,
     pub facets: Facets,
@@ -107,13 +226,9 @@ pub enum Answer {
         /// the literal mode on a zero (spec.md §9.6).
         offers: Offers,
         /// What the mode did, where it did something worth announcing: Smart's
-        /// widening, or the words a gematria added up.
-        note: Option<String>,
-        /// Which ladder rungs a Smart search actually applied, by the same
-        /// names an offer carries — **data, not a sentence**. The announcement
-        /// below is one renderer's English; every surface that says *widened*
-        /// composes its own words around these names.
-        rungs: Vec<crate::ladder::Rung>,
+        /// widening, the words a gematria added up, a scan saying it was one.
+        /// **Data, not a sentence** — see [`Note`].
+        note: Option<Note>,
         /// A place the words also read as, **offered and not taken**.
         ///
         /// # The best thing in this engine was behind a sigil
@@ -134,7 +249,7 @@ pub enum Answer {
     /// A mareh makom: a jump, or a choice, or neither.
     Cited(Box<Landing>),
     /// Refused, and why. Never a shorter list of results with no note attached.
-    Refused(String),
+    Refused(Refusal),
 }
 
 /// The bar: an index, a catalogue, and the resolver's lexicon.
@@ -145,7 +260,7 @@ pub struct Bar {
     ///
     /// 3.7 MB of `lexicon.tsv`, walked twice — once by `read_spellings` and
     /// once by `Lexicon::from_tsv` — and it was read in `Bar::new`, so every
-    /// `girsa-index find` in every one of the five modes paid for Citation
+    /// `girsa-index find` in every one of the modes paid for Citation
     /// mode. Four of them never look at it.
     citations: std::sync::OnceLock<Option<Citations>>,
     root: PathBuf,
@@ -277,11 +392,12 @@ impl Bar {
     pub fn ask(&self, typed: &str, chips: &Chips, paging: Paging, context: &Context) -> Answer {
         let (chips, text) = chips.read(typed);
         if text.trim().is_empty() {
-            return Answer::Refused("nothing to search for".to_string());
+            return Answer::Refused(Refusal::new(Why::NothingAsked, "nothing to search for"));
         }
         let result = match chips.mode {
             Mode::ToratEmet => self.literally(&text, &chips, paging),
             Mode::Smart => self.smartly(&text, &chips, paging),
+            Mode::Mistyped => self.forgivingly(&text, &chips, paging),
             Mode::Regex => self.by_pattern(&text, &chips, paging),
             Mode::Citation => return self.cited(&text, context),
             Mode::Instruments => self.by_instrument(&text, &chips, paging),
@@ -291,13 +407,11 @@ impl Bar {
                 results,
                 offers,
                 note,
-                rungs,
                 landing: _,
             }) => Answer::Segments {
                 results,
                 offers,
                 note,
-                rungs,
                 // The words were searched for and the count is honest. If they
                 // also read as a place, that is put in front of the reader as
                 // an **offer** — see the field's note. `Regex` is left out
@@ -326,7 +440,7 @@ impl Bar {
     }
 
     /// Torat Emet: what you typed is what was searched for.
-    fn literally(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, String> {
+    fn literally(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, Refusal> {
         let query = torat_emet::Query::new(text)
             .matching(chips.matching)
             .together(chips.together);
@@ -336,15 +450,25 @@ impl Bar {
         // saying it is *"built once and asked three times, because a facet
         // computed from a differently-built copy of it would be a column of
         // numbers that did not add up to the header."*
-        let prepared = self.index.prepare(&query, &chips.scope).map_err(say)?;
+        let prepared = self.index.prepare(&query, &chips.scope)?;
         let found = self
             .index
-            .found_with(&prepared, query.plan(), None, paging)
-            .map_err(say)?;
+            .found_with(&prepared, query.plan(), None, paging)?;
         // The ladder is offered on a zero and **never applied** — the counts
         // are worked out from the query the click would run, before the click.
         let offers = if found.total == 0 {
-            self.index.offers_in(&query, &chips.scope)
+            let mut offers = self.index.offers_in(&query, &chips.scope);
+            // And the mode for a word that is wrong, which no rung is. Only
+            // where the reader is asking for whole words: that is what the
+            // mode forgives a letter of.
+            if chips.matching == torat_emet::Match::Word {
+                offers.mistyped = Some(
+                    Mistyped::new(query.clone())
+                        .count_in(&self.index, &chips.scope)
+                        .map_err(mistakes),
+                );
+            }
+            offers
         } else {
             Offers::default()
         };
@@ -353,19 +477,16 @@ impl Bar {
             results: Box::new(results),
             offers,
             note: None,
-            rungs: Vec::new(),
             landing: None,
         })
     }
 
     /// Smart: widen, and say so.
-    fn smartly(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, String> {
+    fn smartly(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, Refusal> {
         let query = torat_emet::Query::new(text)
             .matching(chips.matching)
             .together(chips.together);
-        let answered = Smart::new(query)
-            .run_in(&self.index, &chips.scope, paging)
-            .map_err(say)?;
+        let answered = Smart::new(query).run_in(&self.index, &chips.scope, paging)?;
         // The query that ran, not one built afterwards to look like it — see
         // `Answered::prepared`. This was `prepare_widened(&answered.widened)`,
         // reading the very field whose doc comment forbade rebuilding.
@@ -376,32 +497,62 @@ impl Bar {
             .as_ref()
             .map_or_else(|| answered.found.asked.describe(), Widening::describe);
         let results = self.results(header, &answered.found, Some(prepared))?;
-        // The rungs go through as themselves. The announcement is for a
-        // terminal line; `How::Widened` used to be fed the whole sentence and
-        // then rendered it inside a Hebrew clause — counts twice, English
-        // mid-sentence.
-        let rungs = answered
-            .found
-            .widening
-            .as_ref()
-            .map_or_else(Vec::new, |w| w.applied.clone());
         Ok(Answer::Segments {
             results: Box::new(results),
             offers: Offers::default(),
-            note: Some(answered.announcement()),
-            rungs,
+            // The counts and the rungs go through as themselves. A sentence
+            // is for a terminal line; `How::Widened` was once fed the whole of
+            // it and rendered it inside a Hebrew clause — counts twice,
+            // English mid-sentence — and the window did worse.
+            note: Some(Note::widened(&answered)),
+            landing: None,
+        })
+    }
+
+    /// Mistyped: forgive one mistaken letter a word, and say how many that
+    /// found. No ladder on a zero — that widens a word that is right, and this
+    /// mode is for one that is not.
+    fn forgivingly(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, Refusal> {
+        let query = torat_emet::Query::new(text).together(chips.together);
+        let forgiven = Mistyped::new(query)
+            .run_in(&self.index, &chips.scope, paging)
+            .map_err(mistakes)?;
+        let header = forgiven
+            .found
+            .widening
+            .as_ref()
+            .map_or_else(|| forgiven.found.asked.describe(), Widening::describe);
+        let results = self.results(header, &forgiven.found, Some(&forgiven.prepared))?;
+        Ok(Answer::Segments {
+            results: Box::new(results),
+            offers: Offers::default(),
+            note: Some(Note::Mistyped {
+                exact: forgiven.exact_total,
+                total: forgiven.found.total,
+                forgave: forgiven.forgave,
+            }),
             landing: None,
         })
     }
 
     /// Regex: full power, no hand-holding, and no ladder on a zero.
-    fn by_pattern(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, String> {
-        let query = regex_mode::Query::parse(text, chips.together).map_err(say)?;
-        let prepared = self
-            .index
-            .prepare_regex(&query, &chips.scope)
-            .map_err(say)?;
-        let (hits, total) = self.index.page(&prepared, paging).map_err(say)?;
+    fn by_pattern(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, Refusal> {
+        let query = regex_mode::Query::parse(text, chips.together)?;
+        let prepared =
+            self.index
+                .prepare_regex(&query, &chips.scope)
+                .map_err(|error| match error {
+                    // The pattern passed every check this engine makes and the
+                    // compiler still would not take it — an unclosed bracket, a
+                    // repetition of nothing. Its sentence, and this engine's
+                    // refusal: nothing else that preparing a pattern does goes
+                    // through tantivy's argument check.
+                    crate::index::IndexError::Tantivy(tantivy::TantivyError::InvalidArgument(
+                        said,
+                    )) => Refusal::new(Why::PatternWillNotCompile, said),
+                    other => other.into(),
+                })?;
+        let (hits, total) = self.index.page(&prepared, paging)?;
         Ok(Answer::Segments {
             results: Box::new(self.assembled(
                 query.describe(),
@@ -412,7 +563,6 @@ impl Bar {
             )?),
             offers: Offers::default(),
             note: None,
-            rungs: Vec::new(),
             landing: None,
         })
     }
@@ -420,18 +570,21 @@ impl Bar {
     /// Citation: type a mareh makom, jump.
     fn cited(&self, text: &str, context: &Context) -> Answer {
         let Some(citations) = self.citations() else {
-            return Answer::Refused(format!(
-                "there is no lexicon under {} — citations cannot be resolved until girsa-import \
-                 has run",
-                self.root.display()
+            return Answer::Refused(Refusal::new(
+                Why::NoLexicon,
+                format!(
+                    "there is no lexicon under {} — citations cannot be resolved until \
+                     girsa-import has run",
+                    self.root.display()
+                ),
             ));
         };
         Answer::Cited(Box::new(citations.look_up(text, context)))
     }
 
     /// Instruments: gematria, notarikon, atbash — and dilug, which is a scan.
-    fn by_instrument(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, String> {
-        let instrument = read_instrument(text, chips).map_err(say)?;
+    fn by_instrument(&self, text: &str, chips: &Chips, paging: Paging) -> Result<Answer, Refusal> {
+        let instrument = read_instrument(text, chips)?;
         // The two that are read off the text rather than asked of the index.
         // Both are bounded by the scope chip, and both say so when it is not
         // narrow enough — see [`Bar::over_the_text`].
@@ -476,45 +629,27 @@ impl Bar {
             }
             _ => {}
         }
-        let sounded = self
-            .index
-            .prepare_instrument(&instrument, &chips.scope)
-            .map_err(say)?;
-        let (hits, total) = self.index.page(&sounded.prepared, paging).map_err(say)?;
+        let sounded = self.index.prepare_instrument(&instrument, &chips.scope)?;
+        let (hits, total) = self.index.page(&sounded.prepared, paging)?;
         // Which words of the corpus came to the number is half the answer, and
         // for gematria it is the more interesting half.
-        let note = (!sounded.words.is_empty()).then(|| {
-            let named = sounded
-                .words
-                .iter()
-                .take(WORDS_NAMED)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(" ");
-            let rest = sounded.words.len().saturating_sub(WORDS_NAMED);
-            format!(
-                "{} word{} of the corpus: {named}{}",
-                sounded.words.len(),
-                if sounded.words.len() == 1 { "" } else { "s" },
-                if rest > 0 {
-                    format!(" … and {rest} more")
-                } else {
-                    String::new()
-                }
-            )
+        let note = (!sounded.words.is_empty()).then(|| Note::Words {
+            count: sounded.words.len(),
+            named: sounded.words.iter().take(WORDS_NAMED).cloned().collect(),
         });
         let marker = Marker::Words(sounded.words.clone());
+        let mut results = self.assembled(
+            instrument.describe(),
+            hits,
+            total,
+            marker,
+            Some(&sounded.prepared),
+        )?;
+        results.instrument = Some(instrument);
         Ok(Answer::Segments {
-            results: Box::new(self.assembled(
-                instrument.describe(),
-                hits,
-                total,
-                marker,
-                Some(&sounded.prepared),
-            )?),
+            results: Box::new(results),
             offers: Offers::default(),
             note,
-            rungs: Vec::new(),
             landing: None,
         })
     }
@@ -538,24 +673,27 @@ impl Bar {
         chips: &Chips,
         marker: Marker,
         found: impl Fn(&import::ImportedWork) -> Vec<usize>,
-    ) -> Result<Answer, String> {
+    ) -> Result<Answer, Refusal> {
         let seforim: Vec<String> = chips.scope.works().into_iter().collect();
         if seforim.is_empty() || seforim.len() > MOST_SEFORIM_FOR_A_DILUG {
-            return Err(format!(
-                "{} is read off the text of a sefer, so it needs one — narrow the scope to at \
-                 most {MOST_SEFORIM_FOR_A_DILUG} seforim (this one names {})",
-                instrument.describe(),
-                if seforim.is_empty() {
-                    "the whole shelf".to_string()
-                } else {
-                    seforim.len().to_string()
-                }
+            return Err(Refusal::new(
+                Why::NeedsASefer,
+                format!(
+                    "{} is read off the text of a sefer, so it needs one — narrow the scope to \
+                     at most {MOST_SEFORIM_FOR_A_DILUG} seforim (this one names {})",
+                    instrument.describe(),
+                    if seforim.is_empty() {
+                        "the whole shelf".to_string()
+                    } else {
+                        seforim.len().to_string()
+                    }
+                ),
             ));
         }
 
         let mut hits = Vec::new();
         for slug in &seforim {
-            let work = import::read_back(&self.root, slug).map_err(say)?;
+            let work = import::read_back(&self.root, slug).map_err(Refusal::failed)?;
             for at in found(&work) {
                 if let Some(segment) = work.segments.get(at) {
                     hits.push(Hit {
@@ -576,15 +714,14 @@ impl Bar {
             }
         }
         let total = hits.len();
+        let mut results = self.assembled(instrument.describe(), hits, total, marker, None)?;
+        results.instrument = Some(instrument.clone());
         Ok(Answer::Segments {
-            results: Box::new(self.assembled(instrument.describe(), hits, total, marker, None)?),
+            results: Box::new(results),
             offers: Offers::default(),
-            note: Some(format!(
-                "read through {} sefer{} of text, not the index",
-                seforim.len(),
-                if seforim.len() == 1 { "" } else { "im" }
-            )),
-            rungs: Vec::new(),
+            note: Some(Note::ReadThrough {
+                seforim: seforim.len(),
+            }),
             landing: None,
         })
     }
@@ -595,7 +732,7 @@ impl Bar {
         header: String,
         found: &Found,
         prepared: Option<&Prepared>,
-    ) -> Result<Results, String> {
+    ) -> Result<Results, Refusal> {
         // `Found::marker`, not a second reading of the same two fields. This
         // was four lines here and four more in `Found::marks`, and each had a
         // caller: `girsa-index find` highlighted through one, the window
@@ -616,9 +753,10 @@ impl Bar {
         total: usize,
         marker: Marker,
         prepared: Option<&Prepared>,
-    ) -> Result<Results, String> {
+    ) -> Result<Results, Refusal> {
         Ok(Results {
             facets: self.facets_of(&hits, total, prepared)?,
+            instrument: None,
             header,
             hits,
             total,
@@ -637,9 +775,9 @@ impl Bar {
         hits: &[Hit],
         total: usize,
         prepared: Option<&Prepared>,
-    ) -> Result<Facets, String> {
+    ) -> Result<Facets, Refusal> {
         let counts = match prepared {
-            Some(prepared) => self.index.tally(prepared).map_err(say)?,
+            Some(prepared) => self.index.tally(prepared)?,
             None => {
                 let mut counts = Counts {
                     total,
@@ -672,7 +810,19 @@ fn read_instrument(text: &str, chips: &Chips) -> Result<Instrument, InstrumentEr
     }
 }
 
-/// An error, in the words a reader gets.
-fn say(error: impl std::fmt::Display) -> String {
-    error.to_string()
+/// The ceiling on exact searches, as the Mistyped mode reaches it.
+///
+/// The engine's own sentence for [`Why::TooManyForms`] is about rungs, and
+/// this mode has none to take one at a time.
+fn mistakes(error: crate::index::IndexError) -> Refusal {
+    match error {
+        crate::index::IndexError::TooManyForms { queries, limit } => Refusal::new(
+            Why::TooManyMistakes,
+            format!(
+                "forgiving a mistake in each of those words would take {queries} exact searches \
+                 (the limit is {limit}) — use fewer words, or look for them anywhere in a segment"
+            ),
+        ),
+        other => other.into(),
+    }
 }

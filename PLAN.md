@@ -73,7 +73,44 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   through `normalize`, so a nikud edit costs no name.
 
 ## Phase 3 — Search quality Highs/Mediums
-- [ ] #17 morphology+fuzzy Smart rung, #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.
+- [x] #17 a word and what it wears, and a word that was typed wrong.
+  **Endings** (`girsa_search::endings`, `Rung::Endings`): `כתב` reaches `כתבו`,
+  `ספר` reaches `ספרים`, a typed `ספרים` reaches `ספר`. A closed table and
+  three floors, not morphology — §9.4 stands and the root rung is still
+  deferred.
+  **Spellings** (`girsa_search::spellings`): every `ו` and `י` inside a word at
+  once, where `girsa-hebrew`'s rung moved one — `דבר` reaches `דיבור`. A `ו` is
+  never a `י`, and a word of two letters is neither end of it, which is
+  narrower than it was, on purpose (`יום` reached `ים`).
+  **The three meet on one word** (`Rule::Shaped`): `והכוהנים` answers `כהן`.
+  One alternative where there were eight, so a Smart phrase of four words
+  answers where it was refused.
+  **A sixth mode, Mistyped** (`girsa_search::mistyped`, `--mistyped`): one
+  mistake a word forgiven — a letter for one that sounds like it, or two the
+  wrong way round — and nothing else. Not a rung, never applied by Smart;
+  offered with its count on a literal zero. **This amends spec.md §16** (6,
+  and a new 6c): the ruling was delegated with the work.
+  **Count-reporting, in the window**: what a search did crosses as data
+  (`bar::Note`) and the window says it in its own words, with *[exact form
+  only]*. It had been drawing every Smart search as *the action failed*.
+  Five mutation-table rows between them, each broken by hand and seen red.
+  **Not verified**: none of it has run on a real shelf — the cost of the wider
+  patterns and how much they drown are unmeasured — and the Tauri window was
+  not opened; the window half is held by a browser against a pretend shell.
+  Otzaria's *slop of two* in its fuzzy mode is not taken: how the words stand
+  is a chip here. The issue is still open on GitHub; `gh` was signed out.
+- [ ] #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.
+- [ ] Found and not filed (`gh` was signed out; each is written up in
+  `FINDINGS.md` with its evidence and the test that would settle it):
+  **F16, which wants a ruling:** a shem typed the way the page draws it
+  (`אלקים`) is searched for as typed, and the index holds `אלהים`. The way
+  back is not a function — `קל` is also a word.
+  (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F6
+  the find bar could not land on a shem under the default `Shemos`; F9
+  the window's header for Regex, Citation and Instruments was the engine's
+  English; F12 a rung that could not be priced never reached the window; F15
+  the engine's own refusals read *the action failed* there, the reason on a
+  tooltip.)
 - [x] #2 search recall/pagination/identity bundle, #3 stale races/blocking, #7
   validation consistency — all three closed 2026-08-27; the audit's successors
   live in this plan (`#59`–`#62`).
@@ -146,6 +183,35 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   checks in a browser. Still narrower than it sounds, and in
   `docs/record/the-shelf-and-the-search.md`: a place is a line, the seforim are
   in slug order, and only the keyboard opens it.
+- [~] #44 a sefer opens with the mefarshim you keep for its shelf — the
+  *Gedolah desk*. Columns that follow a base text, several at once, and a line
+  that says *nothing here* were already in the tree; what the issue is named
+  for was not: **it did not remember**, so Gemara with Rashi and Tosfos was
+  built again on every masechta. Now the columns beside a sefer can be kept for
+  any shelf it stands on (`girsa_app::gedolah`, `personal/mefarshim.json`), and
+  a sefer on that shelf opens with them.
+  **A class is a commentator** — `girsa_corpus::commentator::key_of`, the
+  register's own key, so `רש"י` and `רש״י` are one man and nothing is matched
+  on a title — looked up on each sefer among what the corpus places *on* it.
+  **A corpus is a shelf**, nearest first, so Shas and Tanach differ and so may
+  one seder; no list of which categories are a corpus was typed.
+  **Greyed, not deleted**, in the two places it means something here: a
+  commentator with nothing on *this sefer* is a struck chip on the strip over
+  the columns and **stays kept** when the reader keeps again from there, and a
+  column with nothing on *this line* stays put and dims.
+  A tab keeps its own copy of what it was opened with, and a sefer already open
+  is gone to rather than re-opened with columns the reader shut.
+  Four mutation-table rows, each broken by hand and seen red; the window half
+  is held in a browser against a pretend shell, and seven of those checks go
+  red with the strip and the pane broken.
+  **Left, and why the box is not ticked**: the issue's clause that the chosen
+  set *rides in the Source Packet* is a field on a cross-repository contract —
+  STOP AND ASK (BUILDER.md §0.1) — and was not made. Its item 5 (nikud, theme,
+  fonts as toggles of the desk) was already window-wide settings and was not
+  touched. A mefaresh with no author in the catalogue cannot be kept.
+  **Not verified**: the Tauri window was not opened, and the classes have met
+  the fixture shelf only — how a real catalogue's authors group is unmeasured.
+  The word *desk* is taken (`Session::desks`), so the code says `gedolah`.
 - [~] #46 the authors the corpus names, as people. **Register landed**
   (`girsa_corpus::commentator`, MCP `commentator` / `commentators`): key is
   `girsa_hebrew::normalize` so `רמב״ם` and `רמב"ם` are one man and `רמב״ן` is not,
@@ -253,6 +319,14 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   `whole_word`, and `POST /where-from`'s `in`/`wholeWord` — with a slug that is
   not on the shelf refused rather than searched. What is left is Ksav's own UI,
   in the other repository.
+- [x] Found and not filed, the docs and tooling ones (`FINDINGS.md`) — all
+  done: F5 `docs/architecture.md` §7's mode table was right by hand and held
+  by nothing; F7 `tools/readme-numbers.sh` wrote padded numbers on macOS; F8
+  the window's tree-walking test failed in a checkout with `.ink/` worktrees;
+  F10 `girsa-index build` failed on a personal layer with no seforim of the
+  reader's own in it, after indexing everything else; F13 `docs/coverage.md`
+  counted in words and a dozen of the words were stale; F14 the terminal said
+  *1 results*.
 - [ ] #31 companions silently short, #30 doc-gate coverage, #29 shelf-step prose rot, #27 header (closed — landed with #70; the split it also asked for is #68), #26 mcp leaf trim, #32 audit volumes distill, #36/#37/#38 interop.
 - [x] Features: #63 smart navigation — all four surfaces. `girsa_app::nav` reads
   the address; `girsa_app::meant` answers *which sefer is that name* when the
@@ -266,6 +340,16 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   passage would have been. 19 tests across the four, and the two unbuildable-here
   shell adapters noted on the issue. What is left is Ksav's half: the combined-block
   insertion that mirrors the sheet.
+- [~] #22 the grab-bag, item 5 of 7 only: a Hebrew `.txt` off DOS is read as
+  its letters. Windows-1255 was already written out; CP862 was not, and a DOS
+  file read as Windows came back as punctuation — `ספק` as `'"—` — with no
+  `U+FFFD` in it. `import::mine::decode` chooses between the two by which
+  alphabet the bytes are spelled in and records `cp862` on the work.
+  A file kept in visual order — the order the screen drew it — is told by its
+  final letters opening words instead of closing them, and the work says so.
+  **Left**: such a file is still not turned round, only named; ISO-8859-8 is
+  read as windows-1255 (the same letters, other punctuation); items 1–4, 6
+  and 7 are untouched.
 - [ ] Features: #44 Gedolah desk, #45 live quoted refs, #46 commentators register, #47 parallels desk, #48 concordance, #49 mitzvot registry, #50 lanes, #51 whole-word+scope, #52 biographies, #22 Otzaria grab-bag, #18 plugins, #20 magiah, #21 hash-verified updates.
 - [ ] Perf: #15 pane walks, #14 batched linkWords, #12 degraded-ocr dup, #11
   (closed 2026-09-03 — verify).

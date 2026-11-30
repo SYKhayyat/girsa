@@ -315,6 +315,48 @@ const WORDS = {
     "this column scrolls on its own. Click to link it to the one beside it",
   ] as Both,
   following: ["גלילה עם", "scrolling with"] as Both,
+  // The mefarshim beside a sefer, and the shelf they are kept for (#44).
+  gedolah: ["המפרשים שלצד הספר", "The mefarshim beside this sefer"] as Both,
+  gedolahNotKept: ["לצד הספר, ולא נשמר למדף:", "beside it, kept for no shelf:"] as Both,
+  gedolahKeptFor: ["קבועים למדף {shelf}:", "kept for the shelf {shelf}:"] as Both,
+  gedolahWasKeptFor: [
+    "נפתחו כפי שנקבעו למדף {shelf}, שכבר אינו שומר מפרשים:",
+    "opened as they were kept for the shelf {shelf}, which keeps none now:",
+  ] as Both,
+  gedolahOpenWhy: ["העמודה שלו פתוחה", "his column is open"] as Both,
+  gedolahNewWhy: [
+    "פתוח כאן, ואינו בין הקבועים למדף",
+    "open here, and not one of those kept for the shelf",
+  ] as Both,
+  gedolahShutWhy: [
+    "יש לו ספר על הספר הזה והעמודה סגורה — לחץ כדי לפתוח",
+    "he has a sefer on this one and its column is shut — click to open it",
+  ] as Both,
+  gedolahAbsentWhy: [
+    "אין במדף ספר שלו על הספר הזה",
+    "the shelf holds nothing of his on this sefer",
+  ] as Both,
+  gedolahUnnamed: ["בלי שם מחבר: {seforim}", "no author named: {seforim}"] as Both,
+  gedolahUnnamedWhy: [
+    "מפרש נשמר למדף לפי מחברו, כדי למצוא אותו על הספר הבא. לאלה אין בקטלוג שם מחבר, ולכן הם נשארים פתוחים כאן ואינם נשמרים",
+    "a mefaresh is kept for a shelf by its author, so that it can be found on the next sefer. The catalogue names no author for these, so they stay open here and are not kept",
+  ] as Both,
+  gedolahShelf: ["המדף שלו שומרים", "The shelf to keep them for"] as Both,
+  gedolahChooseShelf: ["בחר מדף…", "choose a shelf…"] as Both,
+  gedolahShelfKept: ["{shelf} · יש קבועים", "{shelf} · has some kept"] as Both,
+  gedolahKeep: ["קבע למדף", "Keep for the shelf"] as Both,
+  gedolahKeepWhy: [
+    "כל ספר במדף הזה ייפתח עם המפרשים האלה לצדו, כל אחד במקום שיש לו ספר עליו",
+    "every sefer on this shelf will open with these beside it, each where he has a sefer on it",
+  ] as Both,
+  gedolahForget: ["בטל", "Forget"] as Both,
+  gedolahForgetWhy: [
+    "ספרים במדף הזה ייפתחו בלי מפרשים. העמודות שפתוחות עכשיו נשארות",
+    "seforim on this shelf will open with nothing beside them. The columns open now stay",
+  ] as Both,
+  gedolahKept: ["נקבעו למדף {shelf}", "kept for the shelf {shelf}"] as Both,
+  gedolahForgot: ["המדף {shelf} כבר אינו שומר מפרשים", "the shelf {shelf} keeps none now"] as Both,
+  doingKeepMefarshim: ["קביעת המפרשים למדף", "keeping the mefarshim for the shelf"] as Both,
   nothingHere: ["אין כאן", "nothing here"] as Both,
   nothingHereWhy: [
     "אין בספר הזה מה שיושב על השורה הזאת",
@@ -624,6 +666,9 @@ const WORDS = {
   chipInstrument: ["איזה כלי", "Which instrument"] as Both,
   modeToratEmet: ["כלשונו", "as written"] as Both,
   modeSmart: ["מרחיב", "widening"] as Both,
+  // The sixth (#17): one mistaken letter a word, forgiven. Named after what
+  // the reader is unsure of, not after what the engine does about it.
+  modeMistyped: ["אולי טעיתי באות", "I may have a letter wrong"] as Both,
   modeRegex: ["תבנית", "pattern"] as Both,
   modeCitation: ["מראה מקום", "a mareh makom"] as Both,
   // *Instruments* is opaque in either language, and it is not one thing: it is
@@ -671,18 +716,111 @@ const WORDS = {
     "אפשר להרחיב את החיפוש בשורת הכפתורים שלמעלה, או להוסיף מדפים ב״היכן לחפש״",
     "widen the search with the chips above, or add shelves under “Where to look”",
   ] as Both,
-  // The relaxation ladder (spec.md §9.6). Eight rungs, offered on a zero with
+  // The relaxation ladder (spec.md §9.6). Nine rungs, offered on a zero with
   // their counts worked out before the click and **nothing applied**. Their
   // names cross the wire; their words are here, because the offers were the one
   // thing on a zero-hit panel that was not blank and they were in English.
   rungNikud: ["בלי ניקוד", "drop nikud"] as Both,
   rungPrefixes: ["בלי אותיות השימוש", "peel the prefixes"] as Both,
+  rungEndings: ["עם סיומות אחרות", "other endings"] as Both,
   rungSpellings: ["כתיב מלא וחסר", "full and defective spelling"] as Both,
   rungGershayim: ["בלי גרשיים", "drop the gershayim"] as Both,
   rungSkeleton: ["לפי האותיות", "its letters, in order"] as Both,
   rungAbbreviations: ["פתיחת ראשי תיבות", "expand abbreviations"] as Both,
   rungRoot: ["לפי השורש", "match the root"] as Both,
   rungProximity: ["בכל הקטע", "widen to the same passage"] as Both,
+  // What a search did beyond finding its hits (`chips.ts` `noteSaid`). Every
+  // one of these was an English sentence composed in the engine, and the panel
+  // drew all of them as *the action failed*.
+  notedWidened: [
+    "{total} תוצאות — {added} מהן בצורות אחרות של המילים ({rungs})",
+    "{total} results — {added} of them in other forms of the words ({rungs})",
+  ] as Both,
+  // One, said as one. *"1 results — 1 of them"* is what a count dropped into
+  // the plural sentence reads as, in either language, and a single result is
+  // the commonest thing a search for a rare word finds.
+  notedWidenedOneAdded: [
+    "{total} תוצאות — אחת מהן בצורה אחרת של המילים ({rungs})",
+    "{total} results — one of them in another form of the words ({rungs})",
+  ] as Both,
+  notedWidenedOne: [
+    "תוצאה אחת, בצורה אחרת של המילים ({rungs})",
+    "one result, in another form of the words ({rungs})",
+  ] as Both,
+  notedNothingAdded: [
+    "כולן במילים כלשונן — הצורות האחרות לא הוסיפו דבר",
+    "all of them are the words as typed — the other forms added nothing",
+  ] as Both,
+  notedNothingAddedOne: [
+    "תוצאה אחת, במילים כלשונן — הצורות האחרות לא הוסיפו דבר",
+    "one result, the words as typed — the other forms added nothing",
+  ] as Both,
+  notedNothingWider: [
+    "גם לא בצורות אחרות ({tried})",
+    "and none in other forms either ({tried})",
+  ] as Both,
+  notedMistyped: [
+    "{total} תוצאות — ב־{added} מהן אות אחת אחרת ממה שהקלדת",
+    "{total} results — in {added} of them one letter is not the one you typed",
+  ] as Both,
+  notedMistypedOneAdded: [
+    "{total} תוצאות — באחת מהן אות אחת אחרת ממה שהקלדת",
+    "{total} results — in one of them one letter is not the one you typed",
+  ] as Both,
+  notedMistypedOne: [
+    "תוצאה אחת, ובה אות אחת אחרת ממה שהקלדת",
+    "one result, and in it one letter is not the one you typed",
+  ] as Both,
+  notedAllAsTyped: ["כולן כפי שהקלדת", "all of them are as you typed it"] as Both,
+  notedAllAsTypedOne: ["תוצאה אחת, כפי שהקלדת", "one result, as you typed it"] as Both,
+  notedNothingForgiven: [
+    "גם לא באות אחת אחרת",
+    "and none with one letter different either",
+  ] as Both,
+  // A rung the ladder could not put a number on (`chips.ts` `unpricedSaid`).
+  // It was dropped on the way to the window, and a chip that is not there
+  // says *nothing down that road*.
+  offerUnpriced: ["{rung} — לא נספר: {why}", "{rung} — could not be counted: {why}"] as Both,
+  // What an instrument was asked (`chips.ts` `instrumentSaid`), and a mareh
+  // makom that is not one place (`landingSaid`, `nearSaid`). The engine said
+  // each of these in English, around the reader's own Hebrew.
+  askedGematria: ["מילים שעולות {value}", "words that come to {value}"] as Both,
+  askedGematriaOf: [
+    "מילים שעולות {value}, כמניין {word}",
+    "words that come to {value}, as {word} does",
+  ] as Both,
+  askedRashei: ["מילים שראשי התיבות שלהן {letters}", "words whose first letters spell {letters}"] as Both,
+  askedSofei: ["מילים שסופי התיבות שלהן {letters}", "words whose last letters spell {letters}"] as Both,
+  askedAtbash: ["{becomes}, שהיא {typed} בחילוף את״בש", "{becomes}, which is {typed} under atbash"] as Both,
+  askedDilug: [
+    "{letters}, בדילוג של {from} עד {to} אותיות לאורך הטקסט",
+    "{letters}, at every skip from {from} to {to} letters through the text",
+  ] as Both,
+  landingNowhere: ["{typed} — אין מקום כזה על המדף", "{typed} is not a place on this shelf"] as Both,
+  landingSeveral: [
+    "{typed} — אפשר שהכוונה לאחד מ־{count} מקומות",
+    "{typed} could be {count} places",
+  ] as Both,
+  nearAddressNotThere: ["{work} נמצא כאן, ואין בו {address}", "{work} is here, and has no {address}"] as Both,
+  nearNotOnTheShelf: [
+    "{work} היה עונה על זה, ואינו על המדף",
+    "{work} would answer it, and is not on this shelf",
+  ] as Both,
+  notedWords: ["מילים בספרים ({count}): {named}", "words of the corpus ({count}): {named}"] as Both,
+  notedWordsAndMore: [
+    "מילים בספרים ({count}): {named} … ועוד {rest}",
+    "words of the corpus ({count}): {named} … and {rest} more",
+  ] as Both,
+  notedReadThrough: [
+    "נקרא מתוך הטקסט עצמו ולא מן המפתח — ספרים: {seforim}",
+    "read off the text itself, not the index — seforim: {seforim}",
+  ] as Both,
+  notedRung: [
+    "הוחל: {rung} — לחזרה, חפש שוב בלי ההצעה",
+    "applied: {rung} — search again without the offer to go back",
+  ] as Both,
+  /** spec.md §9.4's *[exact form only]*: the words as typed, one click. */
+  exactOnly: ["רק כלשונן", "exact form only"] as Both,
 
   /** Before anything has been typed: not a refusal, and not a zero. */
   searchNothingAsked: [
@@ -701,15 +839,88 @@ const WORDS = {
     "לא נבחר כלום — סמן קודם את מה שאתה מתכוון אליו",
     "nothing is chosen — highlight what you mean first",
   ] as Both,
+  // The search engine's own refusals (`girsa_search::refusal::Why`). Each is
+  // the engine declining on purpose and saying what to type instead, and each
+  // was shown as *the action failed* with that advice on a hover, in English.
+  // The advice is the sentence; the engine's numbers stay on the hover.
+  codeNothingAsked: ["אין מה לחפש — הקלד מילה", "there is nothing to search for — type a word"] as Both,
+  codeTooBroad: [
+    "האותיות האלה מתאימות ליותר מדי מילים שונות — הוסף אותיות, או חפש אותן בלי תנאי הקרבה",
+    "those letters match too many different words — add letters, or search for them without the proximity",
+  ] as Both,
+  codeTooManyWords: [
+    "יותר מדי מילים לבדוק בכל סדר — בקש אותן לפי הסדר",
+    "too many words to check in every order — ask for them in order instead",
+  ] as Both,
+  codeTooManyForms: [
+    "כל הצורות של כל המילים האלה הן יותר חיפושים ממה שאפשר להריץ — קצר את השאלה, או בחר הרחבה אחת בכל פעם",
+    "every form of every one of those words is more searches than can be run — shorten the query, or take one widening at a time",
+  ] as Both,
+  codeTooManyMistakes: [
+    "אות שגויה בכל אחת מהמילים האלה היא יותר חיפושים ממה שאפשר להריץ — חפש פחות מילים, או חפש אותן בכל מקום בקטע",
+    "a mistaken letter in each of those words is more searches than can be run — use fewer words, or look for them anywhere in a segment",
+  ] as Both,
+  codeTooManyPatterns: [
+    "יותר מדי תבניות בבת אחת — בקש פחות, או חפש את המילים עצמן",
+    "too many patterns at once — ask for fewer, or search for the words themselves",
+  ] as Both,
+  codePatternTooLong: [
+    "התבנית ארוכה מדי — קצר אותה, או חפש את המילים עצמן",
+    "the pattern is too long — shorten it, or search for the words themselves",
+  ] as Both,
+  codePatternHasMarks: [
+    "המילים במפתח בלי ניקוד, ולכן תבנית מנוקדת לא תמצא דבר — הסר את הניקוד",
+    "the index holds words without nikud, so a pointed pattern can never match — take the nikud out",
+  ] as Both,
+  codePatternHasFinal: [
+    "במפתח אין אותיות סופיות, ולכן אות סופית בתבנית לא תמצא דבר — כתוב את האות הרגילה, כ במקום ך",
+    "the index folds final letters, so a final letter in a pattern can never match — write the ordinary letter, כ for ך",
+  ] as Both,
+  codePatternAnchored: [
+    "תבנית נבדקת כאן מול מילה שלמה, ולכן ^ ו־$ כבר כלולים בה — הסר אותם",
+    "a pattern here is matched against a whole word, so ^ and $ are already implied — take them off",
+  ] as Both,
+  codePatternNear: [
+    "אין לתבניות חיפוש בטווח מילים — בקש אותן בזו אחר זו, או חפש את המילים עצמן",
+    "patterns have no *within so many words* — ask for them one after the other, or search for the words themselves",
+  ] as Both,
+  codePatternWillNotCompile: [
+    "זו אינה תבנית תקינה — מה שחסר בה כתוב בהצבה על ההודעה",
+    "that is not a valid pattern — what is wrong with it is on hovering the message",
+  ] as Both,
+  codeNotLetters: [
+    "אין לזה גימטריא — הקלד אותיות עבריות בלבד",
+    "that has no gematria — type Hebrew letters only",
+  ] as Both,
+  codeNeedsASefer: [
+    "זה נקרא מתוך הטקסט של ספר ולא מן המפתח — צמצם את תחום החיפוש לספר אחד, או לספרים מעטים",
+    "this is read off the text of a sefer and not the index — narrow the scope to one sefer, or to a few",
+  ] as Both,
+  codeSkipTooLong: [
+    "הדילוג ארוך מכל ספר שעל המדף — בחר דילוג קצר יותר",
+    "the skip is longer than any sefer on the shelf — choose a shorter one",
+  ] as Both,
+  codeSkipZero: [
+    "דילוג של אפס אינו מתקדם בטקסט — הדילוג הקטן ביותר הוא 1",
+    "a skip of zero does not move through the text — the smallest skip is 1",
+  ] as Both,
+  codeSkipBackwards: [
+    "טווח הדילוגים הפוך — כתוב את הקטן תחילה",
+    "the skip range runs backwards — put the smaller one first",
+  ] as Both,
+  codeNoLexicon: [
+    "אין רשימה של שמות הספרים, ולכן אי אפשר לפענח מראה מקום — יש להריץ את girsa-import",
+    "there is no lexicon of sefer names, so a citation cannot be resolved — run girsa-import",
+  ] as Both,
   codeNotOneWord: [
     "זו יותר ממילה אחת — סמן מילה אחת, או קח את הביטוי לחיפוש",
     "that is more than one word — highlight one word, or take the phrase to the search",
   ] as Both,
-  codeOffline: ["אין חיבור לרשת", "there is no network here"] as Both,
-  codeRungApplied: [
-    "החל — לחזרה, חפש שוב בלי ההצעה",
-    "applied — search again without the offer to go back",
+  codeNothingToKeep: [
+    "אין כאן מפרש לשמור — פתח מפרש לצד הספר קודם",
+    "there is no mefaresh here to keep — open one beside the sefer first",
   ] as Both,
+  codeOffline: ["אין חיבור לרשת", "there is no network here"] as Both,
   codeAlreadyThere: [
     "כבר יש שם משהו — לא הוחלף",
     "something is already there — nothing was replaced",

@@ -267,6 +267,13 @@ without it on purpose, which is what makes it forgettable.
 the index is older than the import. Rebuild it: the index is derived, and nothing
 in the corpus is lost by throwing it away.
 
+**If the build says `cannot read …'s work index — has girsa-import run?` and
+`nothing was built`**, the first directory after the index is not a corpus:
+a mistyped path, or `corpus` and `personal` the wrong way round. It is checked
+before the old index is thrown away, so what you had is still there. A
+`personal` with no seforim of your own in it is not that — the build says
+`no seforim of your own in it, nothing to index` and carries on.
+
 **If a hit is badged `OCR`**, that is not a failure. Text off a scan is marked
 rather than mixed in quietly, and it is dirtier than the corpus text by design.
 
@@ -276,6 +283,20 @@ on the page, because that half reads the sefer that is open; the list beside it
 is the half that reads the index.
 
 ---
+
+## A sefer opened with columns, or without the ones I keep
+
+*Kept for the shelf* · *קבועים למדף*. None of these is a failure.
+
+| What you see | Why |
+|---|---|
+| a sefer opened with mefarshim beside it that you did not ask for | a shelf it stands on keeps them. The line over the columns names the shelf; `בטל` · *Forget* there stops it, and the columns that are open stay |
+| a name on that line is struck through | he is kept for the shelf and wrote nothing on this sefer. He is still kept |
+| a name on that line is a button | he has a sefer here and you shut its column. Pressing it opens it again |
+| *no author named* (`בלי שם מחבר`) and a sefer's title | that mefaresh is open and cannot be kept: a commentator is kept by the author the catalogue names, and it names none for this one |
+| a sefer under a kept shelf opened with nothing beside it | none of the kept commentators has a sefer on it — or it was already open, and *open* goes to the tab it is in |
+| the button to keep is off | no shelf is chosen in the box beside it, or nothing open beside the sefer can be kept |
+| it opened with the set from a narrower shelf | the nearest shelf above the sefer that keeps anything decides |
 
 ## `Ctrl+Shift+A` gives a number that looks wrong
 
@@ -380,7 +401,7 @@ one problem twice.
 | 4 `fmt` | run `cargo fmt --all`. **Then read the next paragraph** |
 | 5–6 shell clippy and fmt | `app/src-tauri`, which the first four do not build: `default-members` excludes it. This is where interop breakage shows up |
 | 7 `types` | `tsc --noEmit` in `app/` |
-| 8 `window tests` | `node test/run.mjs` — 24 files |
+| 8 `window tests` | `node test/run.mjs` |
 | 9 `eyes` | a real browser against real CSS. With no browser installed it says so and passes; CI sets `EYES_REQUIRED=1` so that a missing browser is a failure there |
 
 **The one trap in `--from`.** Resuming is honest when step 4 failed and you do not
@@ -496,11 +517,39 @@ the window's table.
 | `cycle` | a shelf cannot go inside itself | you dropped a shelf onto its own descendant |
 | `nothing-chosen` | nothing is chosen — highlight what you mean first | not a failure |
 | `not-one-word` | that is more than one word — highlight one word, or take the phrase to the search | not a failure: *every place this word is said* (`Ctrl+Shift+A`) counts one word. A phrase has a different count, and `Ctrl+Shift+F` is where it is asked |
+| `nothing-to-keep` | there is no mefaresh here to keep — open one beside the sefer first | not a failure: *keep for a shelf* keeps commentators, and nothing open beside this sefer is one the catalogue names an author for |
 | `already-there` | something is already there — nothing was replaced | a stop, not an error: the write would have destroyed a document you do not have open |
 | `already-working` | the lane is already working — stop it first, or wait for it | one long job at a time |
 | `not-kept` | the arrangement on screen has no name, so there is nowhere to put it back | name the desk first, then sit down at the other one |
 | `no-clipboard` / `clipboard-refused` | no clipboard is available / the system refused the copy | another application is holding the clipboard. Try again |
 | `will-not-serialize` | the source would not pack — copy again | if it repeats, report the line: this one is ours |
+
+### The search's own
+
+The search engine declines on purpose too, and says what to type instead. Its
+names are `girsa_search::refusal::Why`, not `Code`, because they belong to the
+crate that makes the refusals; the window reads them the same way, and its test
+reads the list off the Rust and fails on a name with no sentence. `girsa-index
+find` prints the engine's own sentence, which has the numbers in it; in the
+window those are on the hover.
+
+| Code | What the window says | What to do |
+|---|---|---|
+| `nothing-asked` | there is nothing to search for — type a word | a chip was set by a sigil and nothing came after it |
+| `too-many-forms` | every form of every one of those words is more searches than can be run | Smart, or a rung, on a long phrase. Fewer words; or stay in the literal mode and take one offer at a time |
+| `too-many-mistakes` | a mistaken letter in each of those words is more searches than can be run | the Mistyped mode on a long phrase. Fewer words, or *anywhere in a segment* instead of a phrase |
+| `too-many-words` | too many words to check in every order | *within N words* tries every ordering. Ask for them one after the other |
+| `too-broad` | those letters match too many different words | a *contains* or *letters* pattern inside a proximity. More letters, or drop the proximity |
+| `too-many-patterns` / `pattern-too-long` | too many patterns at once / the pattern is too long | the regex mode runs sixteen patterns, each matched against every word in the index |
+| `pattern-has-marks` | the index holds words without nikud, so a pointed pattern can never match | take the nikud out of the pattern |
+| `pattern-has-final` | the index folds final letters, so a final letter in a pattern can never match | write `כ` for `ך`, and so on. The hover names the letter |
+| `pattern-anchored` | a pattern is matched against a whole word, so `^` and `$` are already implied | take them off |
+| `pattern-near` | patterns have no *within so many words* | one after the other, or the words mode |
+| `pattern-will-not-compile` | that is not a valid pattern | hover it: the regex compiler's own complaint is there |
+| `not-letters` | that has no gematria — type Hebrew letters only | a gematria is of letters |
+| `needs-a-sefer` | this is read off the text of a sefer and not the index | a dilug or a notarikon. Narrow the scope chip to at most eight seforim |
+| `skip-zero` / `skip-too-long` / `skip-backwards` | the smallest skip is 1 / longer than any sefer / put the smaller one first | fix the skip range on the chip |
+| `no-lexicon` | there is no lexicon of sefer names, so a citation cannot be resolved | `girsa-import` writes `lexicon.tsv`; it has not run on this corpus |
 
 ---
 

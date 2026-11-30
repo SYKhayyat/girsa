@@ -1,7 +1,8 @@
 //! Smart mode (BUILDER.md W13, spec.md §9.3, §9.6).
 //!
 //! The opt-in mode: *type words, and prefixes, male/chaser and abbreviations
-//! are handled for you*. It is the one place in this engine where a query is
+//! are handled for you*, and so are the endings a word takes. It is the one
+//! place in this engine where a query is
 //! widened without being asked each time — and that is allowed for exactly one
 //! reason, which is that **widening is the mode's declared purpose and it
 //! always reports itself**. Take away the report and Smart becomes Sefaria's
@@ -65,6 +66,7 @@ impl Smart {
     pub fn baseline() -> Vec<Rung> {
         vec![
             Rung::Forms(VariantKind::PrefixPeeled),
+            Rung::Endings,
             Rung::Forms(VariantKind::KtivSwapped),
             Rung::Forms(VariantKind::GershayimDropped),
             Rung::Forms(VariantKind::AbbreviationExpanded),
@@ -211,23 +213,82 @@ impl Answered {
     /// spec.md §9.4's shape: *"43 results — 12 match other forms of כתב"*.
     #[must_use]
     pub fn announcement(&self) -> String {
-        if self.found.total == 0 {
-            let tried: Vec<&str> = self.climbed.iter().map(|r| r.label()).collect();
-            return if tried.is_empty() {
-                "no results".to_string()
-            } else {
-                format!("no results, and none after {}", tried.join(", "))
-            };
+        let applied: Vec<&str> = self.applied.iter().map(|r| r.label()).collect();
+        let tried: Vec<&str> = self.climbed.iter().map(|r| r.label()).collect();
+        announce(self.found.total, self.exact_total, &applied, &tried)
+    }
+}
+
+/// The sentence, from the four things it is made of.
+///
+/// Free so that [`crate::bar::Note::said`] says exactly this from the same
+/// four after they have crossed a wire as numbers and names.
+#[must_use]
+pub fn announce(total: usize, exact: usize, applied: &[&str], tried: &[&str]) -> String {
+    if total == 0 {
+        return if tried.is_empty() {
+            "no results".to_string()
+        } else {
+            format!("no results, and none after {}", tried.join(", "))
+        };
+    }
+    // Cannot go negative — see `Answered::from_other_forms`.
+    let extra = total.saturating_sub(exact);
+    if extra == 0 {
+        return counted(total);
+    }
+    let verb = if extra == 1 { "matches" } else { "match" };
+    format!(
+        "{} — {extra} {verb} other forms ({})",
+        counted(total),
+        applied.join(", ")
+    )
+}
+
+/// *1 result*, *2 results* — how many, for a sentence that opens with it.
+///
+/// One place, because two sentences open this way and both said *1 results*.
+pub(crate) fn counted(total: usize) -> String {
+    if total == 1 {
+        "1 result".to_string()
+    } else {
+        format!("{total} results")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_is_a_result_and_one_of_them_matches() {
+        assert_eq!(announce(1, 1, &[], &[]), "1 result");
+        assert_eq!(
+            announce(1, 0, &["other endings"], &[]),
+            "1 result — 1 matches other forms (other endings)"
+        );
+        assert_eq!(
+            announce(2, 1, &["other endings"], &[]),
+            "2 results — 1 matches other forms (other endings)"
+        );
+        assert_eq!(
+            announce(43, 31, &["other endings", "other spellings"], &[]),
+            "43 results — 12 match other forms (other endings, other spellings)"
+        );
+        assert_eq!(announce(0, 0, &[], &[]), "no results");
+    }
+
+    #[test]
+    fn no_rung_is_called_what_the_sentence_calls_all_of_them() {
+        // *"… match other forms (other forms, other endings)"* — the list
+        // opened by repeating its own heading, because the prefix rung's chip
+        // carried the words the sentence uses for everything the ladder adds.
+        let mut seen = Vec::new();
+        for rung in crate::ladder::Rung::ALL {
+            let label = rung.label();
+            assert_ne!(label, "other forms", "{rung:?}");
+            assert!(!seen.contains(&label), "two rungs are called {label:?}");
+            seen.push(label);
         }
-        let extra = self.from_other_forms();
-        if extra == 0 {
-            return format!("{} results", self.found.total);
-        }
-        let how: Vec<&str> = self.applied.iter().map(|r| r.label()).collect();
-        format!(
-            "{} results — {extra} match other forms ({})",
-            self.found.total,
-            how.join(", ")
-        )
     }
 }

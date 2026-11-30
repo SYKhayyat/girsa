@@ -178,9 +178,14 @@ impl Default for Skips {
 }
 
 /// How the modes are named on the chip.
-const MODES: [(Mode, &str, Option<&'static str>); 5] = [
+///
+/// `Mistyped` sits with the other two that take plain words, where a reader
+/// choosing between them will see all three; spec.md §9.3 numbers it sixth
+/// because it came sixth.
+const MODES: [(Mode, &str, Option<&'static str>); 6] = [
     (Mode::ToratEmet, "torat emet", None),
     (Mode::Smart, "smart", None),
+    (Mode::Mistyped, "a mistyped letter", None),
     (Mode::Regex, "regex", Some("/…/")),
     (Mode::Citation, "citation", Some("@…")),
     (Mode::Instruments, "instruments", Some("=613")),
@@ -220,7 +225,9 @@ impl Chips {
         // The operator chips only mean anything where the words are words. In
         // Regex the pattern says it; in Citation there is one address; in
         // Instruments the instrument is the operator. Showing them there would
-        // be showing a control that does nothing.
+        // be showing a control that does nothing — and under Mistyped *what
+        // counts as the word* is the mode, so that one chip is left out and
+        // *how the words stand* stays.
         if matches!(self.mode, Mode::ToratEmet | Mode::Smart) {
             out.push(Chip {
                 key: "match",
@@ -230,6 +237,8 @@ impl Chips {
                     self.matching_choice(Match::Letters, "these letters, in order", Some("~…")),
                 ],
             });
+        }
+        if matches!(self.mode, Mode::ToratEmet | Mode::Smart | Mode::Mistyped) {
             // The distances, and there is more than one of them.
             //
             // > *"within 5 words - this should be easily customizable."*
@@ -459,6 +468,7 @@ mod tests {
             Mode::Regex,
             Mode::Citation,
             Mode::Instruments,
+            Mode::Mistyped,
         ] {
             let mut chips = Chips {
                 mode,

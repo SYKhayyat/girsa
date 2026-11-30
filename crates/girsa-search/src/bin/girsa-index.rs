@@ -334,8 +334,12 @@ the relaxation ladder (spec.md \u{a7}9.6). A literal search that finds nothing i
 offered the rungs with their counts and applies none of them; --rung is the
 click:
 
-  --rung NAME        prefixes \u{b7} spellings \u{b7} gershayim \u{b7} abbreviations \u{b7} proximity
+  --rung NAME        prefixes \u{b7} endings \u{b7} spellings \u{b7} gershayim \u{b7} skeleton \u{b7}
+                     abbreviations \u{b7} proximity
   --smart            apply the form rungs, and say what that did
+  --mistyped         forgive one mistaken letter a word \u{2014} one that sounds like
+                     another, or two the wrong way round \u{2014} and say how many
+                     that found. Not the ladder, and nothing is offered on a zero
 
   --page N           which page of the results
   --size N           how many on a page";
@@ -459,6 +463,22 @@ fn build(index_dir: &Path, args: &Argv, roots: &[String]) -> std::process::ExitC
         return code;
     }
 
+    // Every catalogue, read **before** the old index is thrown away. They were
+    // read one root at a time inside the loop, after `rebuild` had emptied the
+    // directory — so a first argument that was not a corpus cost the index
+    // that was there, and a later one that could not be read cost the four
+    // minutes it took to reach it.
+    let shelves = match catalogues(roots) {
+        Ok(shelves) => shelves,
+        Err(code) => {
+            eprintln!(
+                "nothing was built: what is at {} is as it was",
+                index_dir.display()
+            );
+            return code;
+        }
+    };
+
     let mut index = match SearchIndex::rebuild(index_dir) {
         Ok(index) => index,
         Err(e) => {
@@ -490,26 +510,7 @@ fn build(index_dir: &Path, args: &Argv, roots: &[String]) -> std::process::ExitC
         eprintln!("{} corrections of yours to apply", corrections.count());
     }
 
-    for root in roots {
-        let root = PathBuf::from(root);
-        // A personal layer that does not exist yet is the ordinary state of a
-        // fresh install, not an error — but it is said out loud, because "your
-        // seforim are not in the index" is exactly the kind of thing that must
-        // never be found out from an empty result.
-        if !root.exists() {
-            eprintln!("{}: not there, nothing to index", root.display());
-            continue;
-        }
-        let works = match load_works(&root) {
-            Ok(works) => works,
-            Err(e) => {
-                eprintln!(
-                    "cannot read {}'s work index — has girsa-import run? {e}",
-                    root.display()
-                );
-                return std::process::ExitCode::FAILURE;
-            }
-        };
+    for (root, works) in shelves {
         eprintln!("{}: {} works", root.display(), works.len());
 
         for work in works {
@@ -926,6 +927,7 @@ const SWITCHES: &[&str] = &[
     "--letters",
     "--phrase",
     "--smart",
+    "--mistyped",
     "--regex",
     "--citation",
 ];
@@ -993,6 +995,9 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
     if args.switch("--smart") {
         chips.mode = Mode::Smart;
     }
+    if args.switch("--mistyped") {
+        chips.mode = Mode::Mistyped;
+    }
     if args.switch("--regex") {
         chips.mode = Mode::Regex;
     }
@@ -1013,8 +1018,8 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
             Some(rung) => rungs.push(rung),
             None => {
                 eprintln!(
-                    "--rung wants one of: prefixes spellings gershayim skeleton abbreviations \
-                     proximity"
+                    "--rung wants one of: prefixes endings spellings gershayim skeleton \
+                     abbreviations proximity"
                 );
                 return std::process::ExitCode::from(2);
             }
@@ -1145,12 +1150,11 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
             results,
             offers,
             note,
-            rungs: _,
             landing,
         } => {
             println!("searched for: {}", results.header);
             if let Some(note) = note {
-                println!("{note}");
+                println!("{}", note.said());
             }
             // The words also name a place. Offered above the hits, the same way
             // the window offers it, and taken by nothing — a reader who wanted
@@ -1160,7 +1164,12 @@ fn find(index_dir: &Path, args: &Argv) -> std::process::ExitCode {
                 cited(&bar, &landing);
             }
             show(&bar, &results, paging);
-            if !offers.is_empty() {
+            // Whenever the ladder was asked, which is a literal zero — and not
+            // only when it had something to offer. The line that says *nothing
+            // on the ladder would find it either* is in `ladder`, and it was
+            // behind `!offers.is_empty()`: the one case it is for could not
+            // reach it, and a zero with no offers printed a bare zero.
+            if !offers.is_empty() || !offers.deferred.is_empty() {
                 ladder(&offers);
             }
             say_what_is_missing(index_dir, &root);
@@ -1355,6 +1364,14 @@ fn ladder(offers: &Offers) {
             println!("  [{}] is not built: {why}", rung.label());
         }
     }
+    // Not a rung: the mode for a word that is wrong. Priced the same way.
+    match &offers.mistyped {
+        Some(Ok(count)) if *count > 0 => {
+            println!("  [a mistyped letter — {count}]   --mistyped");
+        }
+        Some(Err(why)) => println!("  [a mistyped letter] could not be counted: {why}"),
+        _ => {}
+    }
     if offers.is_empty() {
         println!("\nnothing on the ladder would find it either.");
     }
@@ -1427,6 +1444,60 @@ fn stamp(index_dir: &Path) -> std::process::ExitCode {
             std::process::ExitCode::FAILURE
         }
     }
+}
+
+/// The catalogue of every root a build was given, or why there is no build.
+///
+/// **The first root is the corpus, and has to be one.** `build <index>
+/// <corpus> [personal …]`: a first argument with no catalogue in it is a
+/// mistyped path or two arguments the wrong way round, and it is refused here,
+/// before [`SearchIndex::rebuild`] empties the directory — the same family as
+/// the transposed `build corpus index` that once cost a corpus.
+///
+/// **The rest are your own layers, and may hold no seforim.** `personal/` is
+/// made by the window the first time it has something to keep; its catalogue
+/// is made the first time you add a sefer or write a note, which for many
+/// readers is never. `girsa_app::Shelf::open` reads that as *a reader who has
+/// not added anything yet*. This read it as a corpus nobody had imported — it
+/// blamed `girsa-import` for a file `girsa-import` never writes, and failed
+/// the documented command on every shelf whose window had been used. A layer
+/// that is not there at all was always passed over; one that is there and
+/// empty is the same reader a day later.
+///
+/// Passed over **out loud**, both of them: *your seforim are not in the
+/// index* must never be something found out from an empty result.
+fn catalogues(roots: &[String]) -> Result<Vec<(PathBuf, Vec<Work>)>, std::process::ExitCode> {
+    let mut shelves = Vec::new();
+    for (nth, root) in roots.iter().enumerate() {
+        let root = PathBuf::from(root);
+        let is_the_corpus = nth == 0;
+        match load_works(&root) {
+            Ok(works) => shelves.push((root, works)),
+            Err(e) if !is_the_corpus && e.kind() == std::io::ErrorKind::NotFound => {
+                if root.exists() {
+                    eprintln!(
+                        "{}: no seforim of your own in it, nothing to index",
+                        root.display()
+                    );
+                } else {
+                    eprintln!("{}: not there, nothing to index", root.display());
+                }
+            }
+            Err(e) => {
+                eprintln!(
+                    "cannot read {}'s work index{} {e}",
+                    root.display(),
+                    if is_the_corpus {
+                        " — has girsa-import run?"
+                    } else {
+                        ":"
+                    }
+                );
+                return Err(std::process::ExitCode::FAILURE);
+            }
+        }
+    }
+    Ok(shelves)
 }
 
 fn load_works(root: &Path) -> Result<Vec<Work>, std::io::Error> {

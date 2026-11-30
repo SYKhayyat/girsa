@@ -265,9 +265,11 @@ fn who_comments_on_a_sefer_says_how_many_are_unnamed() {
         .map(|row| row["name"].as_str().expect("a name"))
         .collect();
     assert!(names.contains(&"רש\"י"), "{names:?}");
-    // Two commentaries on Berakhot are in the fixture with no author on them: in
-    // the corpus and in no row here, so the answer has to say the list is short.
-    assert_eq!(here["anonymous"], json!(2), "{here}");
+    assert!(names.contains(&"תוספות"), "{names:?}");
+    // One commentary on Berakhot is in the fixture with no author on it — the
+    // Pnei Yehoshua: in the corpus and in no row here, so the answer has to say
+    // the list is short.
+    assert_eq!(here["anonymous"], json!(1), "{here}");
     // A slug that is not a sefer at all is a different answer from *nobody
     // comments here*, and it is refused rather than answered with an empty list.
     let refused = tool(&mut server, "commentators", json!({"on": "bavli/nothing"}));
@@ -532,7 +534,9 @@ fn the_semantic_lane_is_its_own_tool_and_discloses_its_coverage() {
         .iter()
         .filter_map(Value::as_str)
         .collect::<Vec<_>>();
-    assert_eq!(modes, ["torat-emet", "smart", "regex"]);
+    // `mistyped` forgives a letter of a word; it is as lexical as the other
+    // three and has nothing to do with meaning.
+    assert_eq!(modes, ["torat-emet", "smart", "mistyped", "regex"]);
 
     // Called, it answers with the label, the state and the coverage sentence —
     // whether or not it found anything. On a shelf where nobody turned the lane

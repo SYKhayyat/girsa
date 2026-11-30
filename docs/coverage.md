@@ -40,21 +40,29 @@ runs.
 |---|---|---|
 | girsa-plain | plaintext reading and normalization | unit tests in the crate |
 | girsa-personal | the personal layer: append-only logs, tombstones, compaction, six stores | unit tests in the crate, including M2/M3 |
-| girsa-corpus | import, continuity, sections, taxonomy, work, redirects | six integration files, including the re-import invariants |
-| girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | fifteen integration files |
-| girsa-link | the link graph, inbound caches, repair | four integration files |
-| girsa-fix | corrections and their application | unit and integration |
-| girsa-note | notes, marks, saved queries, two people's layers | one integration file and unit tests |
-| girsa-scan | OCR, paging schemes, anchors, the daf a page is | three integration files and unit tests |
+| girsa-corpus | import, continuity, sections, taxonomy, work, redirects | **8**<!--=integration-girsa-corpus--> integration files, including the re-import invariants |
+| girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | **18**<!--=integration-girsa-search--> integration files |
+| girsa-link | the link graph, inbound caches, repair | **4**<!--=integration-girsa-link--> integration files |
+| girsa-fix | corrections and their application | unit tests and **3**<!--=integration-girsa-fix--> integration files |
+| girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
+| girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |
 | girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate |
-| girsa-app | the library the shell calls: sending, held, workspace, luach, arrangement, session | twenty-four integration files, including the gates that read the whole tree |
-| girsa-export | fixed seforim out to text and word files | one integration file |
-| girsa-nearby | adjacency and what you have not seen | one integration file and unit tests |
+| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **32**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
+| girsa-export | fixed seforim out to text and word files | **1**<!--=integration-girsa-export--> integration file |
+| girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate |
-| girsa-mcp | the MCP server and its tool surface | three integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
+| girsa-mcp | the MCP server and its tool surface | **4**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
 | girsa-fixture | the test shelf every other crate stands on | unit tests in the crate |
-| app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | no test files; held by shell clippy, shell fmt, the wire tests and the twenty-two gates |
-| app/src (the window) | thirty-five TypeScript modules | twenty-four window test files, about five hundred and thirty-eight tests |
+| app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | no test files; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
+| app/src (the window) | **39**<!--=window-modules--> TypeScript modules | **30**<!--=window-tests--> window test files; how many checks they make is the last line `npm test` prints |
+
+Every number in that table is marked and recounted —
+`the_numbers_in_the_readme_are_measurements` fails when one of them stops being
+what the tree has, and `tools/readme-numbers.sh` writes them back. They were
+words once, *"twenty-four integration files"*, and a word cannot be recounted:
+a dozen of them were stale at the same time, on this page of all pages. The one
+count that is not here is how many checks the window's suite makes, because
+that is known by running it and not by reading the tree.
 
 ## The highest-risk invariants, and what pins each
 
@@ -85,6 +93,15 @@ runs.
 | A word inside another word is not that word | `crates/girsa-app/src/inside.rs` — `if word != form` | `a_word_inside_another_word_is_not_that_word` |
 | A concordance row holds the word it is listed under | `crates/girsa-app/src/enough.rs` — `at.saturating_sub(width / 4)` | `a_long_line_is_cut_around_the_word_and_not_from_its_opening` |
 | A stretch of a concordance is cut out of reading order | `crates/girsa-search/src/concordance.rs` — `places.sort_by(|a, b| a.id.cmp(&b.id))` | `every_place_is_reached_by_walking_and_none_of_them_twice` |
+| An ending of one letter is never taken off a typed word | `crates/girsa-search/src/endings.rs` — `if letters < SHORTEST_TAKEN_OFF {` | `an_ending_of_one_letter_is_never_taken_off` |
+| What an ending leaves behind is never a particle | `crates/girsa-search/src/endings.rs` — `if stem.chars().count() >= LEAST_LEFT {` | `what_is_left_under_an_ending_is_never_a_particle` |
+| A word of two letters has no spellings and is not one | `crates/girsa-search/src/spellings.rs` — `if letters.len() < LEAST_LETTERS \|\| …` | `a_word_of_two_letters_is_never_the_answer_and_never_the_question` |
+| A word of two letters is forgiven no mistake | `crates/girsa-search/src/mistyped.rs` — `if letters.len() < LEAST_LETTERS \|\| …` | `one_mistake_is_forgiven_and_two_are_not` |
+| Alef and heh are one sound only at the end of a word | `crates/girsa-search/src/mistyped.rs` — `for meant in sounds_like(*letter, at == last)` | `alef_and_heh_are_one_sound_only_at_the_end` |
+| A commentator with nothing on this sefer is absent, and is not a shut column | `crates/girsa-app/src/workspace.rs` — `return Standing::Absent;` | `a_class_with_nothing_on_this_sefer_is_still_a_class_of_its_gedolah` |
+| Keeping again does not drop the commentator who has nothing here | `crates/girsa-app/src/gedolah.rs` — `if tab.standing(class) != Standing::Shut {` | `keeping_again_from_a_gedolah_does_not_drop_the_class_that_has_nothing_here` |
+| A sefer that is already open is gone to, and is not given its columns back | `crates/girsa-app/src/gedolah.rs` — `if workspace.tabs.len() > before {` | `a_sefer_that_is_already_open_is_gone_to_and_not_seated_a_second_time` |
+| The nearest shelf with anything kept decides | `crates/girsa-app/src/gedolah.rs` — `.iter().find_map(\|key\| self.of.get(key)…` | `the_nearest_shelf_with_anything_kept_is_the_one_that_applies` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the
@@ -112,12 +129,13 @@ first ones written that way rather than the last.
 * **girsa-lane nearest-neighbour arithmetic** — `vectors.rs` pins persistence,
   signatures and restarts; the distance formula is asserted through ranked
   outcomes only.
-* **girsa-nearby** — the smallest crate in the tree and the least swept: one
-  integration file and the unseen unit tests.
+* **girsa-nearby** — the smallest crate in the tree and the least swept:
+  **1**<!--=integration-girsa-nearby--> integration file and the unseen unit tests.
 * **girsa-desk** — unit-tested inside the crate; no integration file exercises
   it against a real shelf.
-* **app/src-tauri** — 7,554 lines of shell commands held by clippy, fmt, the
-  wire tests and the twenty-two gates, not by tests that drive the commands.
+* **app/src-tauri** — **8,628**<!--=shell-lines--> lines of shell commands held by
+  clippy, fmt, the wire tests and the **27**<!--=rules--> source-reading checks,
+  not by tests that drive the commands.
 
 ## Platform-gated — skipped, never silently green
 
