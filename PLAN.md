@@ -376,7 +376,18 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   short name can belong to a second sefer and the line becomes a choice. The
   box on the issue is not ticked; `gh` was signed out.
 - [ ] Features: #44 Gedolah desk, #45 live quoted refs, #46 commentators register, #47 parallels desk, #48 concordance, #49 mitzvot registry, #50 lanes, #51 whole-word+scope, #52 biographies, #22 Otzaria grab-bag, #18 plugins, #20 magiah, #21 hash-verified updates.
-- [ ] Perf: #15 pane walks, #14 batched linkWords, #12 degraded-ocr dup, #11
+- [x] #14 the words of a chain are one request: the chain panel sent a
+  `link_words` request for each sefer its walk reached (already a list of
+  places per sefer, never a request per hop); it sends one for the walk now,
+  and `link_words` takes `(sefer, places)` pairs. The loop is
+  `girsa_app::link_words::across`, held by
+  `the_words_of_a_chain_are_one_request.rs` over every walk of the fixture
+  shelf: 42 walks, 80 requests before and 42 after, the same rows in the same
+  order, and 80 seforim opened either way. The panel's own count is in
+  `tools/eyes.mjs`. The command no longer holds the state lock while a sefer
+  is read. **Not verified**: a real shelf, where walks are wider and a read is
+  slower. The cost is that the words land together and not sefer by sefer.
+- [ ] Perf: #15 pane walks, #12 degraded-ocr dup, #11
   (closed 2026-09-03 — verify).
 
 ## Routing rule for new issues

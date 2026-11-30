@@ -37,14 +37,14 @@ const A_SHRUG = "references";
 /**
  * The hops, gathered into what one read of a sefer answers.
  *
- * A request per **sefer** and not per hop (#14): an eight-hop walk across five
- * seforim is five reads, because opening a sefer is the expensive half and the
- * segments inside it are not. `link_words` has taken a list of places since it
- * was written, so this is the whole of the batching and there is nothing left to
- * merge — the pairs go out together under `Promise.all`.
+ * One entry for each **sefer** and not for each hop (#14): an eight-hop walk
+ * across five seforim is five reads, because opening a sefer is the expensive
+ * half and the segments inside it are not. The whole list is what `quote()`
+ * sends, as one request: `link_words` takes it as it is.
  *
  * Exported because it is the decision worth having a test for: a refactor that
- * went back to one request per hop would look like an ordinary loop.
+ * went back to one entry per hop would look like an ordinary loop, and would
+ * have the shell open the same sefer eight times.
  */
 export function byWork(hops: Hop[]): [string, string[]][] {
   const by = new Map<string, string[]>();
@@ -212,30 +212,28 @@ export class ChainView {
    * each of them say*, which took eight clicks to answer and lost your place
    * doing it.
    *
-   * One request per sefer, because that is what a sefer costs to read: a walk
-   * eight hops deep across five seforim is five reads, not eight. The rows are
-   * already on the page and are filled in as the answers land, so the panel
-   * does not wait on any of it.
+   * One request for the whole walk (#14), naming each sefer once: a walk eight
+   * hops deep across five seforim is one request and five reads. The rows are
+   * already on the page, so the panel does not wait on the answer. The price
+   * of one request is that the words land together, when the last sefer has
+   * been read, and not sefer by sefer.
    */
   private async quote(hops: Hop[]): Promise<void> {
-    await Promise.all(
-      byWork(hops).map(async ([work, ats]) => {
-        let said;
-        try {
-          said = await api.linkWords(work, ats);
-        } catch {
-          // A sefer that will not open leaves its hops naming the sefer and the
-          // place, which is what every hop said before this.
-          return;
-        }
-        for (const words of said) {
-          const on = this.list.querySelector<HTMLElement>(
-            `[data-at="${cssEscape(words.at)}"] .chain-said`,
-          );
-          if (on) on.textContent = words.opening;
-        }
-      }),
-    );
+    let said;
+    try {
+      said = await api.linkWords(byWork(hops));
+    } catch {
+      // With no answer the hops keep naming the sefer and the place. One sefer
+      // that will not open is not this case: the shell leaves its places out
+      // and answers the rest.
+      return;
+    }
+    for (const words of said) {
+      const on = this.list.querySelector<HTMLElement>(
+        `[data-at="${cssEscape(words.at)}"] .chain-said`,
+      );
+      if (on) on.textContent = words.opening;
+    }
   }
 
   private hopRow(hop: Hop): HTMLElement {

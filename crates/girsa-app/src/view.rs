@@ -1064,6 +1064,18 @@ pub struct Links {
     pub lens: Option<String>,
 }
 
+/// One end of a link, quoted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WordsRow {
+    pub at: String,
+    /// The opening words, for the row as it stands.
+    pub opening: String,
+    /// The whole line, for the row opened out.
+    pub said: String,
+    /// Where it is, printed the reader's way.
+    pub address: String,
+}
+
 #[derive(Serialize)]
 pub struct LensRow {
     pub key: String,

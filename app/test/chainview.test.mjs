@@ -1,14 +1,17 @@
 // What a chain panel asks the shell for.
 //
 // A chain is drawn from one walk and each hop names a place, but the words on
-// the rows come from opening **sefоrim**, and that is the unit a request is
-// priced in (#14): `link_words` takes one sefer and a list of places inside it,
-// so a walk that visits eight places in five seforim is five reads.
+// the rows come from opening seforim, and a sefer is the unit that costs
+// anything to read (#14). So the panel sends one request for the walk, and the
+// request is this list: one entry for each sefer, with the places inside it. A
+// walk that visits eight places in five seforim is one request and five reads.
 //
-// The grouping is three lines and it was wrong for exactly as long as it was
-// invisible — an obvious `for` loop over hops would have been correct-looking
-// and would have opened the same sefer eight times. So it is a function with a
-// name and this file, rather than a shape inside a method that draws rows.
+// The grouping is three lines and it is wrong for exactly as long as it is
+// invisible: an obvious `for` loop over hops would look correct and would have
+// the shell open the same sefer eight times. So it is a function with a name
+// and this file, rather than a shape inside a method that draws rows. That the
+// panel sends the list as one request needs a document to see, and is held by
+// `tools/eyes.mjs`.
 
 import { check } from "./harness.mjs";
 import { byWork } from "../.tmp-test/chainview.mjs";

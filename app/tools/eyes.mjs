@@ -391,6 +391,7 @@ async function windowCode() {
         export { ConcordanceView } from "./concordanceview.ts";
         export { SearchView } from "./search.ts";
         export { strip as gedolahStrip } from "./gedolah.ts";
+        export { ChainView } from "./chainview.ts";
       `,
       resolveDir: path.join(APP, "src"),
       loader: "ts",
@@ -2309,6 +2310,93 @@ async function main() {
       "and comes back to full strength on the next line it speaks on",
       desk.back.body === 1 && desk.rough.body === 1,
       JSON.stringify({ back: desk.back, rough: desk.rough }),
+    );
+
+    // ------------------------------ the words of a chain, asked for once (#14)
+    //
+    // `ChainView` itself: the rows it builds for a walk and what it asks the
+    // shell for to put words on them. Six hops across four seforim, two of the
+    // seforim reached twice. What is counted is the asks the panel made, which
+    // is the thing no test without a document can see.
+    const chain = await eye.look(`(async () => {
+      const hop = (work, at, parent, depth) => ({
+        parent, depth, at, anchor: at, work, title: 'Sefer ' + work, address: at,
+        edge_type: 'quotes', label: '', confidence: 1, mine: false,
+        transmission: true, end: false,
+      });
+      const hops = [
+        hop('a', 'a#1', undefined, 0),
+        hop('b', 'b#1', 0, 1),
+        hop('c', 'c#1', 1, 2),
+        hop('a', 'a#2', undefined, 0),
+        hop('d', 'd#1', 3, 1),
+        hop('b', 'b#2', 4, 2),
+      ];
+      window.shell.chain_walk = () => ({
+        start: 's#1', title: 'Start', address: '1', direction: 'forward', hops,
+        chains: 2, transmissions: 2, works_read: 4,
+        left_out: { undated: 0, wrong_way: 0, contemporary: 0, over_budget: 0,
+                    rejected: 0, incoming_unknown: 0, nothing: false },
+      });
+      const words = (at) => ({ at, opening: 'opening of ' + at, said: 'all of ' + at, address: at });
+      const settle = async () => {
+        for (let n = 0; n < 5; n += 1) await new Promise((r) => setTimeout(r, 0));
+      };
+      // One panel for each way the shell can answer.
+      const drawn = async (answer) => {
+        window.asked.length = 0;
+        window.shell.link_words = answer;
+        const view = new girsaWindow.ChainView();
+        document.body.append(view.element);
+        await view.show('s#1');
+        await settle();
+        const rows = [...view.element.querySelectorAll('.chain-hop')].map((row) => ({
+          at: row.dataset.at,
+          where: row.querySelector('.chain-where')?.textContent ?? null,
+          said: row.querySelector('.chain-said')?.textContent ?? null,
+        }));
+        const requests = window.asked.filter((a) => a.cmd === 'link_words').map((a) => a.args);
+        view.close();
+        view.element.remove();
+        return { rows, requests };
+      };
+      const all = await drawn(({ asked }) => asked.flatMap(([, ats]) => ats.map(words)));
+      // The shell leaves a sefer that will not open out of its answer.
+      const short = await drawn(({ asked }) =>
+        asked.filter(([work]) => work !== 'c').flatMap(([, ats]) => ats.map(words)));
+      const none = await drawn(() => { throw new Error('no-shelf: there is no shelf here'); });
+      return { all, short, none, seforim: new Set(hops.map((h) => h.work)).size };
+    })()`);
+    seen(
+      "a chain asks for the words of all its seforim in one request",
+      chain.all.requests.length === 1,
+      `${chain.all.requests.length} requests for a walk across ${chain.seforim} seforim`,
+    );
+    seen(
+      "the request names each sefer once, with its places in the order they were walked",
+      JSON.stringify(chain.all.requests[0]?.asked ?? chain.all.requests[0]) ===
+        JSON.stringify([["a", ["a#1", "a#2"]], ["b", ["b#1", "b#2"]], ["c", ["c#1"]], ["d", ["d#1"]]]),
+      JSON.stringify(chain.all.requests),
+    );
+    seen(
+      "every hop is drawn with the opening words of its own place",
+      chain.all.rows.length === 6 &&
+        chain.all.rows.every((row) => row.said === "opening of " + row.at),
+      JSON.stringify(chain.all.rows),
+    );
+    seen(
+      "a sefer left out of the answer costs its own hop the words and nobody else's",
+      chain.short.rows.length === 6 &&
+        chain.short.rows.every((row) => row.said === (row.at === "c#1" ? "" : "opening of " + row.at)) &&
+        chain.short.rows.every((row) => row.where === "Sefer " + row.at[0]),
+      JSON.stringify(chain.short.rows),
+    );
+    seen(
+      "with no answer at all the hops still name the sefer and the place",
+      chain.none.requests.length === 1 &&
+        chain.none.rows.length === 6 &&
+        chain.none.rows.every((row) => row.said === "" && row.where === "Sefer " + row.at[0]),
+      JSON.stringify(chain.none),
     );
   } finally {
     // **Close the browser that is actually listening**, not only the process

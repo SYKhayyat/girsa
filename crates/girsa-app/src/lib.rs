@@ -38,6 +38,7 @@ pub mod held;
 pub mod inside;
 pub mod keys;
 pub mod lens;
+pub mod link_words;
 pub mod links;
 pub mod luach;
 pub mod markup;

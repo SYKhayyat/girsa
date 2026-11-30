@@ -430,7 +430,7 @@ export class LinksView {
   private async words(group: Group, rows: HTMLElement[]): Promise<void> {
     let said: Awaited<ReturnType<typeof api.linkWords>>;
     try {
-      said = await api.linkWords(group.work, group.links.map((link) => link.at));
+      said = await api.linkWords([[group.work, group.links.map((link) => link.at)]]);
     } catch {
       return;
     }

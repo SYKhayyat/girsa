@@ -1,8 +1,8 @@
 //! Reading a sefer in a pane: its page, its lines, and finding a phrase in it.
 
-use girsa_app::display;
+use girsa_app::link_words::Drawn;
 use girsa_app::trouble::{refuse, Code};
-use girsa_app::view::Line;
+use girsa_app::view::{Line, WordsRow};
 use girsa_search::bar::Answer;
 use girsa_search::chips::Chip;
 use girsa_search::index::Paging;
@@ -13,19 +13,7 @@ use girsa_corpus::segment::SegmentId;
 use crate::commands::search::marked;
 use crate::{hold, Shared, State};
 
-/// One end of a link, quoted.
-#[derive(Serialize)]
-pub(crate) struct Words {
-    at: String,
-    /// The opening words, for the row as it stands.
-    opening: String,
-    /// The whole line, for the row opened out.
-    said: String,
-    /// Where it is, printed the reader's way.
-    address: String,
-}
-
-/// The words at the other end of a set of links, for one sefer.
+/// The words at the other end of a set of links, for each sefer asked about.
 ///
 /// # The finding this closes
 ///
@@ -47,46 +35,47 @@ pub(crate) struct Words {
 /// open, expanding any row in it costs nothing: the words are already here, and
 /// a reader walking seventy-eight ס״ק is not waiting on seventy-eight round
 /// trips.
+///
+/// # Several seforim in one request (#14)
+///
+/// `asked` is a list of `(sefer, places in it)`. The links panel sends one
+/// pair, for the group a reader opened. The chain panel sends one pair for each
+/// sefer its walk reached, all in the one request. Which words come back, and
+/// which places are left out, is [`girsa_app::link_words::across`]; nothing is
+/// decided here.
+///
+/// No lock is held while a sefer is read or quoted. A walk can reach dozens of
+/// seforim, and one request that kept the state guard across all of those reads
+/// would stop every scroll in the window until the last one was in: [`hold`]
+/// reads each sefer with the guard let go, and the guard is taken again only
+/// for as long as it takes to pick the sefer up.
+///
+/// # Errors
+///
+/// If there is no shelf. One sefer that will not read is not an error: its
+/// places are left out and the others are answered.
 #[tauri::command(async)]
 pub(crate) fn link_words(
     shared: tauri::State<'_, Shared>,
-    work: String,
-    ats: Vec<String>,
-) -> Result<Vec<Words>, String> {
-    let mut state = shared.lock().map_err(|_| State::poisoned())?;
-    let pointing = state.session.pointing;
-    let shemos = state.session.shemos;
-    let style = state.session.cite;
-    let sefer = state.sefer(&work)?;
-    let mut out = Vec::with_capacity(ats.len());
-    for at in &ats {
-        let Ok(id) = at.parse::<SegmentId>() else {
-            continue;
-        };
-        let Some(nth) = sefer.position_of(&id) else {
-            // The graph points at a segment this sefer does not have. Left out
-            // rather than reported as an empty quote: it is a fact about the
-            // link, and W23's panel is where a bad link is repaired.
-            continue;
-        };
-        let Some(segment) = sefer.segments.get(nth) else {
-            continue;
-        };
-        let said = girsa_app::shemos::written(&segment.text, shemos);
-        let drawn = display::Shown::of(&said, pointing).text().to_string();
-        out.push(Words {
-            at: at.clone(),
-            opening: girsa_app::enough::first_words(&drawn),
-            said: drawn,
-            address: girsa_app::sending::printed_address_in(
-                &sefer.work,
-                Some(sefer.sections()),
-                &segment.id,
-                style,
-            ),
-        });
-    }
-    Ok(out)
+    asked: Vec<(String, Vec<String>)>,
+) -> Result<Vec<WordsRow>, String> {
+    let drawn = {
+        let state = shared.lock().map_err(|_| State::poisoned())?;
+        state.shelf_handle()?;
+        Drawn {
+            pointing: state.session.pointing,
+            shemos: state.session.shemos,
+            cite: state.session.cite,
+        }
+    };
+    Ok(girsa_app::link_words::across(
+        &asked,
+        |work| {
+            hold(&shared, work).ok()?;
+            shared.lock().ok()?.held(work).ok()
+        },
+        drawn,
+    ))
 }
 
 /// A sheet of paper: what the reader is standing in, ready to print.

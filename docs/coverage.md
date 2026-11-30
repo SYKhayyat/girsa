@@ -47,7 +47,7 @@ runs.
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
 | girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |
 | girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate |
-| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **33**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
+| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **34**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
 | girsa-export | fixed seforim out to text and word files | **1**<!--=integration-girsa-export--> integration file |
 | girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate |
@@ -104,6 +104,7 @@ that is known by running it and not by reading the tree.
 | The nearest shelf with anything kept decides | `crates/girsa-app/src/gedolah.rs` — `.iter().find_map(\|key\| self.of.get(key)…` | `the_nearest_shelf_with_anything_kept_is_the_one_that_applies` |
 | An abbreviation is a name only because the schema's own spellings are read | `crates/girsa-corpus/src/lexicon.rs` — `.pointer("/schema/titles")` | `an_abbreviation_reaches_its_sefer_whichever_mark_it_was_typed_with` |
 | A place is put above the hits only when it is really there | `crates/girsa-search/src/bar.rs` — `(!landing.places.is_empty()).then(…)` | `with_no_mode_chosen_a_line_that_names_nothing_here_is_offered_nothing` |
+| One request for a chain answers every sefer in it | `crates/girsa-app/src/link_words.rs` — `out.extend(in_sefer(…))` | `one_request_for_a_walk_says_what_a_request_for_each_sefer_says` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the
@@ -135,7 +136,7 @@ first ones written that way rather than the last.
   **1**<!--=integration-girsa-nearby--> integration file and the unseen unit tests.
 * **girsa-desk** — unit-tested inside the crate; no integration file exercises
   it against a real shelf.
-* **app/src-tauri** — **8,628**<!--=shell-lines--> lines of shell commands held by
+* **app/src-tauri** — **8,617**<!--=shell-lines--> lines of shell commands held by
   clippy, fmt, the wire tests and the **27**<!--=rules--> source-reading checks,
   not by tests that drive the commands.
 

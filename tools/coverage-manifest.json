@@ -649,6 +649,19 @@
       },
       "crate": "girsa-search",
       "why": "#67 F8: with no mode chosen the reader asked for words, and the place those words also name is an offer above the hits. A near miss offered there is the resolver interrupting a word search with a sefer nobody asked for; before this row neither the offer nor its limit was held by any test."
+    },
+    {
+      "name": "One request for a chain answers every sefer in it",
+      "source": "crates/girsa-app/src/link_words.rs",
+      "find": "        out.extend(in_sefer(sefer.borrow(), ats, drawn));",
+      "replace": "        out = in_sefer(sefer.borrow(), ats, drawn);",
+      "test": {
+        "file": "crates/girsa-app/tests/the_words_of_a_chain_are_one_request.rs",
+        "fn": "one_request_for_a_walk_says_what_a_request_for_each_sefer_says",
+        "keyword": "answered differently in one request"
+      },
+      "crate": "girsa-app",
+      "why": "#14: a chain panel sends one request naming every sefer its walk reached. An answer that kept only the last sefer's words would still be a well-formed list, and the panel would draw it without complaint: most hops would simply have no words."
     }
   ],
   "uncovered": [

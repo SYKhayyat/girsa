@@ -1592,9 +1592,11 @@ export const api = {
   /** The section a line is in, ready to print. `whole: false` is the section;
    * `true` is the one line, which is what a highlight prints. */
   seferSheet: (at: string) => call<Sheet>("sefer_sheet", { at }),
-  /** What one sefer says at each of these places — the links panel, once a
-   * group is opened. One sefer read, not sixty-one. */
-  linkWords: (work: string, ats: string[]) => call<Words[]>("link_words", { work, ats }),
+  /** What each sefer says at each of its places, as `[sefer, places]` pairs in
+   * one request (#14). The links panel sends one pair, for the group that was
+   * opened; the chain panel sends one for each sefer its walk reached. A sefer
+   * is read once however many of its places are asked for. */
+  linkWords: (asked: [string, string[]][]) => call<Words[]>("link_words", { asked }),
   /** **Asked, never volunteered.** The one request this application makes, and
    * it is made when a reader presses a button — see `girsa_app::newer`. */
   checkForUpdate: () => call<Newer>("check_for_update"),

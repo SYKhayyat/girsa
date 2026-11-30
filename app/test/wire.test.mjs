@@ -77,6 +77,7 @@ const CALLED = new Map([
   ["ScannedRow", "Scanned"],
   ["SettingsView", "Settings"],
   ["WordRow", "WordBox"],
+  ["WordsRow", "Words"],
 ]);
 /** The Rust structs, as {name: [field, …]}. */
 function rustRows(source) {
