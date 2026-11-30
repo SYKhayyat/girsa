@@ -86,7 +86,8 @@ Common stops, in the order you will meet them:
 | It said | What to do |
 |---|---|
 | `git exited 128` … `Repository not found` | the library's URL has moved. Clone it by hand and pass the path |
-| `… is not the archive that was verified` | `otzaria_latest.zip` has changed since it was downloaded: its sha256 is not the one recorded in `otzaria_latest.zip.done`, and both are printed. Nothing was unpacked. Delete the zip and its `.done` and run again to fetch it afresh |
+| `… is not the archive that was verified` | `otzaria_latest.zip` has changed since it was downloaded. The `expected:` line is the sha256 recorded in `otzaria_latest.zip.done`; the `on disk:` line is the one the file has now. Nothing was unpacked. Delete the zip and its `.done` and run again to fetch it afresh |
+| `… has no recorded hash to be held to` | `otzaria_latest.zip.done` holds no sha256 — it was written by a run from before hashes were kept and records only a length, or it has been edited. A length is not a check of content, so the archive is not unpacked. Delete the zip and its `.done` and run again; the fresh download records its hash |
 | `could not unpack …` | no `tar`, `unzip` or PowerShell that reads a zip. Unpack by hand, then `--otzaria <path>` |
 | `no library` | pass `--otzaria <path>` or `--download-otzaria`; see [`the-libraries.md`](the-libraries.md) |
 | `<path> has no אוצריא/ in it` | you pointed at the folder above or below the library. It is the one holding `אוצריא/` |

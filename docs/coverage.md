@@ -88,6 +88,7 @@ that is known by running it and not by reading the tree.
 | A citation resolves against the document it names | `spec.md` — `### 9.4 Morphology` | `every_section_a_comment_cites_is_a_section` |
 | The shelf's steps are the program's, and the prose agrees in order | `tools/build-a-shelf.mjs` — `runStep("companions", tool("girsa-companions"), [corpus])` | `the_program_performs_six_steps_and_this_is_their_order` |
 | An archive that is not the one recorded is refused before it is unpacked | `tools/build-a-shelf.mjs` — `if (found.sha256 !== record.sha256)` | `an_archive_changed_since_it_was_verified_is_refused_and_told_why` |
+| An archive with no recorded hash is refused, whatever else its marker says | `tools/build-a-shelf.mjs` — `if (record.lacks)` | `an_archive_with_no_recorded_hash_is_refused_though_its_length_agrees` |
 | A list that reaches the caches reaches the companions step | `docs/the-libraries.md` — the fourth line of the shelf block | `a_list_that_reaches_the_caches_reaches_companions` |
 | The lexicon the link importer needs is written by the import | `crates/girsa-corpus/src/bin/girsa-import.rs` — `beside::write(&root.join("lexicon.tsv"), built.tsv)?` | `the_work_index_is_written_beside_and_renamed` |
 | The OCR harness makes words the way the crate does | `tools/degraded-ocr.mjs` — `FINAL[character]` | `the_agreed_listing_has_the_nikud_off_and_the_final_forms_folded` |

@@ -44,8 +44,9 @@
 // sidecar marker written only once the count agrees — a truncated archive is
 // deleted, never cached. The marker records the sha256 of what was verified,
 // and the archive is **measured against it again before every unpacking**: one
-// that is no longer the file that was verified is refused, with both hashes,
-// and not unpacked (#21). For the long steps that call the binaries, whose
+// that is no longer the file that was verified is refused — the file, the hash
+// it expected and the hash it has — and so is one whose marker records no hash
+// at all. Neither is unpacked (#21). For the long steps that call the binaries, whose
 // outputs are megabytes of derived files nobody wants to stat one by one, it
 // means a `.done` marker under `<corpus>/.shelf-build/`, written after the
 // step exits zero. Delete a marker (or the folder) to make a step run again.
@@ -262,65 +263,63 @@ async function measured(path) {
 }
 
 /**
- * What a marker says was verified, or `null` when it says nothing readable.
+ * The hash a marker says the archive had when it was verified, or why it
+ * holds none.
  *
  * A marker written before the hash was recorded holds a count of bytes and
- * nothing else; that is still a record, with no hash in it.
+ * nothing else, and one somebody edited may hold anything. Neither is a
+ * verification of content, and `held` refuses on both.
  */
 function recorded(marker) {
   const text = readFileSync(marker, "utf8").trim();
-  if (/^\d+$/.test(text)) return { bytes: Number(text), sha256: null };
+  if (/^\d+$/.test(text)) {
+    return { lacks: `records only a length (${text} bytes), from before hashes were kept` };
+  }
   try {
     const { bytes, sha256 } = JSON.parse(text);
-    if (Number.isSafeInteger(bytes) && /^[0-9a-f]{64}$/.test(sha256)) return { bytes, sha256 };
+    if (/^[0-9a-f]{64}$/.test(sha256)) return { bytes, sha256 };
+    return { lacks: "has no sha256 in it" };
   } catch {
-    // Not a record. Said below, by the caller, with the file's name.
+    return { lacks: "does not say what was verified" };
   }
-  return null;
 }
 
 /**
- * Hold an archive on disk to what was recorded when it was verified, and
- * refuse it if it is no longer that file.
+ * Hold an archive on disk to the hash recorded when it was verified, and
+ * refuse it if it is no longer that file — or if no hash was recorded.
  *
  * The marker used to be a yes or a no: it existed, so the archive beside it
  * was unpacked, whatever it had become since — a copy that lost a block, a
- * file replaced by hand, a restore from the wrong backup. Nothing is deleted
- * here: an archive this run did not download is not this run's to remove.
+ * file replaced by hand, a restore from the wrong backup. A marker with no
+ * hash in it is the same yes or no, however carefully it was written, and a
+ * length that agrees is what a file with one byte changed still has.
+ *
+ * The refusal names the file, the hash it expected and where that was
+ * recorded, and the hash the file has. Nothing is deleted here: an archive
+ * this run did not download is not this run's to remove.
  */
 async function held(archive, marker) {
   const record = recorded(marker);
-  if (!record) {
-    throw new Error(
-      `${marker} does not say what was verified, so ${basename(archive)} cannot be held\n` +
-        `to it and was not unpacked. Delete both to fetch the archive again.`,
-    );
-  }
   const found = await measured(archive);
-  const refuse = (was, is) =>
+  const refuse = (why, expected, then) =>
     new Error(
-      `${archive} is not the archive that was verified, so it was not unpacked.\n` +
-        `   recorded:  ${was}\n` +
-        `   on disk:   ${is}\n` +
-        `It has changed since it was downloaded. Delete it and ${basename(marker)} to fetch it again.`,
+      `${archive} ${why}, so it was not unpacked.\n` +
+        `   expected:  ${expected}\n` +
+        `   on disk:   sha256 ${found.sha256}, ${found.bytes} bytes\n` +
+        `${then} Delete it and ${basename(marker)} to fetch it again.`,
     );
-  if (record.sha256 === null) {
-    if (found.bytes !== record.bytes) {
-      throw refuse(
-        `${record.bytes} bytes (an earlier run recorded only its length)`,
-        `${found.bytes} bytes`,
-      );
-    }
-    console.log(
-      `   the archive is already downloaded; an earlier run recorded only its length\n` +
-        `   (${record.bytes} bytes), which agrees, and no hash to hold it to`,
+  if (record.lacks) {
+    throw refuse(
+      "has no recorded hash to be held to",
+      `nothing — ${basename(marker)} ${record.lacks}`,
+      "Nothing says this is the archive that was downloaded.",
     );
-    return;
   }
   if (found.sha256 !== record.sha256) {
     throw refuse(
-      `sha256 ${record.sha256}, ${record.bytes} bytes`,
-      `sha256 ${found.sha256}, ${found.bytes} bytes`,
+      "is not the archive that was verified",
+      `sha256 ${record.sha256}${Number.isSafeInteger(record.bytes) ? `, ${record.bytes} bytes` : ""}, recorded in ${basename(marker)}`,
+      "It has changed since it was downloaded.",
     );
   }
   console.log(

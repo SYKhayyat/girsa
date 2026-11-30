@@ -12,8 +12,14 @@
 //! The marker records what was verified now — the sha256 of the bytes and how
 //! many there were — and the archive is measured against it every time it is
 //! about to be unpacked. One that does not match is refused before anything is
-//! unpacked, and the refusal says which file, what was recorded and what is
-//! there.
+//! unpacked, and the refusal names the file, the hash it expected and the hash
+//! that is there, each on a line that says which it is.
+//!
+//! **And a marker with no hash in it is not a verification.** One written
+//! before hashes were kept holds a count of bytes; one somebody edited may hold
+//! anything. Neither says what the archive's content was, so neither lets it be
+//! unpacked — a length that agrees is exactly what a file with one byte changed
+//! still has.
 //!
 //! # What this does not cover
 //!
@@ -22,6 +28,10 @@
 //! is not held by this file — only the reading of it, in the form the tool
 //! writes. And the release the archive comes from publishes no hash of its own,
 //! so there is nothing to hold the download itself to but its length.
+//!
+//! An archive with no marker at all is not refused either: it is what an
+//! interrupted download leaves, and the tool fetches it again, as it always
+//! did. It is never unpacked, which is the half that matters here.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -74,6 +84,15 @@ impl Place {
             .expect("node runs the tool")
     }
 
+    /// The archive, spelled the way the tool was told where to find it.
+    fn archive(&self) -> String {
+        self.dir
+            .join("libraries")
+            .join("otzaria_latest.zip")
+            .display()
+            .to_string()
+    }
+
     fn unpacked(&self) -> bool {
         self.dir.join("libraries/otzaria_latest").exists()
     }
@@ -87,6 +106,18 @@ impl Drop for Place {
 
 fn recorded(bytes: usize, sha256: &str) -> String {
     format!("{{\"bytes\":{bytes},\"sha256\":\"{sha256}\"}}\n")
+}
+
+fn refusal(out: &Output) -> String {
+    String::from_utf8_lossy(&out.stderr).into_owned()
+}
+
+/// The line of a refusal that carries this, or nothing.
+fn the_line_with<'a>(refusal: &'a str, what: &str) -> &'a str {
+    refusal
+        .lines()
+        .find(|line| line.contains(what))
+        .unwrap_or_default()
 }
 
 fn said(out: &Output) -> String {
@@ -108,22 +139,39 @@ fn an_archive_changed_since_it_was_verified_is_refused_and_told_why() {
         !place.unpacked(),
         "an archive that is not the one recorded was unpacked anyway:\n{said}"
     );
-    let refusal = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        refusal.contains("otzaria_latest.zip") && refusal.contains("sha256"),
-        "the refusal does not say which file or what was compared:\n{said}"
-    );
-    assert!(
-        refusal.contains(ITS_HASH),
-        "the refusal does not say what was recorded:\n{said}"
-    );
-    assert!(
-        refusal.contains(ITS_OWN_HASH),
-        "the refusal does not say what is there instead:\n{said}"
-    );
     assert!(
         !said.contains("could not unpack"),
         "it was handed to the unpacker before anybody measured it:\n{said}"
+    );
+    assert!(
+        refusal(&out).contains(&format!("sha256 {ITS_OWN_HASH}")),
+        "it was refused for some other reason than what it is:\n{said}"
+    );
+}
+
+/// Two hashes and no word for which is which is a puzzle, not a reason.
+#[test]
+fn the_refusal_names_the_file_and_the_hash_it_expected() {
+    let place = Place::new("named", CHANGED, &recorded(VERIFIED.len(), ITS_HASH));
+    let refusal = refusal(&place.build(&[]));
+
+    assert!(
+        refusal.contains(&place.archive()),
+        "the refusal does not name the file, path and all:\n{refusal}"
+    );
+    let expected = the_line_with(&refusal, ITS_HASH);
+    assert!(
+        expected.contains("expected") && expected.contains("sha256"),
+        "no line says this is the hash that was expected:\n{refusal}"
+    );
+    assert!(
+        expected.contains("otzaria_latest.zip.done"),
+        "the expected hash is not said to come from the record beside the file:\n{refusal}"
+    );
+    let found = the_line_with(&refusal, ITS_OWN_HASH);
+    assert!(
+        found.contains("on disk") && !found.contains("expected"),
+        "no line says this is the hash the file has instead:\n{refusal}"
     );
 }
 
@@ -162,44 +210,85 @@ fn a_plan_does_not_promise_to_unpack_what_a_run_would_refuse() {
 }
 
 /// A marker from before the hash was recorded holds a count of bytes and
-/// nothing else. The count is still a record, and it is still held.
+/// nothing else — and here the count agrees, which is the case that used to be
+/// let through. A length is what a file with one byte changed still has.
 #[test]
-fn a_marker_that_recorded_only_a_length_is_held_to_the_length() {
-    let agrees = Place::new("length-agrees", VERIFIED, "3\n");
-    let out = agrees.build(&["--dry-run"]);
-    let told = said(&out);
-    assert!(
-        out.status.success(),
-        "the recorded length agrees and it was refused:\n{told}"
-    );
-    assert!(
-        told.contains("only its length"),
-        "it does not say that a length is all this archive was ever held to:\n{told}"
-    );
-
-    let differs = Place::new("length-differs", b"abcd", "3\n");
-    let out = differs.build(&[]);
-    let told = said(&out);
-    assert!(!out.status.success(), "it went on:\n{told}");
-    assert!(!differs.unpacked(), "it was unpacked anyway:\n{told}");
-    let refusal = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        refusal.contains("3 bytes") && refusal.contains("4 bytes"),
-        "the refusal does not give the two lengths:\n{told}"
-    );
-}
-
-/// A marker nobody can read records nothing, and nothing is not a yes.
-#[test]
-fn a_marker_that_says_nothing_readable_is_not_a_verification() {
-    let place = Place::new("unreadable", VERIFIED, "verified, trust me\n");
+fn an_archive_with_no_recorded_hash_is_refused_though_its_length_agrees() {
+    let place = Place::new("length-only", VERIFIED, "3\n");
     let out = place.build(&[]);
     let said = said(&out);
 
-    assert!(!out.status.success(), "it went on:\n{said}");
-    assert!(!place.unpacked(), "it was unpacked anyway:\n{said}");
     assert!(
-        String::from_utf8_lossy(&out.stderr).contains("otzaria_latest.zip.done"),
-        "the refusal does not name the record it could not read:\n{said}"
+        !out.status.success(),
+        "an archive nobody recorded a hash for was taken:\n{said}"
     );
+    assert!(!place.unpacked(), "it was unpacked anyway:\n{said}");
+    let refusal = refusal(&out);
+    assert!(
+        refusal.contains(&place.archive()),
+        "the refusal does not name the file:\n{said}"
+    );
+    assert!(
+        refusal.contains("no recorded hash"),
+        "the refusal does not say that there is no hash to hold it to:\n{said}"
+    );
+    let expected = the_line_with(&refusal, "expected");
+    assert!(
+        expected.contains("otzaria_latest.zip.done") && expected.contains("3 bytes"),
+        "the refusal does not say what the record does hold, and where:\n{said}"
+    );
+    assert!(
+        the_line_with(&refusal, ITS_HASH).contains("on disk"),
+        "the refusal does not say what the file is, for whoever has a hash to compare:\n{said}"
+    );
+}
+
+/// The plan is held to the same thing as the run.
+#[test]
+fn a_plan_does_not_take_an_archive_with_no_recorded_hash_either() {
+    let place = Place::new("length-only-plan", VERIFIED, "3\n");
+    let out = place.build(&["--dry-run"]);
+
+    assert!(!out.status.success(), "the plan went on:\n{}", said(&out));
+    assert!(
+        refusal(&out).contains("no recorded hash"),
+        "the plan does not say why it stopped:\n{}",
+        said(&out)
+    );
+}
+
+/// Every way a marker can be there and hold no hash. None of them is a yes.
+#[test]
+fn a_record_with_no_hash_in_it_is_not_a_verification() {
+    let hashless = [
+        ("no-field", "{\"bytes\":3}\n"),
+        ("null", "{\"bytes\":3,\"sha256\":null}\n"),
+        ("blank", "{\"bytes\":3,\"sha256\":\"\"}\n"),
+        ("not-a-hash", "{\"bytes\":3,\"sha256\":\"yes\"}\n"),
+        ("prose", "verified, trust me\n"),
+        ("empty", ""),
+    ];
+    for (name, marker) in hashless {
+        let place = Place::new(name, VERIFIED, marker);
+        let out = place.build(&[]);
+        let said = said(&out);
+
+        assert!(
+            !out.status.success(),
+            "a record of {marker:?} was taken for a verification:\n{said}"
+        );
+        assert!(
+            !place.unpacked(),
+            "a record of {marker:?}: unpacked anyway:\n{said}"
+        );
+        let refusal = refusal(&out);
+        assert!(
+            refusal.contains(&place.archive()) && refusal.contains("no recorded hash"),
+            "a record of {marker:?}: the refusal does not name the file or say why:\n{said}"
+        );
+        assert!(
+            the_line_with(&refusal, "expected").contains("otzaria_latest.zip.done"),
+            "a record of {marker:?}: the refusal does not name the record that holds no hash:\n{said}"
+        );
+    }
 }

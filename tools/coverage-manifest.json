@@ -339,6 +339,19 @@
       "why": "#21: the marker beside a downloaded library was read as a yes or a no, so an archive that changed after it was verified was unpacked and imported as the library. The guard is the comparison of hashes, and the way it rots is back into the check it replaced — a count of bytes — which the pinning test defeats on purpose with a file of the same length and one byte different."
     },
     {
+      "name": "An archive with no recorded hash is refused, whatever else its marker says",
+      "source": "tools/build-a-shelf.mjs",
+      "find": "if (record.lacks) {",
+      "replace": "if (record.lacks) return;\n  if (record.lacks) {",
+      "test": {
+        "file": "crates/girsa-app/tests/an_archive_that_is_not_the_one_recorded_is_refused.rs",
+        "fn": "an_archive_with_no_recorded_hash_is_refused_though_its_length_agrees",
+        "keyword": "no recorded hash"
+      },
+      "crate": "girsa-app",
+      "why": "#21: a marker written before hashes were kept holds a count of bytes, and a count that agrees was once enough to unpack on. It is what a file with one byte changed still has. The guard is the refusal of a record with no hash in it, and the pinning test hands it the case that used to pass: the right length, and nothing that says what the content was."
+    },
+    {
       "name": "A list that reaches the caches reaches the companions step",
       "source": "docs/the-libraries.md",
       "find": "girsa-companions  corpus                     # which seforim open beside which\n",
