@@ -29,9 +29,20 @@
 //! writes. And the release the archive comes from publishes no hash of its own,
 //! so there is nothing to hold the download itself to but its length.
 //!
-//! An archive with no marker at all is not refused either: it is what an
-//! interrupted download leaves, and the tool fetches it again, as it always
-//! did. It is never unpacked, which is the half that matters here.
+//! # The two halves, each without the other
+//!
+//! A verification is a file and a record of it. With either one gone there is
+//! nothing to compare, and the tool used to settle both the same quiet way: by
+//! fetching. An archive with no record beside it was **deleted** and fetched
+//! again; a record with no archive beside it was **overwritten** by whatever
+//! the next download happened to be. Both are refusals now, for two different
+//! reasons, and neither deletes or fetches anything: an archive nobody recorded
+//! a hash for is not this tool's to remove, and a record of an archive that has
+//! disappeared is not this tool's to rewrite.
+//!
+//! What keeps the first from catching the tool's own interrupted download is
+//! that a download arrives under another name (`….zip.part`) and takes its own
+//! only once its record is written.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -53,21 +64,29 @@ fn repo() -> PathBuf {
         .expect("the repository root resolves")
 }
 
-/// A place a shelf is about to be built: Sefaria already fetched, and an
-/// archive in `libraries/` with the marker a finished download leaves.
+/// A place a shelf is about to be built: Sefaria already fetched, and in
+/// `libraries/` whichever of the archive and its marker the case is about.
 struct Place {
     dir: PathBuf,
 }
 
 impl Place {
     fn new(name: &str, archive: &[u8], marker: &str) -> Self {
+        Self::with(name, Some(archive), Some(marker))
+    }
+
+    fn with(name: &str, archive: Option<&[u8]>, marker: Option<&str>) -> Self {
         let dir = std::env::temp_dir().join(format!("girsa-archive-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("corpus/sefaria/schemas")).unwrap();
         fs::write(dir.join("corpus/sefaria/schemas/Genesis.json"), "{}").unwrap();
         fs::create_dir_all(dir.join("libraries")).unwrap();
-        fs::write(dir.join("libraries/otzaria_latest.zip"), archive).unwrap();
-        fs::write(dir.join("libraries/otzaria_latest.zip.done"), marker).unwrap();
+        if let Some(archive) = archive {
+            fs::write(dir.join("libraries/otzaria_latest.zip"), archive).unwrap();
+        }
+        if let Some(marker) = marker {
+            fs::write(dir.join("libraries/otzaria_latest.zip.done"), marker).unwrap();
+        }
         Self { dir }
     }
 
@@ -79,6 +98,12 @@ impl Place {
             .arg("--libraries")
             .arg(self.dir.join("libraries"))
             .args(extra)
+            // No case here is meant to reach the network, and the ones about a
+            // missing half used to be settled by a 1.28 GB download. If that
+            // comes back, it fails here on a refused connection instead.
+            .env("NODE_USE_ENV_PROXY", "1")
+            .env("HTTPS_PROXY", "http://127.0.0.1:9")
+            .env("HTTP_PROXY", "http://127.0.0.1:9")
             .current_dir(repo())
             .output()
             .expect("node runs the tool")
@@ -91,6 +116,20 @@ impl Place {
             .join("otzaria_latest.zip")
             .display()
             .to_string()
+    }
+
+    fn marker(&self) -> PathBuf {
+        self.dir.join("libraries/otzaria_latest.zip.done")
+    }
+
+    /// What is in `libraries/` now, by name.
+    fn holds(&self) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(self.dir.join("libraries"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
     }
 
     fn unpacked(&self) -> bool {
@@ -291,4 +330,122 @@ fn a_record_with_no_hash_in_it_is_not_a_verification() {
             "a record of {marker:?}: the refusal does not name the record that holds no hash:\n{said}"
         );
     }
+}
+
+/// The first half without the second: a file, and nothing that says what it
+/// was. It used to be deleted and fetched again.
+#[test]
+fn an_archive_with_no_record_beside_it_is_refused_and_left_where_it_is() {
+    let place = Place::with("no-record", Some(VERIFIED), None);
+    let out = place.build(&[]);
+    let said = said(&out);
+
+    assert!(
+        !out.status.success(),
+        "an archive with no record at all was not refused:\n{said}"
+    );
+    assert!(
+        !said.contains("GET "),
+        "it went to fetch another instead of saying so:\n{said}"
+    );
+    assert_eq!(
+        fs::read(place.archive()).ok().as_deref(),
+        Some(VERIFIED),
+        "the archive nobody recorded was removed or replaced:\n{said}"
+    );
+    assert_eq!(
+        place.holds(),
+        ["otzaria_latest.zip"],
+        "something was unpacked, fetched or recorded:\n{said}"
+    );
+    let refusal = refusal(&out);
+    assert!(
+        refusal.contains(&place.archive()) && refusal.contains("no recorded hash"),
+        "the refusal does not name the file or say there is no hash for it:\n{said}"
+    );
+    assert!(
+        the_line_with(&refusal, "expected").contains("no otzaria_latest.zip.done"),
+        "the refusal does not say the record itself is what is missing:\n{said}"
+    );
+    assert!(
+        the_line_with(&refusal, ITS_HASH).contains("on disk"),
+        "the refusal does not say what the file is:\n{said}"
+    );
+    assert!(
+        !refusal.contains("disappeared"),
+        "this is the reason for the other case:\n{said}"
+    );
+}
+
+/// The second half without the first: a record, and no file for it to be the
+/// record of. It used to be overwritten by the next download.
+#[test]
+fn an_archive_that_has_disappeared_from_under_its_record_is_refused_and_not_replaced() {
+    let record = recorded(VERIFIED.len(), ITS_HASH);
+    let place = Place::with("disappeared", None, Some(&record));
+    let out = place.build(&[]);
+    let said = said(&out);
+
+    assert!(
+        !out.status.success(),
+        "a record with no archive was not refused:\n{said}"
+    );
+    assert!(
+        !said.contains("GET "),
+        "it went to fetch another archive to stand in for the recorded one:\n{said}"
+    );
+    assert_eq!(
+        fs::read_to_string(place.marker()).ok().as_deref(),
+        Some(record.as_str()),
+        "the record of the archive that is gone was rewritten:\n{said}"
+    );
+    assert_eq!(
+        place.holds(),
+        ["otzaria_latest.zip.done"],
+        "something was fetched or unpacked in its place:\n{said}"
+    );
+    let refusal = refusal(&out);
+    assert!(
+        refusal.contains(&place.archive()) && refusal.contains("disappeared"),
+        "the refusal does not name the file or say that it is gone:\n{said}"
+    );
+    let expected = the_line_with(&refusal, ITS_HASH);
+    assert!(
+        expected.contains("expected") && expected.contains("otzaria_latest.zip.done"),
+        "the refusal does not say which archive it expected to find, and by what record:\n{said}"
+    );
+    assert!(
+        !refusal.contains("no recorded hash"),
+        "this is the reason for the other case:\n{said}"
+    );
+}
+
+/// The plan is held to both, and touches nothing either.
+#[test]
+fn a_plan_refuses_each_half_without_the_other_for_its_own_reason() {
+    let no_record = Place::with("no-record-plan", Some(VERIFIED), None);
+    let out = no_record.build(&["--dry-run"]);
+    assert!(!out.status.success(), "the plan went on:\n{}", said(&out));
+    assert!(
+        refusal(&out).contains("no recorded hash"),
+        "the plan does not say why it stopped:\n{}",
+        said(&out)
+    );
+    assert_eq!(
+        no_record.holds(),
+        ["otzaria_latest.zip"],
+        "a plan removed the archive it was asked about:\n{}",
+        said(&out)
+    );
+
+    let record = recorded(VERIFIED.len(), ITS_HASH);
+    let disappeared = Place::with("disappeared-plan", None, Some(&record));
+    let out = disappeared.build(&["--dry-run"]);
+    assert!(!out.status.success(), "the plan went on:\n{}", said(&out));
+    assert!(
+        refusal(&out).contains("disappeared"),
+        "the plan does not say why it stopped:\n{}",
+        said(&out)
+    );
+    assert_eq!(disappeared.holds(), ["otzaria_latest.zip.done"]);
 }

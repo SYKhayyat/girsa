@@ -45,8 +45,9 @@
 // deleted, never cached. The marker records the sha256 of what was verified,
 // and the archive is **measured against it again before every unpacking**: one
 // that is no longer the file that was verified is refused — the file, the hash
-// it expected and the hash it has — and so is one whose marker records no hash
-// at all. Neither is unpacked (#21). For the long steps that call the binaries, whose
+// it expected and the hash it has — and so is one with no recorded hash at
+// all, and so is a record whose archive has disappeared. None is unpacked,
+// deleted or quietly fetched again (#21). For the long steps that call the binaries, whose
 // outputs are megabytes of derived files nobody wants to stat one by one, it
 // means a `.done` marker under `<corpus>/.shelf-build/`, written after the
 // step exits zero. Delete a marker (or the folder) to make a step run again.
@@ -60,6 +61,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -263,30 +265,34 @@ async function measured(path) {
 }
 
 /**
- * The hash a marker says the archive had when it was verified, or why it
- * holds none.
+ * The hash a marker says the archive had when it was verified, or why there
+ * is none to hold it to.
  *
- * A marker written before the hash was recorded holds a count of bytes and
- * nothing else, and one somebody edited may hold anything. Neither is a
- * verification of content, and `held` refuses on both.
+ * No marker at all is the plainest way to have no hash. One written before
+ * the hash was recorded holds a count of bytes and nothing else, and one
+ * somebody edited may hold anything. None of them is a verification of
+ * content, and `held` refuses on each.
  */
 function recorded(marker) {
+  const name = basename(marker);
+  if (!existsSync(marker)) return { lacks: `there is no ${name} beside it`, absent: true };
   const text = readFileSync(marker, "utf8").trim();
   if (/^\d+$/.test(text)) {
-    return { lacks: `records only a length (${text} bytes), from before hashes were kept` };
+    return { lacks: `${name} records only a length (${text} bytes), from before hashes were kept` };
   }
   try {
     const { bytes, sha256 } = JSON.parse(text);
     if (/^[0-9a-f]{64}$/.test(sha256)) return { bytes, sha256 };
-    return { lacks: "has no sha256 in it" };
+    return { lacks: `${name} has no sha256 in it` };
   } catch {
-    return { lacks: "does not say what was verified" };
+    return { lacks: `${name} does not say what was verified` };
   }
 }
 
 /**
  * Hold an archive on disk to the hash recorded when it was verified, and
- * refuse it if it is no longer that file — or if no hash was recorded.
+ * refuse it if it is no longer that file, if no hash was recorded, or if the
+ * record is there and the archive is not.
  *
  * The marker used to be a yes or a no: it existed, so the archive beside it
  * was unpacked, whatever it had become since — a copy that lost a block, a
@@ -294,32 +300,50 @@ function recorded(marker) {
  * hash in it is the same yes or no, however carefully it was written, and a
  * length that agrees is what a file with one byte changed still has.
  *
- * The refusal names the file, the hash it expected and where that was
- * recorded, and the hash the file has. Nothing is deleted here: an archive
- * this run did not download is not this run's to remove.
+ * A verification is a file and a record of it, and each without the other
+ * used to be settled by fetching: an archive with no record was deleted and
+ * fetched again, a record with no archive was overwritten by whatever came
+ * next. Both stop here instead, for different reasons, and say which.
+ *
+ * Every refusal names the file, the hash it expected and where that was
+ * recorded, and what is there. Nothing is deleted and nothing is fetched: an
+ * archive this run did not download is not this run's to remove, and a record
+ * of an archive that is gone is not this run's to rewrite.
  */
 async function held(archive, marker) {
   const record = recorded(marker);
+  const expected = record.lacks
+    ? `nothing — ${record.lacks}`
+    : `sha256 ${record.sha256}${Number.isSafeInteger(record.bytes) ? `, ${record.bytes} bytes` : ""}, ` +
+      `recorded in ${basename(marker)}`;
+  if (!existsSync(archive)) {
+    throw new Error(
+      `${archive} has disappeared, so there is nothing to unpack, and nothing was fetched in its place.\n` +
+        `   expected:  ${expected}\n` +
+        `   on disk:   nothing — the file is not there\n` +
+        `A new download would be recorded as though it were that archive. Put it back, or delete\n` +
+        `${basename(marker)} to say that a new one is wanted.`,
+    );
+  }
   const found = await measured(archive);
-  const refuse = (why, expected, then) =>
+  const refuse = (why, then) =>
     new Error(
       `${archive} ${why}, so it was not unpacked.\n` +
         `   expected:  ${expected}\n` +
         `   on disk:   sha256 ${found.sha256}, ${found.bytes} bytes\n` +
-        `${then} Delete it and ${basename(marker)} to fetch it again.`,
+        then,
     );
   if (record.lacks) {
     throw refuse(
       "has no recorded hash to be held to",
-      `nothing — ${basename(marker)} ${record.lacks}`,
-      "Nothing says this is the archive that was downloaded.",
+      `Nothing says this is the archive that was downloaded. Delete it` +
+        `${record.absent ? "" : ` and ${basename(marker)}`} to fetch it again.`,
     );
   }
   if (found.sha256 !== record.sha256) {
     throw refuse(
       "is not the archive that was verified",
-      `sha256 ${record.sha256}${Number.isSafeInteger(record.bytes) ? `, ${record.bytes} bytes` : ""}, recorded in ${basename(marker)}`,
-      "It has changed since it was downloaded.",
+      `It has changed since it was downloaded. Delete it and ${basename(marker)} to fetch it again.`,
     );
   }
   console.log(
@@ -391,20 +415,25 @@ async function main() {
       console.log(`   ${otzaria} is already unpacked, skipping`);
     } else {
       const zip = join(librariesDir, "otzaria_latest.zip");
-      // The marker, not mere existence: a zip that exists may be a truncated
-      // one a previous run left behind, and resuming from that died in
-      // `unzip` every time with no way out but the hand. Only a verified
-      // download writes `.done`; anything else is fetched again.
+      // An archive is used only with the record of its hash beside it, and
+      // fetched only when neither is there. Either one without the other is
+      // refused by `held`, which is also why the download arrives under
+      // another name: a zip under its own name with no record is then never
+      // this tool's interrupted download, which it would be right to delete,
+      // but something somebody put there, which it is not.
       const settled = `${zip}.done`;
       mkdirSync(librariesDir, { recursive: true });
-      if (!existsSync(settled) || !existsSync(zip)) {
-        rmSync(zip, { force: true });
-        const arrived = await download(OTZARIA_ZIP, zip);
+      if (!existsSync(zip) && !existsSync(settled)) {
+        const arriving = `${zip}.part`;
+        const arrived = await download(OTZARIA_ZIP, arriving);
         // Written only after `download` verified what it got; and never
-        // during --dry-run, where there is no archive to measure.
+        // during --dry-run, where there is no archive to measure. The record
+        // first, then the name — the order in which a run stopped between the
+        // two leaves a record with no archive, and never the reverse.
         if (!dryRun) {
           const record = { ...arrived, from: OTZARIA_ZIP, at: new Date().toISOString() };
           writeFileSync(settled, `${JSON.stringify(record)}\n`);
+          renameSync(arriving, zip);
         }
       } else {
         // Even under --dry-run: it reads and writes nothing, and a plan that

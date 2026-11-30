@@ -352,6 +352,32 @@
       "why": "#21: a marker written before hashes were kept holds a count of bytes, and a count that agrees was once enough to unpack on. It is what a file with one byte changed still has. The guard is the refusal of a record with no hash in it, and the pinning test hands it the case that used to pass: the right length, and nothing that says what the content was."
     },
     {
+      "name": "A record whose archive has disappeared is refused, not quietly fetched again",
+      "source": "tools/build-a-shelf.mjs",
+      "find": "if (!existsSync(zip) && !existsSync(settled)) {",
+      "replace": "if (!existsSync(zip)) {",
+      "test": {
+        "file": "crates/girsa-app/tests/an_archive_that_is_not_the_one_recorded_is_refused.rs",
+        "fn": "an_archive_that_has_disappeared_from_under_its_record_is_refused_and_not_replaced",
+        "keyword": "disappeared"
+      },
+      "crate": "girsa-app",
+      "why": "#21: a record with no archive beside it used to be settled by downloading, and the download overwrote the record \u2014 so the hash a shelf was built against could be replaced by whatever the release held that day, with nothing said. The guard is that a fetch needs both halves to be absent, and the way it rots is the natural simplification: fetch whenever the zip is not there. The pinning test runs with the network refused, so the rot fails on a connection and not on 1.28 GB."
+    },
+    {
+      "name": "An archive with no record beside it is refused and left where it is",
+      "source": "tools/build-a-shelf.mjs",
+      "find": "if (!existsSync(marker)) return { lacks: `there is no ${name} beside it`, absent: true };",
+      "replace": "if (!existsSync(marker)) return { bytes: 0, sha256: createHash(\"sha256\").update(readFileSync(marker.slice(0, -5))).digest(\"hex\") };",
+      "test": {
+        "file": "crates/girsa-app/tests/an_archive_that_is_not_the_one_recorded_is_refused.rs",
+        "fn": "an_archive_with_no_record_beside_it_is_refused_and_left_where_it_is",
+        "keyword": "no recorded hash"
+      },
+      "crate": "girsa-app",
+      "why": "#21: an archive with no record at all used to be deleted and fetched again, which is the wrong thing to do to a file somebody may have put there and the wrong thing to say about it, which was nothing. The way this guard rots is trust on first use \u2014 no record, so take the hash the file has now as the one it should have \u2014 which looks like a convenience and is the yes-or-no marker again."
+    },
+    {
       "name": "A list that reaches the caches reaches the companions step",
       "source": "docs/the-libraries.md",
       "find": "girsa-companions  corpus                     # which seforim open beside which\n",

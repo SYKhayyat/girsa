@@ -78,8 +78,11 @@ mefarshim, which reads exactly like a sefer nobody wrote on.
 
 **Run it again.** Every step checks whether its output is already there and
 skips it, so a re-run resumes rather than restarting. A download that was
-interrupted resumes too — `girsa-fetch` is resumable by design and the zip is
-only fetched when it is not already on disk.
+interrupted resumes too — `girsa-fetch` is resumable by design, and the zip
+arrives as `otzaria_latest.zip.part` and takes its own name only once its hash
+is recorded, so a half-arrived one is simply fetched over. The zip is only
+fetched when neither it nor its record (`otzaria_latest.zip.done`) is on disk;
+one without the other stops the run, and the table below says why.
 
 Common stops, in the order you will meet them:
 
@@ -87,7 +90,8 @@ Common stops, in the order you will meet them:
 |---|---|
 | `git exited 128` … `Repository not found` | the library's URL has moved. Clone it by hand and pass the path |
 | `… is not the archive that was verified` | `otzaria_latest.zip` has changed since it was downloaded. The `expected:` line is the sha256 recorded in `otzaria_latest.zip.done`; the `on disk:` line is the one the file has now. Nothing was unpacked. Delete the zip and its `.done` and run again to fetch it afresh |
-| `… has no recorded hash to be held to` | `otzaria_latest.zip.done` holds no sha256 — it was written by a run from before hashes were kept and records only a length, or it has been edited. A length is not a check of content, so the archive is not unpacked. Delete the zip and its `.done` and run again; the fresh download records its hash |
+| `… has no recorded hash to be held to` | there is an `otzaria_latest.zip` and nothing that says what it was when it was verified: no `otzaria_latest.zip.done` beside it at all, or one with no sha256 in it — written by a run from before hashes were kept, which recorded only a length, or edited since. The `expected:` line says which. A length is not a check of content, so the archive is not unpacked, and it is not deleted either: it may be one you put there. Delete the zip (and its `.done`, if there is one) and run again; the fresh download records its hash |
+| `… has disappeared` | `otzaria_latest.zip.done` records an archive, by its sha256, and the archive is not there. Nothing is fetched in its place, because the next download need not be the same library and would be recorded as though it were. Put the archive back, or delete the `.done` to say a new one is wanted |
 | `could not unpack …` | no `tar`, `unzip` or PowerShell that reads a zip. Unpack by hand, then `--otzaria <path>` |
 | `no library` | pass `--otzaria <path>` or `--download-otzaria`; see [`the-libraries.md`](the-libraries.md) |
 | `<path> has no אוצריא/ in it` | you pointed at the folder above or below the library. It is the one holding `אוצריא/` |

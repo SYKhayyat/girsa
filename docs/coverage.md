@@ -89,6 +89,8 @@ that is known by running it and not by reading the tree.
 | The shelf's steps are the program's, and the prose agrees in order | `tools/build-a-shelf.mjs` — `runStep("companions", tool("girsa-companions"), [corpus])` | `the_program_performs_six_steps_and_this_is_their_order` |
 | An archive that is not the one recorded is refused before it is unpacked | `tools/build-a-shelf.mjs` — `if (found.sha256 !== record.sha256)` | `an_archive_changed_since_it_was_verified_is_refused_and_told_why` |
 | An archive with no recorded hash is refused, whatever else its marker says | `tools/build-a-shelf.mjs` — `if (record.lacks)` | `an_archive_with_no_recorded_hash_is_refused_though_its_length_agrees` |
+| A record whose archive has disappeared is refused, not quietly fetched again | `tools/build-a-shelf.mjs` — `if (!existsSync(zip) && !existsSync(settled))` | `an_archive_that_has_disappeared_from_under_its_record_is_refused_and_not_replaced` |
+| An archive with no record beside it is refused and left where it is | `tools/build-a-shelf.mjs` — `if (!existsSync(marker)) return { lacks: … }` | `an_archive_with_no_record_beside_it_is_refused_and_left_where_it_is` |
 | A list that reaches the caches reaches the companions step | `docs/the-libraries.md` — the fourth line of the shelf block | `a_list_that_reaches_the_caches_reaches_companions` |
 | The lexicon the link importer needs is written by the import | `crates/girsa-corpus/src/bin/girsa-import.rs` — `beside::write(&root.join("lexicon.tsv"), built.tsv)?` | `the_work_index_is_written_beside_and_renamed` |
 | The OCR harness makes words the way the crate does | `tools/degraded-ocr.mjs` — `FINAL[character]` | `the_agreed_listing_has_the_nikud_off_and_the_final_forms_folded` |
