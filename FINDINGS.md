@@ -32,6 +32,8 @@ next reader can tell *fixed* from *forgotten*.
 | F14 | The terminal says *1 results*, and lists a rung called *other forms* under the heading *other forms* | fixed, `49c664e`, and in the window too |
 | F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | fixed, `7f5cdd7` |
 | F16 | A shem typed the way the page draws it is searched for the way it was typed | open — it wants a ruling |
+| F17 | A daf typed with its amud as a second numeral opens nothing | open — it wants a ruling |
+| F18 | An abbreviation typed without its gershayim is not a name the box knows | open |
 
 ---
 
@@ -551,3 +553,83 @@ and it is the owner's.
 that says `אלהים` finds it and says that it looked for the shem as written —
 or the ruling is that it does not, and the page says so where a reader will
 see it.
+
+---
+
+## F17 · A daf typed with its amud as a second numeral opens nothing
+
+**Claim.** In the search box's citation mode, the name of a masechet followed
+by two Hebrew numerals (the daf, then 1 or 2 for the amud, which is the
+ordinary way a mareh makom writes a daf) does not open the daf. The same is
+true with a comma between the two numerals, and with the words for daf and
+amud written out in front of them. The resolver answers `Exact` with the
+address `2:2`. No masechet has that address (a daf is addressed `2b:1`), so
+the box offers the sefer as a near miss and opens nothing. Only a full stop or
+a colon after the daf, the two abbreviations of the amud, and `2b` reach it.
+
+**Evidence.** `Citations::look_up` in `crates/girsa-search/src/citation.rs`
+hands the line to `girsa_ref::resolve`. There `split_tokens` cuts on the comma
+and the numeral reader makes each letter a level of its own. `daf.rs` in the
+same crate lists the comma form among the notations of an amud, and is asked
+only after the split has taken the comma away. In this tree,
+`one_place_plainly_named_is_followed` in `crates/girsa-app/src/nav.rs` holds
+the two-numeral form as `girsa:bavli/berakhot/2:1`, an address that is not a
+place.
+
+**How established.** Run, 2026-11-30: the three forms typed into
+`Citations::look_up` over the fixture shelf, where Berakhot has its schema,
+and over the shelf in `a_place_typed_into_the_box_opens_there.rs`. Each came
+back `Exact`, no places, `AddressNotThere`. What `girsa-ref` does is read off
+its code at the pinned revision.
+
+**Why it was not fixed.** Found while writing the regression list for #67 F8,
+and it is not one of that list's cases. The resolver cannot settle it alone:
+it does not know how a work is addressed, and the same two numerals after the
+name of a Mishnah are a perek and a mishnah. The caller that holds the schema
+can. A work whose outermost level is a daf has no place called `2:2`, so one
+reading names something and the other names nothing, and `Citations` already
+puts one question of this kind to the schema (`reading_the_schema_confirms`).
+But it changes what a typed line opens. A reader who types the bare name of a
+masechet and means its Mishnah is offered the sefer today; after the change
+they are opened at a page of Gemara they did not ask for. Whether the bare
+name and two numerals *is* the Bavli is a ruling about what the box promises,
+and it is the owner's.
+
+**Resolving test.** In `a_place_typed_into_the_box_opens_there.rs`: the three
+forms land on `girsa:bavli/berakhot/2b:1`, and the same two numerals after a
+work addressed by perek and mishnah still land on `2:2`. Or the ruling is that
+they do not open, and the near miss says which notation would.
+
+---
+
+## F18 · An abbreviation typed without its gershayim is not a name the box knows
+
+**Claim.** The abbreviations of the Shulchan Arukh and of Orach Chayim typed
+as bare letters, with no quote mark of any kind, are unresolved in citation
+mode against the spellings Sefaria lists, with or without the words for siman
+and se'if. The header of `girsa-ref`'s `resolve.rs` gives exactly this form as
+one it reads. It reads it when the lexicon holds the bare spelling, and
+Sefaria's index record for Orach Chayim does not list one, so
+`lexicon::from_schemas` does not write one.
+
+**Evidence.** The unit tests in `crates/girsa-search/src/citation.rs` type the
+bare form and pass, because their lexicon is written by hand with the bare
+spelling in it. Which gershayim character was typed is already folded away;
+its absence is not.
+
+**How established.** Run, 2026-11-30, over a lexicon made by `from_schemas`
+from every Hebrew spelling in Sefaria's index record for Orach Chayim. Not
+measured against the shipped lexicon, which is not on the machine this was
+found on.
+
+**Why it was not fixed.** A bare spelling for every abbreviation is a change
+to the whole lexicon. `READER` in `crates/girsa-corpus/src/lexicon.rs` is
+where it would be made, and the same lexicon is what linkify reads running
+text with. Two and three letters with the mark taken off are also words, and
+also numerals, so each new spelling is a chance of a link on a word that was
+never a citation. The resolver's measured figures in `docs/tools.md` can only
+be taken again with a corpus.
+
+**Resolving test.** In `a_place_typed_into_the_box_opens_there.rs`, the bare
+letters land on the siman; and `node tools/resolver.mjs`, run where there is a
+corpus, shows no fall in exact resolution.
