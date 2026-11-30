@@ -156,7 +156,7 @@ place to find out that a mapping is wrong.
 
 ```sh
 cargo run -p girsa-app    --bin girsa-shelf  corpus personal   # the shelf
-cargo run -p girsa-app    --bin girsa-shelf  corpus personal list > shelf.csv   # the shelf as a table
+cargo run -p girsa-app    --bin girsa-shelf  corpus personal list shelf.csv   # the shelf as a table
 cargo run -p girsa-app    --bin girsa-daf    corpus            # the page→daf mapping
 cargo run -p girsa-app    --bin girsa-chain  corpus forward <segment-id>  # the transmission chain
 cargo run -p girsa-app    --bin girsa-read   corpus personal status   # words off a scan
@@ -178,7 +178,10 @@ name, because a phrase is `find`'s question.
 included: `id`, `title`, `english_title`, `author`, `era`, `date`, `category`,
 `source`, `edition`, `provenance`, `licence` and `file`. Every value is the
 catalogue's own, and a sefer that states no licence has an empty field there
-rather than a guess. It is UTF-8 with no byte-order mark.
+rather than a guess. Given a file, it writes the file itself and begins it with
+a byte-order mark, which is what makes Excel read the Hebrew as UTF-8. With no
+file it prints the same lines with no mark, for a pipe. Do not redirect that
+into a file from Windows PowerShell, which re-encodes it on the way.
 
 `girsa-read` is the one worth knowing: `words`, `ocr`, `show`, `status` and
 `fix` over a scan you brought, all on a terminal.

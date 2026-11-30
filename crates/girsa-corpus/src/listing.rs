@@ -15,6 +15,14 @@
 //!
 //! `file` is where the text was read from, as the catalogue recorded it, so two
 //! rows that look like one sefer can be told apart by where each came from.
+//!
+//! # Down a pipe, or into a file
+//!
+//! [`csv`] is the list as plain UTF-8, for a pipe and for anything that reads
+//! the first field of the first line as `id`. [`file`] is the same list with
+//! [`MARK`] in front, for a file somebody opens by double-clicking it: without
+//! the mark Excel reads a `.csv` in the machine's own code page, and every
+//! Hebrew title in it comes out as noise.
 
 use crate::csv;
 use crate::work::Work;
@@ -72,6 +80,21 @@ pub fn csv<'a>(works: impl IntoIterator<Item = &'a Work>) -> String {
         out.push_str(&csv::line(&row(work)));
         out.push('\n');
     }
+    out
+}
+
+/// The byte-order mark: what tells a spreadsheet that a `.csv` is UTF-8.
+///
+/// It belongs to a file and not to the list. A reader that does not expect it
+/// sees it as part of the first column's name, which is why [`csv`] has none.
+pub const MARK: &str = "\u{feff}";
+
+/// [`csv`] as the contents of a file a spreadsheet opens: [`MARK`], then the
+/// same lines.
+#[must_use]
+pub fn file<'a>(works: impl IntoIterator<Item = &'a Work>) -> String {
+    let mut out = String::from(MARK);
+    out.push_str(&csv(works));
     out
 }
 
@@ -143,6 +166,20 @@ mod tests {
         assert_eq!(full[column("edition")], "An edition");
         assert_eq!(full[column("provenance")], "https://example.org");
         assert_eq!(full[column("licence")], "CC0");
+    }
+
+    #[test]
+    fn the_file_is_the_list_with_the_mark_in_front_and_the_list_has_none() {
+        let sefer = work(
+            r#"{"slug":"a","he_title":"A","en_title":"A","categories":[],
+                "source":"sefaria","origin":"a.json"}"#,
+        );
+        let list = csv(std::iter::once(&sefer));
+        let for_a_file = file(std::iter::once(&sefer));
+
+        assert!(list.starts_with("id,"), "a pipe reads `id` first: {list}");
+        assert_eq!(for_a_file.as_bytes()[..3], [0xEF, 0xBB, 0xBF]);
+        assert_eq!(for_a_file.strip_prefix(MARK), Some(list.as_str()));
     }
 
     #[test]

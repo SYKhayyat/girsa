@@ -343,10 +343,12 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
 - [x] #67 A6 the catalogue as a list a reader can take away: `girsa-shelf
   corpus personal list` writes one line of CSV per sefer, the reader's own
   included, from `girsa_corpus::listing`. A field the catalogue does not state
-  is blank. Held by `the_shelf_is_a_list_you_can_take_away.rs`, which runs the
-  binary over the fixture shelf. **Not verified**: it has not run on a real
-  shelf, and no spreadsheet was opened on its output. The box on the issue is
-  not ticked; `gh` was signed out.
+  is blank. `list <file>` writes the file itself, with a byte-order mark in
+  front so that Excel reads the Hebrew; with no file the same lines go down
+  the pipe unmarked. Held by `the_shelf_is_a_list_you_can_take_away.rs`, which
+  runs the binary over the fixture shelf. **Not verified**: it has not run on
+  a real shelf, and Excel was not there to open the file. The box on the issue
+  is not ticked; `gh` was signed out.
 - [ ] Features: #44 Gedolah desk, #45 live quoted refs, #46 commentators register, #47 parallels desk, #48 concordance, #49 mitzvot registry, #50 lanes, #51 whole-word+scope, #52 biographies, #22 Otzaria grab-bag, #18 plugins, #20 magiah, #21 hash-verified updates.
 - [ ] Perf: #15 pane walks, #14 batched linkWords, #12 degraded-ocr dup, #11
   (closed 2026-09-03 — verify).

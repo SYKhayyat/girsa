@@ -20,7 +20,10 @@
 //! * what the catalogue does not state is blank. No work on the fixture shelf
 //!   states a licence, and one states no edition at all, so a value in either
 //!   place would be one this tool made up (spec.md §13);
-//! * a sefer of the reader's own is on the list like any other.
+//! * a sefer of the reader's own is on the list like any other;
+//! * given a file, it writes the file itself: the byte-order mark Excel needs
+//!   to read the Hebrew, then byte for byte what it prints without one. The
+//!   mark is in the file and never down the pipe.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -132,6 +135,87 @@ fn a_title_with_a_comma_is_one_field_and_what_is_not_stated_is_blank() {
             row[column("id")]
         );
     }
+}
+
+#[test]
+fn given_a_file_it_writes_the_same_list_there_marked_for_a_spreadsheet() {
+    let fixture = girsa_fixture::shelf();
+    let printed = listed(fixture.root(), fixture.personal());
+    assert!(
+        printed.starts_with("id,"),
+        "down a pipe the first field of the first line is `id`, with no mark before it"
+    );
+
+    let scratch: PathBuf = std::env::temp_dir().join("girsa-shelf-list-file");
+    let _ = std::fs::remove_dir_all(&scratch);
+    // A directory that is not there yet, and a name with a space in it.
+    let file = scratch.join("lists").join("my shelf.csv");
+
+    let out = Command::new(env!("CARGO_BIN_EXE_girsa-shelf"))
+        .arg(fixture.root())
+        .arg(fixture.personal())
+        .arg("list")
+        .arg(&file)
+        .output()
+        .expect("girsa-shelf runs");
+    assert!(
+        out.status.success(),
+        "girsa-shelf list <file>: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let written = std::fs::read(&file).expect("the file it was given is there");
+    assert_eq!(
+        written[..3],
+        [0xEF, 0xBB, 0xBF],
+        "the file begins with the UTF-8 byte-order mark"
+    );
+    assert_eq!(
+        &written[3..],
+        printed.as_bytes(),
+        "after the mark, the file is what `list` prints"
+    );
+    assert!(
+        !girsa_corpus::beside::temp_path(&file).exists(),
+        "nothing half-written is left beside it"
+    );
+
+    // What it says it did, and not the list a second time.
+    let said = String::from_utf8(out.stdout).expect("UTF-8");
+    let seforim = printed.lines().count() - 1;
+    assert_eq!(
+        said.trim_end(),
+        format!("{seforim} seforim listed in {}", file.display())
+    );
+}
+
+#[test]
+fn a_file_that_cannot_be_written_is_a_failure_that_names_it() {
+    let fixture = girsa_fixture::shelf();
+    let scratch: PathBuf = std::env::temp_dir().join("girsa-shelf-list-refused");
+    let _ = std::fs::remove_dir_all(&scratch);
+    // A directory where the file should go: nothing can be renamed over it.
+    let taken = scratch.join("shelf.csv");
+    std::fs::create_dir_all(taken.join("inside")).expect("a directory in the way");
+
+    let out = Command::new(env!("CARGO_BIN_EXE_girsa-shelf"))
+        .arg(fixture.root())
+        .arg(fixture.personal())
+        .arg("list")
+        .arg(&taken)
+        .output()
+        .expect("girsa-shelf runs");
+    assert_eq!(out.status.code(), Some(1), "a run that failed exits 1");
+    assert!(out.stdout.is_empty(), "and does not say it listed anything");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        said.contains(&taken.display().to_string()),
+        "the file is named: {said}"
+    );
+    assert!(
+        !girsa_corpus::beside::temp_path(&taken).exists(),
+        "nothing half-written is left beside it"
+    );
 }
 
 #[test]
