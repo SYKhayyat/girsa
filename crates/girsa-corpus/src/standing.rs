@@ -231,6 +231,82 @@ pub fn redirected_here(
     back
 }
 
+/// `redirects.jsonl` read forwards, by a caller that does not hold the work.
+///
+/// `Open::covered_by` in `girsa-app` answers the same question for a sefer that
+/// is open, and has the live set to check against. This has the table alone,
+/// which is enough because of what the importer writes: a name is a row's
+/// `from` only while it is not a segment, so a name the table does not mention
+/// is taken to be where it always was.
+///
+/// What it cannot see is a place cut up by a build older than the table, which
+/// left pieces on disk and no row. Such a name comes back as [`Moved::Still`]
+/// and resolves when the sefer is opened, as it did before this existed.
+#[derive(Debug, Clone, Default)]
+pub struct Moves {
+    to: BTreeMap<SegmentId, Vec<SegmentId>>,
+}
+
+/// What a redirect table says became of a name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Moved {
+    /// The table does not mention it.
+    Still,
+    /// Its words are in these places now, in reading order. Never empty.
+    To(Vec<SegmentId>),
+    /// Upstream no longer has it, and its words are nowhere in this work.
+    Gone,
+}
+
+impl Moves {
+    #[must_use]
+    pub fn read(redirects: &[crate::import::Redirect]) -> Self {
+        Self {
+            to: redirects
+                .iter()
+                .map(|row| (row.from.clone(), row.to.clone()))
+                .collect(),
+        }
+    }
+
+    /// Where the words under a name are now.
+    #[must_use]
+    pub fn of(&self, id: &SegmentId) -> Moved {
+        if !self.to.contains_key(id) {
+            return Moved::Still;
+        }
+        let mut out = BTreeSet::new();
+        self.follow(id, 0, &mut out, &mut BTreeSet::new());
+        if out.is_empty() {
+            Moved::Gone
+        } else {
+            Moved::To(out.into_iter().collect())
+        }
+    }
+
+    fn follow(
+        &self,
+        id: &SegmentId,
+        depth: usize,
+        out: &mut BTreeSet<SegmentId>,
+        walked: &mut BTreeSet<SegmentId>,
+    ) {
+        if depth > MAX_DEPTH || !walked.insert(id.clone()) {
+            return;
+        }
+        match self.to.get(id) {
+            None => {
+                out.insert(id.clone());
+            }
+            Some(targets) => {
+                for target in targets {
+                    self.follow(target, depth + 1, out, walked);
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     // A panic in a test is a failure report. The workspace denies these in
@@ -373,5 +449,28 @@ mod tests {
         let standing = shelf(&[seif(7)], &seif(7));
         let elsewhere = SegmentId::new("bavli/berakhot", vec!["1".into()], Ordinal::root(7));
         assert!(!standing.named_by(&elsewhere));
+    }
+
+    fn moved(from: u32, to: &[u32]) -> crate::import::Redirect {
+        crate::import::Redirect {
+            from: seif(from),
+            to: to.iter().copied().map(seif).collect(),
+            why: crate::import::Why::Resegmented,
+        }
+    }
+
+    #[test]
+    fn a_name_is_followed_forwards_through_every_move_it_made() {
+        // 3 was folded into 2, and a later update spread 2 over 5 and 4.
+        let moves = Moves::read(&[moved(3, &[2]), moved(2, &[5, 4]), moved(9, &[])]);
+        assert_eq!(moves.of(&seif(3)), Moved::To(vec![seif(4), seif(5)]));
+        assert_eq!(moves.of(&seif(4)), Moved::Still);
+        assert_eq!(moves.of(&seif(9)), Moved::Gone);
+    }
+
+    #[test]
+    fn a_table_that_loops_ends_and_leads_nowhere() {
+        let moves = Moves::read(&[moved(1, &[2]), moved(2, &[1])]);
+        assert_eq!(moves.of(&seif(1)), Moved::Gone);
     }
 }

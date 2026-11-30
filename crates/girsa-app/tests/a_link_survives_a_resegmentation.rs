@@ -393,3 +393,153 @@ fn a_link_you_moved_by_hand_is_not_lost_by_the_thing_that_skips_rows() {
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&personal);
 }
+
+// The other end (#45). Everything above stands on the words that moved. A
+// quotation is read from the far side: the reader is in the sefer that quotes,
+// and the row in the panel says where the quoted words are.
+
+/// Put a second work on the shelf as it stands, with one paragraph.
+fn the_mefaresh(root: &Path) -> SegmentId {
+    let raw = vec![RawSegment {
+        path: vec!["1".into(), "1".into()],
+        kind: SegmentKind::Text,
+        text: "כתב המחבר".into(),
+    }];
+    let imported = ImportedWork::assemble_after(a_work(MEFARESH), raw, &Previous::none());
+    girsa_corpus::import::write(root, &imported).expect("the mefaresh writes");
+    imported.segments[0].id.clone()
+}
+
+/// A quotation of a place in the sefer, filed in the shard of the work that
+/// quotes it.
+fn quote(root: &Path, from: &SegmentId, of: &SegmentId) {
+    let mut writer = girsa_link::store::Writer::default();
+    writer.push(&Edge {
+        from: Anchor::point(from.clone()),
+        to: Anchor::point(of.clone()),
+        edge_type: EdgeType::Quotes,
+        method: Method::SefariaSeed,
+        direction: girsa_link::Direction::NotRecorded,
+        source_label: "quotation".into(),
+    });
+    writer.flush(root).expect("the shard writes");
+}
+
+/// The one quotation on the mefaresh's paragraph, as the panel lists it.
+fn quoted_from(shelf: &Shelf, at: &SegmentId) -> girsa_app::Link {
+    let mefaresh = shelf.read(MEFARESH).expect("the mefaresh opens");
+    let standing = mefaresh.standing(at);
+    let mut links = girsa_app::touching(shelf, shelf.repairs(), &standing).links;
+    assert_eq!(links.len(), 1, "one quotation was written");
+    links.remove(0)
+}
+
+#[test]
+fn a_quoted_seif_upstream_folded_away_is_cited_where_its_words_are_now() {
+    let root = scratch("quoted-merged");
+    let personal = scratch("quoted-merged-personal");
+    catalogue(&root);
+
+    let first = import(&root, vec![seif(1, "אלף"), seif(2, "בית"), seif(3, "גימל")]);
+    let third = id_saying(&first, "גימל");
+    let quoting = the_mefaresh(&root);
+    quote(&root, &quoting, &third);
+
+    // Nothing has moved: the row names the place the corpus named.
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens");
+    let before = quoted_from(&shelf, &quoting);
+    assert!(before.outgoing);
+    assert_eq!(before.other.from, third);
+    drop(shelf);
+
+    // Upstream folds se'if 3 into se'if 2.
+    let after = import(&root, vec![seif(1, "אלף"), seif(2, "בית גימל")]);
+    let merged = id_saying(&after, "בית גימל");
+    assert!(
+        !after.segments.iter().any(|s| s.id == third),
+        "se'if 3 is not a place in this sefer any more"
+    );
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf reopens");
+    let now = quoted_from(&shelf, &quoting);
+    assert_eq!(
+        now.other.from, merged,
+        "the quotation is of the words, and the row names where they are"
+    );
+    assert_ne!(
+        now.address, before.address,
+        "the row no longer prints a se'if this sefer does not have"
+    );
+    assert_eq!(
+        girsa_app::view::LinkRow::of(&now, girsa_app::session::Language::Hebrew, None).at,
+        merged.to_string(),
+        "and that is the place the window is told to open"
+    );
+    // The row on disk was written under the old name and still is. It is what
+    // names this edge in the repair layer, so following it must not rename it.
+    assert_eq!(now.repaired.edge.to.from, third);
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&personal);
+}
+
+#[test]
+fn a_quoted_seif_this_importer_cut_up_is_cited_at_its_first_piece() {
+    let root = scratch("quoted-cut");
+    let personal = scratch("quoted-cut-personal");
+    catalogue(&root);
+
+    let sentence = "מאימתי קורין את שמע בערבית משעה שהכהנים נכנסין לאכול בתרומתן: ";
+    let mut long = String::new();
+    while long.chars().count() < 60_000 {
+        long.push_str(sentence);
+    }
+    let imported = import(&root, vec![seif(1, "אלף"), seif(2, &long)]);
+    let parent = imported
+        .redirects
+        .iter()
+        .find(|row| row.why == Why::Cut)
+        .expect("the cut was recorded");
+    let quoting = the_mefaresh(&root);
+    quote(&root, &quoting, &parent.from);
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens");
+    let now = quoted_from(&shelf, &quoting);
+    let pieces = &parent.to;
+    assert_eq!(
+        Some(&now.other.from),
+        pieces.iter().min(),
+        "the same piece `Open::position_of` lands on when the sefer is opened there"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&personal);
+}
+
+#[test]
+fn a_quoted_seif_upstream_dropped_keeps_the_name_it_was_quoted_under() {
+    // Never the nearest thing. A place upstream no longer has leads nowhere,
+    // and a row that slid onto its neighbour would be a quotation nobody made.
+    let root = scratch("quoted-gone");
+    let personal = scratch("quoted-gone-personal");
+    catalogue(&root);
+
+    let first = import(&root, vec![seif(1, "אלף"), seif(2, "בית"), seif(3, "גימל")]);
+    let third = id_saying(&first, "גימל");
+    let quoting = the_mefaresh(&root);
+    quote(&root, &quoting, &third);
+
+    let after = import(&root, vec![seif(1, "אלף"), seif(2, "בית")]);
+    let row = after
+        .redirects
+        .iter()
+        .find(|row| row.from == third)
+        .expect("the importer recorded that se'if 3 went");
+    assert_eq!(row.why, Why::Gone);
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens");
+    assert_eq!(quoted_from(&shelf, &quoting).other.from, third);
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&personal);
+}

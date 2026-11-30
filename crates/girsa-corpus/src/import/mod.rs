@@ -1149,6 +1149,33 @@ pub fn ordered_ids(root: &Path, slug: &str) -> Result<Vec<SegmentId>, ImportErro
     Ok(ids)
 }
 
+/// A work's redirect table, without its text.
+///
+/// For a caller that holds an id of this work and not the work: the far end of
+/// a link names a place in a sefer nobody has opened, and whether that name
+/// still leads anywhere is in this file and not in `segments.jsonl`.
+///
+/// A work imported by a build older than the redirect table has no such file,
+/// and that is not a failure — it is a work nothing has redirected yet. The
+/// 7,189 directories already on disk read as exactly that.
+///
+/// # Errors
+///
+/// If a row does not parse. A table one row short sends an anchor nowhere, so
+/// it fails the read rather than being skipped.
+pub fn redirects_of(root: &Path, slug: &str) -> Result<Vec<Redirect>, ImportError> {
+    let path = work_dir(root, slug).join(REDIRECTS);
+    let mut redirects = Vec::new();
+    if let Ok(body) = fs::read_to_string(&path) {
+        for line in body.lines().filter(|l| !l.trim().is_empty()) {
+            let redirect: Redirect = serde_json::from_str(line)
+                .map_err(|e| ImportError::malformed(&path, e.to_string()))?;
+            redirects.push(redirect);
+        }
+    }
+    Ok(redirects)
+}
+
 /// Read back what [`write`] wrote.
 ///
 /// # Errors
@@ -1171,18 +1198,7 @@ pub fn read_back(root: &Path, slug: &str) -> Result<ImportedWork, ImportError> {
             .map_err(|e| ImportError::malformed(&segments_path, e.to_string()))?;
         segments.push(segment);
     }
-    // A work imported by a build older than the redirect table has no such file,
-    // and that is not a failure — it is a work nothing has redirected yet. The
-    // 7,189 directories already on disk read as exactly that.
-    let redirects_path = dir.join(REDIRECTS);
-    let mut redirects = Vec::new();
-    if let Ok(body) = fs::read_to_string(&redirects_path) {
-        for line in body.lines().filter(|l| !l.trim().is_empty()) {
-            let redirect: Redirect = serde_json::from_str(line)
-                .map_err(|e| ImportError::malformed(&redirects_path, e.to_string()))?;
-            redirects.push(redirect);
-        }
-    }
+    let redirects = redirects_of(root, slug)?;
 
     // Measured on the way back in, so `read_back` reports what is on disk rather
     // than what the last import happened to do — which is what makes it usable as

@@ -26,9 +26,10 @@
 //! rather than being quietly short: a link sidebar missing half its links is
 //! indistinguishable, from the reader's chair, from a sefer nobody comments on.
 
+use std::collections::HashMap;
 use std::path::Path;
 
-use girsa_corpus::standing::Standing;
+use girsa_corpus::standing::{Moved, Moves, Standing};
 use girsa_link::repair::{Repaired, Repairs};
 use girsa_link::{inbound, store, Anchor, EdgeType};
 
@@ -42,7 +43,10 @@ pub struct Link {
     pub repaired: Repaired,
     /// Whether this segment is the end the edge points **from**.
     pub outgoing: bool,
-    /// The other end.
+    /// The other end, **where its words are now**.
+    ///
+    /// The name the row was stored under is still in `repaired`, which is what
+    /// names the edge in your layer.
     pub other: Anchor,
     /// The sefer at the other end, as the shelf names it.
     pub work: String,
@@ -105,6 +109,7 @@ pub struct Touching {
 pub fn touching(shelf: &Shelf, repairs: &Repairs, at: &Standing) -> Touching {
     let root = shelf.root();
     let mut links = Vec::new();
+    let mut far = FarEnds::default();
 
     // Which rows are worth understanding. Both files are read whole either way —
     // the cost that mattered was never the disk, it was building an `Edge` out
@@ -126,7 +131,7 @@ pub fn touching(shelf: &Shelf, repairs: &Repairs, at: &Standing) -> Touching {
         if !repaired.edge.from.names(at) {
             continue;
         }
-        links.push(link(shelf, repaired, true));
+        links.push(link(shelf, &mut far, repaired, true));
     }
 
     // Incoming: the edges that land on this sefer, from the cache that holds
@@ -181,13 +186,13 @@ pub fn touching(shelf: &Shelf, repairs: &Repairs, at: &Standing) -> Touching {
         if !repaired.edge.to.names(at) {
             continue;
         }
-        links.push(link(shelf, repaired, false));
+        links.push(link(shelf, &mut far, repaired, false));
     }
 
     // …the ones you drew, which are in no shard at all…
     for repaired in repairs.drawn_touching(at) {
         let outgoing = repaired.edge.from.names(at);
-        links.push(link(shelf, repaired, outgoing));
+        links.push(link(shelf, &mut far, repaired, outgoing));
     }
 
     // …and what you have written about this line (W27).
@@ -204,7 +209,7 @@ pub fn touching(shelf: &Shelf, repairs: &Repairs, at: &Standing) -> Touching {
         let outgoing = repaired.edge.from.names(at);
         let mut repaired = repaired;
         repaired.mine = true;
-        links.push(link(shelf, repaired, outgoing));
+        links.push(link(shelf, &mut far, repaired, outgoing));
     }
 
     // Commentary first, then everything else (W37).
@@ -355,12 +360,68 @@ pub fn touching_words(links: Vec<Link>, span: std::ops::Range<usize>) -> Vec<Lin
         .collect()
 }
 
-fn link(shelf: &Shelf, repaired: Repaired, outgoing: bool) -> Link {
-    let other = if outgoing {
-        repaired.edge.to.clone()
-    } else {
-        repaired.edge.from.clone()
-    };
+/// Where the far ends of one panel's links are now (#45).
+///
+/// An edge is stored under the names its ends had when the row was written.
+/// [`Standing`] settles that for the end the reader is on. The other end is a
+/// place in a sefer that is usually not open, and the stored name can be one
+/// that sefer no longer has: a quotation of a se'if upstream has since folded
+/// into its neighbour would be listed at a se'if that is not there.
+///
+/// A work's `redirects.jsonl` says where such a name went, and it is small and
+/// absent for a work nothing has moved, so it is read without the text. Once
+/// for each work, for the length of one panel: nothing is kept between panels,
+/// so a re-import is seen by the next one.
+#[derive(Default)]
+struct FarEnds {
+    moves: HashMap<String, Moves>,
+}
+
+impl FarEnds {
+    /// The anchor as it stands now, or as it was stored where nothing says.
+    ///
+    /// A name that went to several places is cited at the first of them, and a
+    /// run ends at the last, which is where `Open::position_of` lands when the
+    /// sefer is opened there. A name upstream dropped keeps the name it was
+    /// stored under: its words are nowhere, and the nearest surviving place is
+    /// somebody else's.
+    fn now(&mut self, shelf: &Shelf, stored: &Anchor) -> Anchor {
+        let slug = stored.from.work();
+        let moves = self.moves.entry(slug.to_string()).or_insert_with(|| {
+            shelf
+                .work(slug)
+                .and_then(|work| girsa_corpus::import::redirects_of(shelf.root_of(work), slug).ok())
+                .map(|rows| Moves::read(&rows))
+                .unwrap_or_default()
+        });
+        let from = match moves.of(&stored.from) {
+            Moved::To(places) => places.into_iter().next(),
+            Moved::Still | Moved::Gone => None,
+        };
+        let to = stored.to.as_ref().and_then(|end| match moves.of(end) {
+            Moved::To(places) => places.into_iter().next_back(),
+            Moved::Still | Moved::Gone => None,
+        });
+        if from.is_none() && to.is_none() {
+            return stored.clone();
+        }
+        let from = from.unwrap_or_else(|| stored.from.clone());
+        match to.or_else(|| stored.to.clone()) {
+            Some(to) if from <= to => Anchor::span(from, to),
+            Some(_) | None => Anchor::point(from),
+        }
+    }
+}
+
+fn link(shelf: &Shelf, far: &mut FarEnds, repaired: Repaired, outgoing: bool) -> Link {
+    let other = far.now(
+        shelf,
+        if outgoing {
+            &repaired.edge.to
+        } else {
+            &repaired.edge.from
+        },
+    );
     let work = other.from.work().to_string();
     let named = shelf.work(&work);
     let he_title = named.map_or_else(|| work.clone(), |w| w.he_title.clone());
@@ -495,7 +556,7 @@ mod tests {
         );
 
         let repaired = repairs.apply(vec![edge.clone()]).remove(0);
-        let outgoing = link(&shelf, repaired.clone(), true);
+        let outgoing = link(&shelf, &mut FarEnds::default(), repaired.clone(), true);
         assert_eq!(outgoing.work, "rambam/berakhot");
         // **Printed, not spelled.** This asserted `"1:5"` — the id's own
         // spelling of where it is, which `sending::printed_address` exists to
@@ -506,7 +567,7 @@ mod tests {
         // what every other surface in the application says.
         assert_eq!(outgoing.address, "א' ה'");
 
-        let incoming = link(&shelf, repaired, false);
+        let incoming = link(&shelf, &mut FarEnds::default(), repaired, false);
         assert_eq!(incoming.work, "mishnah/berakhot");
         assert_eq!(incoming.address, "א' א'");
     }
