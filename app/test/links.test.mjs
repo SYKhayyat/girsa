@@ -14,7 +14,7 @@
 // answered in is quietly replaced by an alphabet.
 
 import { check } from "./harness.mjs";
-import { grouped } from "../.tmp-test/linksview.mjs";
+import { drawnOpen, grouped, wordsOf } from "../.tmp-test/linksview.mjs";
 
 /** A row, with only the fields the grouper reads. */
 function link(work, title, said) {
@@ -57,4 +57,36 @@ export function run() {
   const one = grouped([...many, link("shach", "ש\"ך", "ס\"ק א'")]);
   check("every row is in a group", one.reduce((n, g) => n + g.links.length, 0), 79);
   check("and the big one is the big one", one[0].links.length, 78);
+
+  // --- what the panel asks for as it is drawn (#14) ---------------------------
+  //
+  // A sefer with a handful of rows is drawn open and wants its words at once.
+  // On a line many seforim speak on that is most of them, so they are asked
+  // for in one request: this list. A request for each would be as many
+  // requests as there are seforim, for one click on a line. That the panel
+  // sends the list once needs a document to see, and is held by
+  // `tools/eyes.mjs`.
+  const run = (work, count) => Array.from({ length: count }, (_, n) => ({
+    work,
+    title: work,
+    said: String(n + 1),
+    at: `${work}#${n + 1}`,
+  }));
+  const [first, second] = run("b", 2);
+  const line = grouped([...run("a", 1), first, ...run("c", 78), second, ...run("d", 4), ...run("e", 5)]);
+  check(
+    "a sefer with a handful of rows is drawn open, and one with a run of them is not",
+    line.map((group) => [group.work, drawnOpen(group)]),
+    [["a", true], ["b", true], ["c", false], ["d", true], ["e", false]],
+  );
+  const open = wordsOf(line.filter(drawnOpen));
+  check("the seforim drawn open are one list, in the order they are drawn", open.map(([work]) => work), ["a", "b", "d"]);
+  check("each sefer is named once, with places that were not adjacent gathered", open[1], ["b", ["b#1", "b#2"]]);
+  check("and every one of a sefer's places is asked for", open[2][1], ["d#1", "d#2", "d#3", "d#4"]);
+  check(
+    "a sefer opened by hand is a list of that sefer alone, with all its places",
+    wordsOf([line[2]]).map(([work, ats]) => [work, ats.length]),
+    [["c", 78]],
+  );
+  check("no seforim is nothing to ask for", wordsOf([]), []);
 }

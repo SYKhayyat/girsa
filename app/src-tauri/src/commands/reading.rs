@@ -38,11 +38,11 @@ use crate::{hold, Shared, State};
 ///
 /// # Several seforim in one request (#14)
 ///
-/// `asked` is a list of `(sefer, places in it)`. The links panel sends one
-/// pair, for the group a reader opened. The chain panel sends one pair for each
-/// sefer its walk reached, all in the one request. Which words come back, and
-/// which places are left out, is [`girsa_app::link_words::across`]; nothing is
-/// decided here.
+/// `asked` is a list of `(sefer, places in it)`. The links panel sends a pair
+/// for each sefer it draws open, and one pair for a sefer a reader opens. The
+/// chain panel sends one pair for each sefer its walk reached. Which words come
+/// back, and which places are left out, is [`girsa_app::link_words::across`];
+/// nothing is decided here.
 ///
 /// No lock is held while a sefer is read or quoted. A walk can reach dozens of
 /// seforim, and one request that kept the state guard across all of those reads

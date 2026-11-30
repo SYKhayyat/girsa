@@ -392,6 +392,7 @@ async function windowCode() {
         export { SearchView } from "./search.ts";
         export { strip as gedolahStrip } from "./gedolah.ts";
         export { ChainView } from "./chainview.ts";
+        export { LinksView } from "./linksview.ts";
       `,
       resolveDir: path.join(APP, "src"),
       loader: "ts",
@@ -2397,6 +2398,133 @@ async function main() {
         chain.none.rows.length === 6 &&
         chain.none.rows.every((row) => row.said === "" && row.where === "Sefer " + row.at[0]),
       JSON.stringify(chain.none),
+    );
+
+    // ----------------------- the words of a links panel, asked for once (#14)
+    //
+    // `LinksView` itself, on a line five seforim speak on. Four of them have a
+    // handful of rows and are drawn open; one has five rows and is drawn shut.
+    // Counted, as for the chain: the asks the panel made for words.
+    const panel = await eye.look(`(async () => {
+      const link = (work, n) => ({
+        edge: work + '-' + n, kind: 'quotes', was: null, outgoing: true,
+        at: work + '#' + n, work, title: 'Sefer ' + work, address: String(n),
+        said: 'Sefer ' + work + ' ' + n, method: 'declared', confidence: 1,
+        direction: 'declared', label: '', confirmed: false, rejected: false,
+        mine: false, span: null, span_from: null, changed: [], who: null, curated: true,
+      });
+      const run = (work, count) => Array.from({ length: count }, (_, n) => link(work, n + 1));
+      const found = (links) => ({
+        links, incoming_unknown: false, incoming_damaged: false,
+        types: [{ key: 'quotes', title: 'quotes' }], lenses: [], lens: null,
+      });
+      // Interleaved, so the request has to gather a sefer's places itself.
+      const [a1, a2] = run('a', 2);
+      const mixed = [a1, ...run('b', 1), ...run('c', 4), a2, ...run('d', 5), ...run('e', 1)];
+      window.shell.yours = () => ({ notes: [], marks: [], folders: [] });
+      const words = (at) => ({ at, opening: 'opening of ' + at, said: 'all of ' + at, address: at });
+      const settle = async () => {
+        for (let n = 0; n < 5; n += 1) await new Promise((r) => setTimeout(r, 0));
+      };
+      const requests = () => window.asked.filter((a) => a.cmd === 'link_words').map((a) => a.args.asked ?? a.args);
+      const rows = (view) => [...view.element.querySelectorAll('.link-sefer')].flatMap((box) =>
+        [...box.querySelectorAll('.link')].map((row) => ({
+          open: box.open,
+          place: row.querySelector('.link-place')?.textContent ?? null,
+          opening: row.querySelector('.link-preview')?.textContent ?? null,
+          whole: row.querySelector('.link-said')?.textContent ?? null,
+          has: row.classList.contains('has-words'),
+        })));
+      const drawn = async (links, answer) => {
+        window.asked.length = 0;
+        window.shell.links = () => found(links);
+        window.shell.link_words = answer;
+        const view = new girsaWindow.LinksView();
+        document.body.append(view.element);
+        await view.show('s#1');
+        await settle();
+        return view;
+      };
+      const every = ({ asked }) => asked.flatMap(([, ats]) => ats.map(words));
+
+      const view = await drawn(mixed, every);
+      const atDraw = { requests: requests(), rows: rows(view) };
+      // The sefer drawn shut, opened by the reader; then shut and opened again.
+      const shut = [...view.element.querySelectorAll('.link-sefer')].find((box) => !box.open);
+      shut.open = true;
+      await settle();
+      const opened = { requests: requests(), rows: rows(view) };
+      shut.open = false;
+      await settle();
+      shut.open = true;
+      await settle();
+      const again = requests().length;
+      view.close();
+      view.element.remove();
+
+      // The shell leaves a sefer that will not open out of its answer.
+      const less = await drawn(mixed, ({ asked }) =>
+        asked.filter(([work]) => work !== 'b').flatMap(([, ats]) => ats.map(words)));
+      const short = rows(less);
+      less.close();
+      less.element.remove();
+
+      // Nothing drawn open, nothing to ask.
+      const big = await drawn(run('d', 5), every);
+      const none = { requests: requests().length, rows: rows(big).length };
+      big.close();
+      big.element.remove();
+      return { atDraw, opened, again, short, none };
+    })()`);
+    const wordsOn = (row) =>
+      row.has && row.opening === "opening of " + row.place.slice(6).replace(" ", "#") &&
+      row.whole === "all of " + row.place.slice(6).replace(" ", "#");
+    const bare = (row) => !row.has && row.opening === "" && row.whole === "";
+    seen(
+      "a links panel asks for the words of every sefer it draws open in one request",
+      panel.atDraw.requests.length === 1,
+      `${panel.atDraw.requests.length} requests as the panel was drawn, for ` +
+        `${new Set(panel.atDraw.rows.filter((r) => r.open).map((r) => r.place.split(" ")[1])).size} seforim drawn open`,
+    );
+    seen(
+      "the request names each open sefer once with all its places, and not the sefer drawn shut",
+      JSON.stringify(panel.atDraw.requests[0]) ===
+        JSON.stringify([
+          ["a", ["a#1", "a#2"]],
+          ["b", ["b#1"]],
+          ["c", ["c#1", "c#2", "c#3", "c#4"]],
+          ["e", ["e#1"]],
+        ]),
+      JSON.stringify(panel.atDraw.requests),
+    );
+    seen(
+      "every row of an open sefer has its own words, and the rows of the shut one wait",
+      panel.atDraw.rows.length === 13 &&
+        panel.atDraw.rows.every((row) => (row.open ? wordsOn(row) : bare(row))) &&
+        panel.atDraw.rows.filter((row) => !row.open).length === 5,
+      JSON.stringify(panel.atDraw.rows),
+    );
+    seen(
+      "opening the shut sefer asks for that sefer alone, once however often it is opened",
+      panel.opened.requests.length === 2 &&
+        JSON.stringify(panel.opened.requests[1]) ===
+          JSON.stringify([["d", ["d#1", "d#2", "d#3", "d#4", "d#5"]]]) &&
+        panel.opened.rows.every(wordsOn) &&
+        panel.again === 2,
+      JSON.stringify({ requests: panel.opened.requests, again: panel.again }),
+    );
+    seen(
+      "a sefer left out of the answer costs its own rows the words and nobody else's",
+      panel.short.filter((row) => row.open).length === 8 &&
+        panel.short
+          .filter((row) => row.open)
+          .every((row) => (row.place.startsWith("Sefer b ") ? bare(row) : wordsOn(row))),
+      JSON.stringify(panel.short),
+    );
+    seen(
+      "a panel with no sefer drawn open asks for no words",
+      panel.none.requests === 0 && panel.none.rows === 5,
+      JSON.stringify(panel.none),
     );
   } finally {
     // **Close the browser that is actually listening**, not only the process

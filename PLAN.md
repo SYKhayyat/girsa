@@ -387,6 +387,13 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   `tools/eyes.mjs`. The command no longer holds the state lock while a sefer
   is read. **Not verified**: a real shelf, where walks are wider and a read is
   slower. The cost is that the words land together and not sefer by sefer.
+  The links panel had the same shape one step over: every sefer with four
+  rows or fewer is drawn open and asked for its own words as the panel was
+  drawn. Those are one request now (`wordsOf`, `drawnOpen` in `linksview.ts`);
+  a sefer the reader opens still asks alone. The real `LinksView` over all 38
+  panels of the fixture shelf: 63 requests before, 38 after, 63 seforim asked
+  about either way, the list's HTML identical for all 38. Held by
+  `tools/eyes.mjs` and `links.test.mjs`. Same limit and the same cost.
 - [ ] Perf: #15 pane walks, #12 degraded-ocr dup, #11
   (closed 2026-09-03 — verify).
 

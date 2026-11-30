@@ -47,6 +47,12 @@ interface Group {
 /** How many rows a sefer may have and still be drawn open. */
 const FEW = 4;
 
+/** One sefer's rows on the page, to put its words on. */
+interface Drawn {
+  group: Group;
+  rows: HTMLElement[];
+}
+
 /**
  * What one lens keeps, in a sentence.
  *
@@ -88,6 +94,29 @@ export function grouped(links: LinkRow[]): Group[] {
     by.set(link.work, { work: link.work, title: link.title, links: [link] });
   }
   return [...by.values()];
+}
+
+/**
+ * Whether a sefer's rows are drawn open, which is also whether its words are
+ * asked for as the panel is drawn.
+ *
+ * A sefer with a handful of rows is not a wall of anything, and making a
+ * reader click to see three lines is a click for its own sake.
+ */
+export function drawnOpen(group: Group): boolean {
+  return group.links.length <= FEW;
+}
+
+/**
+ * What one request for the words of these seforim names: each sefer once, with
+ * every place the panel has a row for, in the order the rows are drawn.
+ *
+ * One request however many seforim (#14). A line can have dozens of seforim
+ * with a row or two each, all of them drawn open, and a request for each would
+ * be dozens of requests for one click on a line.
+ */
+export function wordsOf(groups: Group[]): [string, string[]][] {
+  return groups.map((group) => [group.work, group.links.map((link) => link.at)]);
 }
 
 export class LinksView {
@@ -294,9 +323,13 @@ export class LinksView {
       warn.title = say("linksNoInboundWhy");
       this.list.append(warn);
     }
+    // Every sefer drawn open wants its words now. They are asked for together,
+    // in one request, after the last of them is on the page.
+    const open: Drawn[] = [];
     for (const group of grouped(found.links)) {
-      this.list.append(this.sefer(group, found.types));
+      this.list.append(this.sefer(group, found.types, open));
     }
+    void this.words(open);
     // **Last, and folded.** It was directly under the lens row, and it is a
     // `<select>` of link kinds: a dropdown at the top of a list of links reads
     // as the control that filters the list, which is what a reader concluded —
@@ -380,8 +413,11 @@ export class LinksView {
    * Opening a group is what fetches the words — one sefer read, not sixty-one.
    * That is the same argument `LinkRow::preview` made for reading none of them,
    * held to the gesture that makes it affordable.
+   *
+   * A group that is drawn open does not ask for itself: it is added to `open`,
+   * and `drawFound` asks once for all of them.
    */
-  private sefer(group: Group, types: LinkKind[]): HTMLElement {
+  private sefer(group: Group, types: LinkKind[], open: Drawn[]): HTMLElement {
     const box = document.createElement("details");
     box.className = "link-sefer";
     const summary = document.createElement("summary");
@@ -406,44 +442,48 @@ export class LinksView {
     rows.append(...drawn);
     box.append(rows);
 
-    // A sefer with a handful of rows is not a wall of anything, and making a
-    // reader click to see three lines is a click for its own sake.
-    if (group.links.length <= FEW) box.open = true;
-    let asked = false;
-    const fill = () => {
+    const mine: Drawn = { group, rows: drawn };
+    let asked = drawnOpen(group);
+    if (asked) {
+      box.open = true;
+      open.push(mine);
+    }
+    box.addEventListener("toggle", () => {
       if (asked || !box.open) return;
       asked = true;
-      void this.words(group, drawn);
-    };
-    box.addEventListener("toggle", fill);
-    fill();
+      void this.words([mine]);
+    });
     return box;
   }
 
   /**
-   * Fetch what one sefer says at each of these places, and put it on the rows.
+   * Fetch what each of these seforim says at its places, in one request, and
+   * put it on the rows.
    *
    * Failure is silent and the rows keep what they had, which is the sefer and
    * the place. A panel that replaced sixty readable rows with an error because
    * one sefer would not open would be worse than the panel before this.
    */
-  private async words(group: Group, rows: HTMLElement[]): Promise<void> {
+  private async words(drawn: Drawn[]): Promise<void> {
+    if (drawn.length === 0) return;
     let said: Awaited<ReturnType<typeof api.linkWords>>;
     try {
-      said = await api.linkWords([[group.work, group.links.map((link) => link.at)]]);
+      said = await api.linkWords(wordsOf(drawn.map((one) => one.group)));
     } catch {
       return;
     }
     const by = new Map(said.map((one) => [one.at, one]));
-    for (const [nth, link] of group.links.entries()) {
-      const words = by.get(link.at);
-      const row = rows[nth];
-      if (!words || !row) continue;
-      const opening = row.querySelector<HTMLElement>(".link-preview");
-      if (opening) opening.textContent = words.opening;
-      const whole = row.querySelector<HTMLElement>(".link-said");
-      if (whole) whole.textContent = words.said;
-      row.classList.add("has-words");
+    for (const { group, rows } of drawn) {
+      for (const [nth, link] of group.links.entries()) {
+        const words = by.get(link.at);
+        const row = rows[nth];
+        if (!words || !row) continue;
+        const opening = row.querySelector<HTMLElement>(".link-preview");
+        if (opening) opening.textContent = words.opening;
+        const whole = row.querySelector<HTMLElement>(".link-said");
+        if (whole) whole.textContent = words.said;
+        row.classList.add("has-words");
+      }
     }
   }
 
