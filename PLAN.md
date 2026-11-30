@@ -345,9 +345,11 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   file read as Windows came back as punctuation — `ספק` as `'"—` — with no
   `U+FFFD` in it. `import::mine::decode` chooses between the two by which
   alphabet the bytes are spelled in and records `cp862` on the work.
-  **Left**: a file kept in visual order arrives with every word backwards and
-  nothing says so; ISO-8859-8 is read as windows-1255 (the same letters, other
-  punctuation); items 1–4, 6 and 7 are untouched.
+  A file kept in visual order — the order the screen drew it — is told by its
+  final letters opening words instead of closing them, and the work says so.
+  **Left**: such a file is still not turned round, only named; ISO-8859-8 is
+  read as windows-1255 (the same letters, other punctuation); items 1–4, 6
+  and 7 are untouched.
 - [ ] Features: #44 Gedolah desk, #45 live quoted refs, #46 commentators register, #47 parallels desk, #48 concordance, #49 mitzvot registry, #50 lanes, #51 whole-word+scope, #52 biographies, #22 Otzaria grab-bag, #18 plugins, #20 magiah, #21 hash-verified updates.
 - [ ] Perf: #15 pane walks, #14 batched linkWords, #12 degraded-ocr dup, #11
   (closed 2026-09-03 — verify).

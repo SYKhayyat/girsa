@@ -358,7 +358,12 @@ Three places it is deliberately not clever:
   together, outnumber both Windows's letters and the Latin ones. What that
   does **not** do is turn a line round: a good many DOS files keep Hebrew in
   the order it was drawn on the screen, and such a file arrives with the right
-  letters and every word backwards.
+  letters and every word backwards. It is **said, not mended** — the five
+  final letters close a word, so a file in which more words open on one than
+  close on one is read from the wrong end, and the work's edition says *in the
+  order the screen drew it, so every word is backwards*. Turning it round
+  needs to know which runs were numbers and where a bracket was mirrored, and
+  a wrong guess there is a sefer rearranged under permanent ids.
 
 Two seforim of yours with one name are two seforim: the second is minted a new
 slug rather than landing on top of the first, whose ids are permanent and

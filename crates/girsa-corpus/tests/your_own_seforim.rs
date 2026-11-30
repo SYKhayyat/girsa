@@ -102,6 +102,32 @@ fn a_hebrew_text_file_off_dos_is_read_as_its_letters_and_not_as_punctuation() {
 }
 
 #[test]
+fn a_file_kept_the_way_the_screen_drew_it_says_its_words_are_backwards() {
+    let dir = scratch("girsa-mine-visual");
+    let personal = dir.join("personal");
+    // `שלום עולם` as DOS kept it more often than not: in the order the
+    // letters stood on the screen, left to right. The letters are right and
+    // every word is backwards, and the work has to say so, because the words
+    // are not turned round here.
+    let file = write(
+        &dir,
+        "מסך.txt",
+        &[0x8D, 0x8C, 0x85, 0x92, b' ', 0x8D, 0x85, 0x8C, 0x99],
+    );
+
+    let added = import::mine::add(&personal, &file, None).expect("it is added");
+    assert_eq!(
+        added.segments[0].text, "םלוע םולש",
+        "kept as it was written, not half turned"
+    );
+    let read_as = added.work.version.map(|v| v.edition).unwrap_or_default();
+    assert!(
+        read_as.contains("cp862") && read_as.contains("backwards"),
+        "the work says what a reader will see: {read_as}"
+    );
+}
+
+#[test]
 fn a_docx_keeps_the_headings_word_declared_and_does_not_invent_any() {
     let dir = scratch("girsa-mine-docx");
     let personal = dir.join("personal");

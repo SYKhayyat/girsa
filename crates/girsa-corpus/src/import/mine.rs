@@ -600,9 +600,57 @@ pub fn decode(bytes: &[u8]) -> (String, &'static str) {
         return (String::from_utf16_lossy(&wide), "utf-16");
     }
     if is_dos_hebrew(bytes) {
-        return (from_862(bytes), "cp862");
+        let text = from_862(bytes);
+        let how = if is_drawn(&text) {
+            "cp862, in the order the screen drew it, so every word is backwards"
+        } else {
+            "cp862"
+        };
+        return (text, how);
     }
-    (from_1255(bytes), "windows-1255")
+    let text = from_1255(bytes);
+    let how = if is_drawn(&text) {
+        "windows-1255, in the order the screen drew it, so every word is backwards"
+    } else {
+        "windows-1255"
+    };
+    (text, how)
+}
+
+/// Whether Hebrew was written down in the order a screen drew it, left to
+/// right, rather than the order it is read in.
+///
+/// DOS had no notion of direction, so a good many of its files are this way,
+/// and ISO-8859-8 is this way by definition. The letters decode correctly and
+/// every word is backwards. Nothing here turns them round — that needs to know
+/// which runs were numbers and Latin and where a bracket was mirrored, and a
+/// wrong guess is a sefer rearranged under permanent ids — so the one thing
+/// done is to **say so** on the work.
+///
+/// The five final letters tell: `ך ם ן ף ץ` close a word, so text in which
+/// more words open on one than close on one is being read from the wrong end.
+/// Words of one letter are not counted, which is what keeps `רמב"ם` out of it.
+fn is_drawn(text: &str) -> bool {
+    let is_final = |letter: char| matches!(letter, 'ך' | 'ם' | 'ן' | 'ף' | 'ץ');
+    let letters: String = text
+        .chars()
+        // The points and the te'amim sit inside a word; maqaf, paseq and sof
+        // pasuq are in the same block and end one.
+        .filter(|c| {
+            !('\u{0591}'..='\u{05C7}').contains(c)
+                || matches!(c, '\u{05BE}' | '\u{05C0}' | '\u{05C3}' | '\u{05C6}')
+        })
+        .collect();
+    let (mut open, mut close) = (0_usize, 0_usize);
+    for word in letters.split(|c: char| !('א'..='ת').contains(&c)) {
+        let mut within = word.chars();
+        let (Some(first), Some(last)) = (within.next(), within.next_back()) else {
+            continue;
+        };
+        open += usize::from(is_final(first));
+        close += usize::from(is_final(last));
+    }
+    open > close
 }
 
 /// Whether these bytes are Hebrew off DOS rather than off Windows.
@@ -868,6 +916,36 @@ mod tests {
         let (range, encoding) = decode(&[b'1', 0x96, b'2']);
         assert_eq!(encoding, "windows-1255");
         assert_eq!(range, "1–2");
+    }
+
+    #[test]
+    fn a_word_that_opens_on_a_final_letter_was_written_as_the_screen_drew_it() {
+        // `שלום עולם`, read and drawn.
+        let read = [0x99, 0x8C, 0x85, 0x8D, b' ', 0x92, 0x85, 0x8C, 0x8D];
+        let drawn = [0x8D, 0x8C, 0x85, 0x92, b' ', 0x8D, 0x85, 0x8C, 0x99];
+        assert_eq!(decode(&read).1, "cp862");
+        let (text, how) = decode(&drawn);
+        assert_eq!(text, "םלוע םולש", "the letters are not moved");
+        assert!(
+            how.starts_with("cp862") && how.contains("backwards"),
+            "{how}"
+        );
+
+        // The same of a Windows file, which is what ISO-8859-8 is by rule.
+        let (text, how) = decode(&[0xED, 0xE5, 0xEC, 0xF9]);
+        assert_eq!(text, "םולש");
+        assert!(
+            how.starts_with("windows-1255") && how.contains("backwards"),
+            "{how}"
+        );
+
+        // A sefer with no final letter in it has nothing to be told by, and
+        // is not accused; nor is one where a lone final stands after gershayim.
+        assert!(!is_drawn("אבג דהו"));
+        assert!(!is_drawn("רמב\"ם כתב"));
+        // Nikud does not hide where a word ends: `שָׁלוֹם`.
+        assert!(!is_drawn("שָׁלוֹם"));
+        assert!(is_drawn("םוֹלָׁש"));
     }
 
     #[test]
