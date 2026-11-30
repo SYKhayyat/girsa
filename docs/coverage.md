@@ -102,6 +102,7 @@ that is known by running it and not by reading the tree.
 | Keeping again does not drop the commentator who has nothing here | `crates/girsa-app/src/gedolah.rs` — `if tab.standing(class) != Standing::Shut {` | `keeping_again_from_a_gedolah_does_not_drop_the_class_that_has_nothing_here` |
 | A sefer that is already open is gone to, and is not given its columns back | `crates/girsa-app/src/gedolah.rs` — `if workspace.tabs.len() > before {` | `a_sefer_that_is_already_open_is_gone_to_and_not_seated_a_second_time` |
 | The nearest shelf with anything kept decides | `crates/girsa-app/src/gedolah.rs` — `.iter().find_map(\|key\| self.of.get(key)…` | `the_nearest_shelf_with_anything_kept_is_the_one_that_applies` |
+| An abbreviation is a name only because the schema's own spellings are read | `crates/girsa-corpus/src/lexicon.rs` — `.pointer("/schema/titles")` | `an_abbreviation_reaches_its_sefer_whichever_mark_it_was_typed_with` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

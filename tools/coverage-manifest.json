@@ -623,6 +623,19 @@
       },
       "crate": "girsa-app",
       "why": "#44: mefarshim are kept for a shelf and apply to everything beneath it, so a seder may differ from the rest of Shas without a second mechanism. Walked from the top instead, the widest shelf wins and the narrower one a reader set up afterwards never applies."
+    },
+    {
+      "name": "An abbreviation is a name only because the schema's own spellings are read",
+      "source": "crates/girsa-corpus/src/lexicon.rs",
+      "find": "        .pointer(\"/schema/titles\")",
+      "replace": "        .pointer(\"/schema/no-titles\")",
+      "test": {
+        "file": "crates/girsa-search/tests/a_place_typed_into_the_box_opens_there.rs",
+        "fn": "an_abbreviation_reaches_its_sefer_whichever_mark_it_was_typed_with",
+        "keyword": "abbreviations"
+      },
+      "crate": "girsa-search",
+      "why": "#67 F8: the short names a reader types for the Shulchan Arukh and its chalakim are not either of a work's two titles; they are in the schema's nested list. With that read gone the lexicon still builds, counts the same works, and every abbreviated mareh makom typed into the box is unresolved."
     }
   ],
   "uncovered": [
