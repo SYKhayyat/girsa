@@ -238,7 +238,10 @@ pub fn catalogue(writable: bool) -> Value {
     the title actually uses — three works in this corpus are attributed rather \
     than authored and this does not decide between the catalogue and the title. \
     A name that is not in the register is refused, not answered with an empty \
-    profile.",
+    profile, and the refusal says which of two things is true: the corpus does \
+    not name this person, or it names him as an author and records no sefer that \
+    anything of his comments on. The second is not a statement that he comments \
+    on nothing, and no place is worked out for him.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -262,7 +265,9 @@ pub fn catalogue(writable: bool) -> Value {
     everybody, `shown` is how many are in `commentators`, `from` says how many \
     come before them, and asking again with `from` set to `from + shown` gives the \
     next stretch. `anonymous` is then every commentary in the corpus with no \
-    author.",
+    author, and `named_with_no_place` is how many names the shelf files works \
+    under with no sefer recorded that they comment on: they are in no row, and \
+    `commentator` says so of each when asked by name.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1149,9 +1154,33 @@ fn register(server: &Server) -> girsa_corpus::commentator::Register {
 fn commentator(server: &Server, args: &Value) -> Result<Value, String> {
     let name = text_arg(args, "name")?;
     let register = register(server);
-    let person = register
-        .find(&name)
-        .ok_or_else(|| format!("{name} is not an author this corpus names"))?;
+    let Some(person) = register.find(&name) else {
+        // Two different things are true of a name with no entry, and only one of
+        // them is that nobody here wrote under it.
+        return Err(register.unplaced(&name).map_or_else(
+            || format!("{name} is not an author this corpus names"),
+            |named| {
+                let shown: Vec<&str> = named.works.iter().take(3).map(String::as_str).collect();
+                let more = named.works.len() - shown.len();
+                let rest = if more == 0 {
+                    String::new()
+                } else {
+                    format!(" and {more} more")
+                };
+                let records = if named.works.len() == 1 {
+                    "which records no sefer it comments on"
+                } else {
+                    "none of which records a sefer it comments on"
+                };
+                format!(
+                    "{} is named as an author here, on {}{rest}, {records}: the register \
+                     has no place for this name and does not work one out",
+                    named.name,
+                    shown.join(", "),
+                )
+            },
+        ));
+    };
     // Shaped here rather than serialized straight off the struct, because a
     // program reading `"era": "RI"` would have to know Sefaria's codes — the same
     // argument `facets::era_label` makes for the panel's rows.
@@ -1207,6 +1236,8 @@ fn commentators(server: &Server, args: &Value) -> Result<Value, String> {
             "commentators": shown,
             // Every commentary in the corpus with no author: in no row at all.
             "anonymous": register.anonymous(),
+            // Names on the shelf with no sefer recorded that they comment on.
+            "named_with_no_place": register.unplaced_count(),
         }));
     }
     let on = text_arg(args, "on").map_err(|_| {

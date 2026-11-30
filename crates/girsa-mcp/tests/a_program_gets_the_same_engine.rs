@@ -417,6 +417,55 @@ fn the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_c
 }
 
 #[test]
+fn a_name_with_no_place_recorded_is_said_to_be_named_and_is_given_no_place() {
+    // The register is of commentators by the sefer each is on. A name the
+    // shelf files works under, none of which says what it comments on, has no
+    // entry — and *the corpus does not name him* is not what is true of him.
+    let mut server = server_or_skip!();
+    handshake(&mut server);
+    // The author of the Shulchan Arukh, as the fixture's own catalogue spells
+    // him: four works on the shelf, and no base text declared on any.
+    let catalogue = std::fs::read_to_string(shelf().root().join("works/index.jsonl"))
+        .expect("the fixture's catalogue");
+    let author = catalogue
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|work| work["slug"] == json!("shulchan-arukh/orach-chayim"))
+        .and_then(|work| work["author"].as_str().map(str::to_string))
+        .expect("an author on the Shulchan Arukh");
+
+    let answered = tool(&mut server, "commentator", json!({"name": author}));
+    let said = answered["refused"].as_str().unwrap_or_default();
+    assert!(
+        !said.contains("not an author"),
+        "the shelf files four works under this name: {answered}"
+    );
+    assert!(said.contains("named as an author"), "{answered}");
+    assert!(said.contains("no place"), "{answered}");
+    // It says which works name him, so the sentence can be checked.
+    assert!(said.contains("shulchan-arukh/orach-chayim"), "{answered}");
+    // And no place is made up for him: there is no profile, and so no `on`.
+    assert!(answered.get("on").is_none(), "{answered}");
+
+    // A name nobody wrote anything under is still the other sentence.
+    let never = tool(&mut server, "commentator", json!({"name": "Nobody At All"}));
+    assert!(
+        never["refused"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("not an author"),
+        "{never}"
+    );
+
+    // The whole register does not list him, and says how many names it left
+    // out for that reason: the authors of the Shulchan Arukh and of the Tur.
+    let all = tool(&mut server, "commentators", json!({"limit": 50}));
+    let rows = all["commentators"].as_array().expect("commentators");
+    assert!(rows.iter().all(|row| row["name"] != json!(author)), "{all}");
+    assert_eq!(all["named_with_no_place"], json!(2), "{all}");
+}
+
+#[test]
 fn who_is_written_on_a_line_joins_the_graph_to_the_register() {
     // #46's third item as a program reads it: an anchor in, people out. The
     // graph says which classes have a unit here; the register says who they are.

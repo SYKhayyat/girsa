@@ -111,6 +111,7 @@ that is known by running it and not by reading the tree.
 | One request for a chain answers every sefer in it | `crates/girsa-app/src/link_words.rs` — `out.extend(in_sefer(…))` | `one_request_for_a_walk_says_what_a_request_for_each_sefer_says` |
 | A commentator on two seforim shows both places | `crates/girsa-corpus/src/commentator.rs` — `if !on.contains(base) {` | `one_name_on_two_seforim_is_one_entry_that_shows_both_places` |
 | One commentator spelled two ways is one entry | `crates/girsa-corpus/src/commentator.rs` — `.then(\|\| girsa_hebrew::normalize(written))` | `the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_comments` |
+| A name with no place recorded is named, and is not unknown | `crates/girsa-corpus/src/commentator.rs` — `.filter(\|(key, _)\| !index.contains_key(key))` | `a_name_with_no_place_recorded_is_named_and_is_given_no_place` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

@@ -439,6 +439,69 @@ fn a_base_text_author_is_not_a_commentator_and_an_unattributed_commentary_is_cou
 }
 
 #[test]
+fn a_name_with_no_place_recorded_is_named_and_is_given_no_place() {
+    let works = vec![
+        // His title says where he stands and the catalogue never declared it.
+        // The place is not read off the title.
+        commentary(
+            "ran-on-nedarim",
+            "Ran on Nedarim",
+            "Ran on Nedarim",
+            "Ran",
+            &[],
+        ),
+        // The author of a base text, twice: from here the two cases read alike.
+        base("shulchan-arukh/orach-chayim", "Karo"),
+        base("shulchan-arukh/yoreh-deah", "Karo"),
+        // A man with a place, who also wrote something that declares none.
+        commentary(
+            "rambam-on-mishnah-berakhot",
+            "Rambam on Mishnah Berakhot",
+            "Rambam on Mishnah Berakhot",
+            "Rambam",
+            &["mishnah/berakhot"],
+        ),
+        base("mishneh-torah", "Rambam"),
+    ];
+    let register = Register::of(&works);
+
+    // No entry, and nobody in the register stands on a place the catalogue did
+    // not write down: the one place there is, is the one that was declared.
+    assert!(register.find("Ran").is_none());
+    let places: Vec<&str> = register
+        .people()
+        .iter()
+        .flat_map(|person| person.on.iter().map(String::as_str))
+        .collect();
+    assert_eq!(places, ["mishnah/berakhot"], "a place was worked out");
+
+    // But he is named, and the register says so, with the works that name him.
+    let ran = register
+        .unplaced("Ran")
+        .expect("a name on the shelf is not an unknown name");
+    assert_eq!(ran.name, "Ran");
+    assert_eq!(ran.works, ["ran-on-nedarim"]);
+    let karo = register
+        .unplaced("Karo")
+        .expect("the author of a base text");
+    assert_eq!(
+        karo.works,
+        ["shulchan-arukh/orach-chayim", "shulchan-arukh/yoreh-deah"]
+    );
+    assert_eq!(register.unplaced_count(), 2);
+
+    // A name nobody wrote under is neither, and that is still tellable.
+    assert!(register.find("Nobody").is_none());
+    assert!(register.unplaced("Nobody").is_none());
+
+    // And a man who has a place is in the register through it, once: the sefer
+    // of his that declares none does not make him a second answer.
+    let rambam = register.find("Rambam").expect("the Rambam has a place");
+    assert_eq!(rambam.on, ["mishnah/berakhot"]);
+    assert!(register.unplaced("Rambam").is_none());
+}
+
+#[test]
 fn the_real_catalogue_answers_the_two_acceptance_questions() {
     // The acceptance: *given "Rashi" → entity with era, corpus coverage,
     // canonical names, attribution*; *given a base sefer → the commentators on

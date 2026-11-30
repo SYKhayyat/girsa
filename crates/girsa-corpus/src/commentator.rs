@@ -30,6 +30,12 @@
 //! names, so a mefaresh whose work was catalogued anonymously has no entry, and
 //! 990 works in this corpus carry no `author` at all. An absence is counted where
 //! it happens ([`Register::anonymous`]) rather than hidden in an empty row.
+//!
+//! And a place is never worked out. A name the corpus files works under, none of
+//! which declares what it is a commentary on, has no entry, because an entry is a
+//! man and the seforim he is on. He is not unknown either: [`Register::unplaced`]
+//! says he is named and that no place is recorded, which is a different answer
+//! from *the corpus does not name him* and from *he comments on nothing*.
 
 use std::collections::BTreeMap;
 
@@ -145,6 +151,25 @@ impl Commentator {
     }
 }
 
+/// A name the corpus files works under, with no sefer recorded that any of them
+/// comments on.
+///
+/// Not a claim that he comments on nothing, and not a claim that he is a
+/// commentator: the author of a base text and the author of a commentary whose
+/// base the catalogue never declared read the same from here. What is certain is
+/// that the name is on the shelf and that the register has no place to give it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Unplaced {
+    /// The normalized name, the same key an entry would have had.
+    pub key: String,
+    /// The most frequent spelling, as [`Commentator::name`] is.
+    pub name: String,
+    /// The other spellings of the same normalized name.
+    pub also_called: Vec<String>,
+    /// The works filed under the name, in the order a shelf holds them.
+    pub works: Vec<String>,
+}
+
 /// The authors the corpus names, grouped.
 #[derive(Debug, Clone, Default)]
 pub struct Register {
@@ -167,6 +192,12 @@ pub struct Register {
     /// the second one would be wrong.
     anonymous: usize,
     anonymous_on: BTreeMap<String, usize>,
+    /// The names with works and no entry, by normalized name.
+    ///
+    /// Kept because without it a name the shelf carries and a name nobody ever
+    /// wrote are the same `None` from [`Register::find`], and every caller then
+    /// says the second of a man who is the first.
+    unplaced: BTreeMap<String, Unplaced>,
 }
 
 impl Register {
@@ -177,6 +208,11 @@ impl Register {
     /// claim comments on nothing. A person who wrote both appears through the
     /// commentary — the Rambam's פירוש המשנה is a work, and the Mishneh Torah is
     /// not a commentary on anything.
+    ///
+    /// A name that appears **only** on works declaring no base is remembered as
+    /// [`Unplaced`] and given no entry. Its place is not read off a title that
+    /// says `X on Y`: the catalogue did not declare it, and a place worked out
+    /// here would be listed beside the ones it did.
     #[must_use]
     pub fn of(works: &[Work]) -> Self {
         struct Building {
@@ -188,8 +224,16 @@ impl Register {
         let mut by_key: BTreeMap<String, Building> = BTreeMap::new();
         let mut anonymous = 0;
         let mut anonymous_on: BTreeMap<String, usize> = BTreeMap::new();
+        // Spellings and works of every name on a work that declares no base.
+        let mut no_base: BTreeMap<String, (BTreeMap<String, usize>, Vec<String>)> = BTreeMap::new();
         for work in works {
             if work.commentary_on.is_empty() {
+                if let Some(key) = key_of(work) {
+                    let written = work.author.as_deref().map(str::trim).unwrap_or_default();
+                    let (spelled, filed) = no_base.entry(key).or_default();
+                    *spelled.entry(written.to_string()).or_default() += 1;
+                    filed.push(work.slug.clone());
+                }
                 continue;
             }
             let written_name = work.author.as_deref().map(str::trim).unwrap_or_default();
@@ -260,13 +304,48 @@ impl Register {
             });
         }
 
+        // Only the names with no entry: a man who has a place is in the register
+        // through it, and his other works are not a second answer about him.
+        let unplaced = no_base
+            .into_iter()
+            .filter(|(key, _)| !index.contains_key(key))
+            .map(|(key, (spelled, works))| {
+                let (name, also_called) = spellings(&spelled);
+                let named = Unplaced {
+                    key: key.clone(),
+                    name,
+                    also_called,
+                    works,
+                };
+                (key, named)
+            })
+            .collect();
+
         Self {
             people,
             by_key: index,
             by_work,
             anonymous,
             anonymous_on,
+            unplaced,
         }
+    }
+
+    /// A name the corpus files works under and records no place for.
+    ///
+    /// Asked the way [`Register::find`] is, by any spelling. `Some` means the
+    /// name is on the shelf and no sefer is recorded that anything under it
+    /// comments on; `None` together with a `None` from `find` means the corpus
+    /// does not name this person at all. Somebody with an entry is never here.
+    #[must_use]
+    pub fn unplaced(&self, name: &str) -> Option<&Unplaced> {
+        self.unplaced.get(&girsa_hebrew::normalize(name))
+    }
+
+    /// How many names are on the shelf with no place recorded, and so in no row.
+    #[must_use]
+    pub fn unplaced_count(&self) -> usize {
+        self.unplaced.len()
     }
 
     /// The people, in key order.

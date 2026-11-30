@@ -740,6 +740,19 @@
       },
       "crate": "girsa-mcp",
       "why": "#46: the fixture, like the catalogue, spells one man two ways, once on each sefer he is on. Filed by the spelling as written he is two entries with one place each, and each of them looks complete. Held over the wire because that is where the two spellings meet a shelf."
+    },
+    {
+      "name": "A name with no place recorded is named, and is not unknown",
+      "source": "crates/girsa-corpus/src/commentator.rs",
+      "find": "            .filter(|(key, _)| !index.contains_key(key))",
+      "replace": "            .filter(|(key, _)| index.contains_key(key))",
+      "test": {
+        "file": "crates/girsa-corpus/tests/the_commentators_are_a_register.rs",
+        "fn": "a_name_with_no_place_recorded_is_named_and_is_given_no_place",
+        "keyword": "a name on the shelf is not an unknown name"
+      },
+      "crate": "girsa-corpus",
+      "why": "#46: an author on works that declare no base text has no entry, and without this table he is the same `None` as a name nobody wrote under. Every caller then says the corpus does not name a man it files four works under, which is the one sentence about him that is false."
     }
   ],
   "uncovered": [

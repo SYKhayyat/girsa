@@ -228,7 +228,13 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   answers everybody in that order, each row carrying the base seforim that person
   comments on, a stretch at a time (`limit`, `from`, as `concordance` does) with
   the unnamed commentaries counted. Until then the ordering existed and no
-  surface could ask for it. **Still open**: the timeline as a window surface, and
+  surface could ask for it. **A name with no place is said to have none**: an
+  author on works that declare no base text has no entry, and `commentator` used
+  to say of him that the corpus does not name him. `Register::unplaced` keeps
+  such names, the refusal says he is named and on which works, the whole list
+  counts them (`named_with_no_place`), and no place is read off an `X on Y`
+  title. A man who has an entry still does not list his works that declare no
+  base, and a work with neither an author nor a base is counted nowhere. **Still open**: the timeline as a window surface, and
   the map, which needs places the corpus does not carry. **Not verified**: the
   size of an answer on a real catalogue, there being none on the machine it was
   written on.
