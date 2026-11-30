@@ -8,13 +8,21 @@
 //! # What a row says, and what it leaves blank
 //!
 //! One row per work, in the order the works were given, with the columns in
-//! [`COLUMNS`]. Every value is the catalogue's own. A work that states no
-//! author, edition or licence has an **empty field** there: a blank is something
-//! a reader can act on, and a licence filled in by this module would be a claim
-//! nobody made (spec.md §13).
+//! [`COLUMNS`]. Every value but one is the catalogue's own. A work that states
+//! no author, edition or licence has an **empty field** there: a blank is
+//! something a reader can act on, and a licence filled in by this module would
+//! be a claim nobody made (spec.md §13).
 //!
 //! `file` is where the text was read from, as the catalogue recorded it, so two
 //! rows that look like one sefer can be told apart by where each came from.
+//!
+//! # `shelf` is the one the catalogue does not know
+//!
+//! `category` is where the corpus the sefer came from files it, in that
+//! corpus's words. `shelf` is where it stands in the reader's bookcase, which
+//! is the shipped taxonomy with their own moves and renames on top. Only the
+//! caller holds that, so the caller hands it in with each work: the shelves
+//! from the top of the bookcase down to the sefer's own.
 //!
 //! # Down a pipe, or into a file
 //!
@@ -28,13 +36,14 @@ use crate::csv;
 use crate::work::Work;
 
 /// The header, in the order [`row`] fills it.
-pub const COLUMNS: [&str; 12] = [
+pub const COLUMNS: [&str; 13] = [
     "id",
     "title",
     "english_title",
     "author",
     "era",
     "date",
+    "shelf",
     "category",
     "source",
     "edition",
@@ -43,12 +52,14 @@ pub const COLUMNS: [&str; 12] = [
     "file",
 ];
 
-/// What stands between the levels of a category path in one field.
-const BETWEEN_CATEGORIES: &str = " / ";
+/// What stands between the levels of a path in one field.
+const BETWEEN_LEVELS: &str = " / ";
 
 /// One work as the fields of its row, in the order of [`COLUMNS`].
+///
+/// `shelf` is the shelves it stands under, outermost first.
 #[must_use]
-pub fn row(work: &Work) -> [String; 12] {
+pub fn row(work: &Work, shelf: &[String]) -> [String; 13] {
     let said = |field: &Option<String>| field.clone().unwrap_or_default();
     let version = work.version.as_ref();
     [
@@ -58,7 +69,8 @@ pub fn row(work: &Work) -> [String; 12] {
         said(&work.author),
         said(&work.era),
         said(&work.comp_date),
-        work.categories.join(BETWEEN_CATEGORIES),
+        shelf.join(BETWEEN_LEVELS),
+        work.categories.join(BETWEEN_LEVELS),
         work.source.as_str().to_string(),
         version.map(|v| v.edition.clone()).unwrap_or_default(),
         version
@@ -71,13 +83,14 @@ pub fn row(work: &Work) -> [String; 12] {
 
 /// The header and one line per work, each ended by a newline.
 ///
+/// Each work comes with the shelves it stands under, outermost first.
 /// [`csv::fields`] reads every line back as [`COLUMNS`]`.len()` fields.
 #[must_use]
-pub fn csv<'a>(works: impl IntoIterator<Item = &'a Work>) -> String {
+pub fn csv<'a>(works: impl IntoIterator<Item = (&'a Work, Vec<String>)>) -> String {
     let mut out = csv::line(&COLUMNS);
     out.push('\n');
-    for work in works {
-        out.push_str(&csv::line(&row(work)));
+    for (work, shelf) in works {
+        out.push_str(&csv::line(&row(work, &shelf)));
         out.push('\n');
     }
     out
@@ -92,7 +105,7 @@ pub const MARK: &str = "\u{feff}";
 /// [`csv`] as the contents of a file a spreadsheet opens: [`MARK`], then the
 /// same lines.
 #[must_use]
-pub fn file<'a>(works: impl IntoIterator<Item = &'a Work>) -> String {
+pub fn file<'a>(works: impl IntoIterator<Item = (&'a Work, Vec<String>)>) -> String {
     let mut out = String::from(MARK);
     out.push_str(&csv(works));
     out
@@ -112,13 +125,17 @@ mod tests {
         COLUMNS.iter().position(|c| *c == name).expect("a column")
     }
 
+    fn on(shelves: &[&str]) -> Vec<String> {
+        shelves.iter().map(ToString::to_string).collect()
+    }
+
     #[test]
     fn a_title_with_a_comma_and_a_quote_in_it_is_still_one_field() {
         let sefer = work(
             r#"{"slug":"mine/notes","he_title":"Notes, \"second\" draft","en_title":"",
                 "categories":["Mine","Drafts"],"source":"mine","origin":"/home/me/notes, old.txt"}"#,
         );
-        let list = csv(std::iter::once(&sefer));
+        let list = csv([(&sefer, on(&["My own", "Drafts, old"]))]);
         let lines: Vec<&str> = list.lines().collect();
         assert_eq!(lines.len(), 2, "a header and the one sefer");
         assert_eq!(csv::fields(lines[0]), COLUMNS);
@@ -127,6 +144,7 @@ mod tests {
         assert_eq!(fields.len(), COLUMNS.len());
         assert_eq!(fields[column("id")], "mine/notes");
         assert_eq!(fields[column("title")], "Notes, \"second\" draft");
+        assert_eq!(fields[column("shelf")], "My own / Drafts, old");
         assert_eq!(fields[column("category")], "Mine / Drafts");
         assert_eq!(fields[column("source")], "mine");
         assert_eq!(fields[column("file")], "/home/me/notes, old.txt");
@@ -146,11 +164,12 @@ mod tests {
                            "license":"CC0"}}"#,
         );
 
-        let blank = row(&silent);
+        let blank = row(&silent, &[]);
         for name in [
             "author",
             "era",
             "date",
+            "shelf",
             "category",
             "edition",
             "provenance",
@@ -159,7 +178,9 @@ mod tests {
             assert_eq!(blank[column(name)], "", "{name} was not stated");
         }
 
-        let full = row(&stated);
+        let full = row(&stated, &on(&["Tanakh", "Torah"]));
+        assert_eq!(full[column("shelf")], "Tanakh / Torah");
+        assert_eq!(full[column("category")], "Tanakh");
         assert_eq!(full[column("author")], "Someone");
         assert_eq!(full[column("era")], "RI");
         assert_eq!(full[column("date")], "1105");
@@ -174,8 +195,8 @@ mod tests {
             r#"{"slug":"a","he_title":"A","en_title":"A","categories":[],
                 "source":"sefaria","origin":"a.json"}"#,
         );
-        let list = csv(std::iter::once(&sefer));
-        let for_a_file = file(std::iter::once(&sefer));
+        let list = csv([(&sefer, on(&["A shelf"]))]);
+        let for_a_file = file([(&sefer, on(&["A shelf"]))]);
 
         assert!(list.starts_with("id,"), "a pipe reads `id` first: {list}");
         assert_eq!(for_a_file.as_bytes()[..3], [0xEF, 0xBB, 0xBF]);
@@ -193,7 +214,7 @@ mod tests {
                 ))
             })
             .collect();
-        let list = csv(&works);
+        let list = csv(works.iter().map(|work| (work, Vec::new())));
         let ids: Vec<String> = list
             .lines()
             .skip(1)

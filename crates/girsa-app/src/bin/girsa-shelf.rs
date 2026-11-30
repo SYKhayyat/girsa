@@ -33,8 +33,9 @@ const USAGE: &str = "\
 usage: girsa-shelf [corpus] [personal] [command]
 
   show                     the shelf as a tree. The default
-  list [file]              every sefer as one line of CSV. Into a file, it is
-                           marked as UTF-8 so that Excel reads the Hebrew
+  list [file]              every sefer as one line of CSV, with the shelf it
+                           stands on. Into a file, it is marked as UTF-8 so
+                           that Excel reads the Hebrew
   add <file>               put a sefer of your own on it
   move <slug> <shelf>      stand a sefer somewhere else
   reset                    forget your arrangement
@@ -158,7 +159,8 @@ fn print(branch: &Branch, depth: usize) {
 /// file, so the bytes that arrive are not the bytes that were written. And a
 /// file is where the byte-order mark belongs, which a pipe must not carry.
 fn list(shelf: &Shelf, file: Option<&str>) -> std::process::ExitCode {
-    let works = shelf.works();
+    let works = shelf.standing();
+    let count = works.len();
     let Some(file) = file else {
         print!("{}", listing::csv(works));
         return std::process::ExitCode::SUCCESS;
@@ -167,10 +169,10 @@ fn list(shelf: &Shelf, file: Option<&str>) -> std::process::ExitCode {
         eprintln!("{file}: {e}");
         return std::process::ExitCode::FAILURE;
     }
-    let seforim = if works.len() == 1 {
+    let seforim = if count == 1 {
         "1 sefer".to_string()
     } else {
-        format!("{} seforim", works.len())
+        format!("{count} seforim")
     };
     println!("{seforim} listed in {file}");
     std::process::ExitCode::SUCCESS

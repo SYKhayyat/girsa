@@ -1067,6 +1067,23 @@ impl Shelf {
         on
     }
 
+    /// Every sefer with the shelves it stands under, outermost first, named as
+    /// [`Self::tree`] names them. In the order of [`Self::works`].
+    ///
+    /// A sefer whose shelf the tree does not hold comes with no shelves rather
+    /// than not at all.
+    #[must_use]
+    pub fn standing(&self) -> Vec<(&Work, Vec<String>)> {
+        let paths = taxonomy::titles_down_to(&self.tree());
+        self.works
+            .iter()
+            .map(|work| {
+                let key = taxonomy::shelf_key_of(work, &self.arrangement, &self.shipped);
+                (work, paths.get(&key).cloned().unwrap_or_default())
+            })
+            .collect()
+    }
+
     #[must_use]
     pub fn arrangement(&self) -> &Arrangement {
         &self.arrangement

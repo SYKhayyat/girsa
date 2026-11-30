@@ -175,10 +175,12 @@ list that stopped short prints the flag that goes on. Two words are refused by
 name, because a phrase is `find`'s question.
 
 `girsa-shelf list` writes the whole catalogue as CSV, one sefer per line, yours
-included: `id`, `title`, `english_title`, `author`, `era`, `date`, `category`,
-`source`, `edition`, `provenance`, `licence` and `file`. Every value is the
-catalogue's own, and a sefer that states no licence has an empty field there
-rather than a guess. Given a file, it writes the file itself and begins it with
+included: `id`, `title`, `english_title`, `author`, `era`, `date`, `shelf`,
+`category`, `source`, `edition`, `provenance`, `licence` and `file`. `shelf` is
+where the sefer stands in your bookcase, shelf by shelf from the top, so a sefer
+you moved is listed where you put it; `category` is where its corpus filed it.
+Every other value is the catalogue's own, and a sefer that states no licence has
+an empty field there rather than a guess. Given a file, it writes the file itself and begins it with
 a byte-order mark, which is what makes Excel read the Hebrew as UTF-8. With no
 file it prints the same lines with no mark, for a pipe. Do not redirect that
 into a file from Windows PowerShell, which re-encodes it on the way.

@@ -21,6 +21,10 @@
 //!   states a licence, and one states no edition at all, so a value in either
 //!   place would be one this tool made up (spec.md §13);
 //! * a sefer of the reader's own is on the list like any other;
+//! * `shelf` is where the bookcase stands each sefer, shelf by shelf from the
+//!   top, and a sefer the reader moved is listed where they put it. `category`
+//!   stays what the corpus said. The list had only `category`, so it could not
+//!   be checked against the window and did not know about a move;
 //! * given a file, it writes the file itself: the byte-order mark Excel needs
 //!   to read the Hebrew, then byte for byte what it prints without one. The
 //!   mark is in the file and never down the pipe.
@@ -31,6 +35,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use girsa_app::shelf::Shelf;
+use girsa_app::taxonomy::Branch;
 use girsa_corpus::{csv, listing};
 
 /// What `girsa-shelf <corpus> <personal> list` wrote to standard output.
@@ -135,6 +140,109 @@ fn a_title_with_a_comma_is_one_field_and_what_is_not_stated_is_blank() {
             row[column("id")]
         );
     }
+}
+
+/// Every sefer the bookcase shows, with the titles of the shelves above it.
+///
+/// The way the window gets there: down the tree, and on each shelf the seforim
+/// `works_on` says stand on it. The gathered-seforim child shares its parent's
+/// key and is not a level of its own.
+fn as_the_bookcase_draws_it(shelf: &Shelf) -> Vec<(String, Vec<String>)> {
+    fn walk(
+        shelf: &Shelf,
+        branch: &Branch,
+        above: &[String],
+        out: &mut Vec<(String, Vec<String>)>,
+    ) {
+        if branch.loose {
+            return;
+        }
+        let mut path = above.to_vec();
+        path.push(branch.title.clone());
+        for work in shelf.works_on(&branch.key) {
+            out.push((work.slug.clone(), path.clone()));
+        }
+        for child in &branch.children {
+            walk(shelf, child, &path, out);
+        }
+    }
+
+    let mut out = Vec::new();
+    for root in shelf.tree() {
+        walk(shelf, &root, &[], &mut out);
+    }
+    out
+}
+
+#[test]
+fn the_shelf_column_is_where_the_bookcase_stands_each_sefer() {
+    let fixture = girsa_fixture::shelf();
+    let shelf = Shelf::open(fixture.root(), fixture.personal()).expect("the shelf opens");
+    let drawn = as_the_bookcase_draws_it(&shelf);
+    assert_eq!(
+        drawn.len(),
+        shelf.works().len(),
+        "the bookcase shows every sefer once"
+    );
+    assert!(
+        drawn.iter().any(|(_, path)| path.len() > 1),
+        "some sefer stands on a shelf inside a shelf, or a path is never more than a name"
+    );
+
+    let rows = rows(&listed(fixture.root(), fixture.personal()));
+    for (slug, path) in &drawn {
+        let row = rows
+            .iter()
+            .find(|row| row[column("id")] == *slug)
+            .unwrap_or_else(|| panic!("{slug} is not on the list"));
+        assert_eq!(row[column("shelf")], path.join(" / "), "{slug}");
+    }
+}
+
+#[test]
+fn a_sefer_you_moved_is_listed_where_you_put_it_and_its_category_is_unchanged() {
+    const MOVED: &str = "bavli/berakhot";
+    const LEFT: &str = "genesis";
+
+    let fixture = girsa_fixture::shelf();
+    let scratch: PathBuf = std::env::temp_dir().join("girsa-shelf-list-moved");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let personal = scratch.join("personal");
+    std::fs::create_dir_all(&personal).expect("a personal layer");
+
+    let before = rows(&listed(fixture.root(), &personal));
+    let row_of = |rows: &[Vec<String>], id: &str| {
+        rows.iter()
+            .find(|row| row[column("id")] == id)
+            .unwrap_or_else(|| panic!("{id} is not on the list"))
+            .clone()
+    };
+    assert_ne!(row_of(&before, MOVED)[column("shelf")], "Lent out");
+
+    let moved = Command::new(env!("CARGO_BIN_EXE_girsa-shelf"))
+        .arg(fixture.root())
+        .arg(&personal)
+        .args(["move", MOVED, "Lent out"])
+        .output()
+        .expect("girsa-shelf runs");
+    assert!(
+        moved.status.success(),
+        "girsa-shelf move: {}",
+        String::from_utf8_lossy(&moved.stderr)
+    );
+
+    let after = rows(&listed(fixture.root(), &personal));
+    assert_eq!(row_of(&after, MOVED)[column("shelf")], "Lent out");
+    assert_eq!(
+        row_of(&after, MOVED)[column("category")],
+        row_of(&before, MOVED)[column("category")],
+        "where the corpus files it is not the reader's to change"
+    );
+    assert_eq!(
+        row_of(&after, LEFT),
+        row_of(&before, LEFT),
+        "a sefer nobody moved is where it was"
+    );
 }
 
 #[test]
