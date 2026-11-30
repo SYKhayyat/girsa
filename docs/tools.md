@@ -175,7 +175,7 @@ list that stopped short prints the flag that goes on. Two words are refused by
 name, because a phrase is `find`'s question.
 
 `girsa-shelf list` writes the whole catalogue as CSV, one sefer per line, yours
-included: `id`, `title`, `english_title`, `author`, `era`, `date`, `shelf`,
+included, in the order the bookcase is read from the top: `id`, `title`, `english_title`, `author`, `era`, `date`, `shelf`,
 `category`, `source`, `edition`, `provenance`, `licence` and `file`. `shelf` is
 where the sefer stands in your bookcase, shelf by shelf from the top, so a sefer
 you moved is listed where you put it; `category` is where its corpus filed it.

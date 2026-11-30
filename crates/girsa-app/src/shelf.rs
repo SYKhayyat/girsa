@@ -1052,6 +1052,12 @@ impl Shelf {
             .iter()
             .filter(|w| taxonomy::shelf_key_of(w, &self.arrangement, &self.shipped) == key)
             .collect();
+        self.in_printed_order(key, &mut on);
+        on
+    }
+
+    /// Put the seforim standing on one shelf in the order that shelf shows them.
+    fn in_printed_order(&self, key: &str, on: &mut [&Work]) {
         let placed = |slug: &str| {
             self.arrangement
                 .order
@@ -1064,24 +1070,63 @@ impl Shelf {
                 .cmp(&placed(&b.slug))
                 .then_with(|| Work::by_order(a, b))
         });
-        on
     }
 
     /// Every sefer with the shelves it stands under, outermost first, named as
-    /// [`Self::tree`] names them. In the order of [`Self::works`].
+    /// [`Self::tree`] names them.
     ///
-    /// A sefer whose shelf the tree does not hold comes with no shelves rather
-    /// than not at all.
+    /// **In the order the bookcase is read**: down the tree, and on each shelf
+    /// its own seforim, in the order [`Self::works_on`] gives them, before the
+    /// shelves under it. The catalogue's order is the order of a file; this is
+    /// the order a reader walks.
+    ///
+    /// Read off the tree and not worked out beside it, so a shelf in a
+    /// hand-edited loop is at the top here because it is at the top there. A
+    /// sefer whose shelf the tree does not hold comes last, with no shelves,
+    /// rather than not at all.
     #[must_use]
     pub fn standing(&self) -> Vec<(&Work, Vec<String>)> {
-        let paths = taxonomy::titles_down_to(&self.tree());
-        self.works
-            .iter()
-            .map(|work| {
-                let key = taxonomy::shelf_key_of(work, &self.arrangement, &self.shipped);
-                (work, paths.get(&key).cloned().unwrap_or_default())
-            })
-            .collect()
+        let mut on: BTreeMap<String, Vec<&Work>> = BTreeMap::new();
+        for work in &self.works {
+            on.entry(taxonomy::shelf_key_of(
+                work,
+                &self.arrangement,
+                &self.shipped,
+            ))
+            .or_default()
+            .push(work);
+        }
+        let mut out = Vec::with_capacity(self.works.len());
+        for root in &self.tree() {
+            self.stand(root, &[], &mut on, &mut out);
+        }
+        out.extend(on.into_values().flatten().map(|work| (work, Vec::new())));
+        out
+    }
+
+    /// One shelf of [`Self::standing`]: its seforim, then the shelves under it.
+    ///
+    /// The gathered-seforim child is not a level. Its key is its parent's, and
+    /// the seforim in it stand on the parent, which has already listed them.
+    fn stand<'a>(
+        &'a self,
+        branch: &Branch,
+        above: &[String],
+        on: &mut BTreeMap<String, Vec<&'a Work>>,
+        out: &mut Vec<(&'a Work, Vec<String>)>,
+    ) {
+        if branch.loose {
+            return;
+        }
+        let mut path = above.to_vec();
+        path.push(branch.title.clone());
+        if let Some(mut here) = on.remove(&branch.key) {
+            self.in_printed_order(&branch.key, &mut here);
+            out.extend(here.into_iter().map(|work| (work, path.clone())));
+        }
+        for child in &branch.children {
+            self.stand(child, &path, on, out);
+        }
     }
 
     #[must_use]

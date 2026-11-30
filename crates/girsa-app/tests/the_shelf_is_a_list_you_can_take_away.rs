@@ -14,7 +14,10 @@
 //! The real binary, over the fixture shelf:
 //!
 //! * the first line is the header and every sefer the shelf holds is one row
-//!   after it, in the shelf's own order — so a missing row is a missing sefer;
+//!   after it — so a missing row is a missing sefer;
+//! * the rows are in the order the bookcase is read, top to bottom, and not
+//!   in the order of the catalogue file, so the list can be read against the
+//!   window and Genesis is not wherever the importer happened to write it;
 //! * a title with a comma in it (`Shulchan Arukh, Orach Chayim`) is one field,
 //!   which is the whole difficulty of the format;
 //! * what the catalogue does not state is blank. No work on the fixture shelf
@@ -86,9 +89,14 @@ fn every_sefer_on_the_shelf_is_one_row_and_nothing_else_is_printed() {
         "one row per sefer and no tree under them"
     );
 
-    for (row, work) in rows.iter().zip(works) {
+    for work in works {
+        let mut of_this: Vec<&Vec<String>> = rows
+            .iter()
+            .filter(|row| row[column("id")] == work.slug)
+            .collect();
+        assert_eq!(of_this.len(), 1, "{} is on the list once", work.slug);
+        let row = of_this.remove(0);
         assert_eq!(row.len(), listing::COLUMNS.len(), "{}: {row:?}", work.slug);
-        assert_eq!(row[column("id")], work.slug);
         assert_eq!(row[column("title")], work.he_title);
         assert_eq!(row[column("english_title")], work.en_title);
         assert_eq!(
@@ -174,29 +182,50 @@ fn as_the_bookcase_draws_it(shelf: &Shelf) -> Vec<(String, Vec<String>)> {
     out
 }
 
+/// Each row's sefer and shelf, in the order the rows came.
+fn placed(rows: &[Vec<String>]) -> Vec<(String, String)> {
+    rows.iter()
+        .map(|row| (row[column("id")].clone(), row[column("shelf")].clone()))
+        .collect()
+}
+
+/// The same pairs, as the bookcase has them.
+fn drawn(shelf: &Shelf) -> Vec<(String, String)> {
+    as_the_bookcase_draws_it(shelf)
+        .into_iter()
+        .map(|(slug, path)| (slug, path.join(" / ")))
+        .collect()
+}
+
 #[test]
-fn the_shelf_column_is_where_the_bookcase_stands_each_sefer() {
+fn the_rows_are_the_bookcase_read_top_to_bottom_each_with_its_shelf() {
     let fixture = girsa_fixture::shelf();
     let shelf = Shelf::open(fixture.root(), fixture.personal()).expect("the shelf opens");
-    let drawn = as_the_bookcase_draws_it(&shelf);
+    let bookcase = as_the_bookcase_draws_it(&shelf);
     assert_eq!(
-        drawn.len(),
+        bookcase.len(),
         shelf.works().len(),
         "the bookcase shows every sefer once"
     );
     assert!(
-        drawn.iter().any(|(_, path)| path.len() > 1),
+        bookcase.iter().any(|(_, path)| path.len() > 1),
         "some sefer stands on a shelf inside a shelf, or a path is never more than a name"
+    );
+    // Or the order below would be the catalogue's by coincidence, and a list
+    // that never left the order of the file would pass.
+    let in_the_file: Vec<&str> = shelf.works().iter().map(|w| w.slug.as_str()).collect();
+    let on_the_shelf: Vec<&str> = bookcase.iter().map(|(slug, _)| slug.as_str()).collect();
+    assert_ne!(
+        in_the_file, on_the_shelf,
+        "the fixture's catalogue is not in bookcase order"
     );
 
     let rows = rows(&listed(fixture.root(), fixture.personal()));
-    for (slug, path) in &drawn {
-        let row = rows
-            .iter()
-            .find(|row| row[column("id")] == *slug)
-            .unwrap_or_else(|| panic!("{slug} is not on the list"));
-        assert_eq!(row[column("shelf")], path.join(" / "), "{slug}");
-    }
+    assert_eq!(
+        placed(&rows),
+        drawn(&shelf),
+        "sefer by sefer, in the order and on the shelf the bookcase has it"
+    );
 }
 
 #[test]
@@ -242,6 +271,55 @@ fn a_sefer_you_moved_is_listed_where_you_put_it_and_its_category_is_unchanged() 
         row_of(&after, LEFT),
         row_of(&before, LEFT),
         "a sefer nobody moved is where it was"
+    );
+
+    // And the row itself went with it: the list is still the bookcase read
+    // top to bottom, with a shelf in it that the reader made.
+    let shelf = Shelf::open(fixture.root(), &personal).expect("the shelf opens");
+    assert_eq!(placed(&after), drawn(&shelf));
+    assert_ne!(
+        placed(&after)
+            .iter()
+            .map(|(id, _)| id.as_str())
+            .collect::<Vec<_>>(),
+        placed(&before)
+            .iter()
+            .map(|(id, _)| id.as_str())
+            .collect::<Vec<_>>(),
+        "moving a sefer to a new shelf moves its row"
+    );
+}
+
+#[test]
+fn a_loop_in_a_hand_edited_shelf_does_not_take_a_row_off_the_list() {
+    let fixture = girsa_fixture::shelf();
+    let scratch: PathBuf = std::env::temp_dir().join("girsa-shelf-list-loop");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let personal = scratch.join("personal");
+    std::fs::create_dir_all(&personal).expect("a personal layer");
+    // `put_shelf` refuses this; a text editor does not.
+    std::fs::write(
+        personal.join("shelf.json"),
+        r#"{"works":{"genesis":"A"},"shelves":{"A":"B","B":"A"}}"#,
+    )
+    .expect("an arrangement with a loop in it");
+
+    let shelf = Shelf::open(fixture.root(), &personal).expect("the shelf opens");
+    let rows = rows(&listed(fixture.root(), &personal));
+    assert_eq!(
+        rows.len(),
+        shelf.works().len(),
+        "every sefer is still a row"
+    );
+    assert_eq!(placed(&rows), drawn(&shelf));
+    let genesis = rows
+        .iter()
+        .find(|row| row[column("id")] == "genesis")
+        .expect("the sefer on the looped shelf is on the list");
+    assert!(
+        genesis[column("shelf")].contains('A'),
+        "and it says which shelf: {:?}",
+        genesis[column("shelf")]
     );
 }
 

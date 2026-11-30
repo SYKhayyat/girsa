@@ -344,7 +344,8 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   corpus personal list` writes one line of CSV per sefer, the reader's own
   included, from `girsa_corpus::listing`. A field the catalogue does not state
   is blank. `shelf` is where the bookcase stands the sefer, read off the same
-  tree the window draws (`Shelf::standing`), so a move shows in the list. `list <file>` writes the file itself, with a byte-order mark in
+  tree the window draws (`Shelf::standing`), so a move shows in the list, and
+  the rows are in the order that tree is read, not the order of the index. `list <file>` writes the file itself, with a byte-order mark in
   front so that Excel reads the Hebrew; with no file the same lines go down
   the pipe unmarked. Held by `the_shelf_is_a_list_you_can_take_away.rs`, which
   runs the binary over the fixture shelf. **Not verified**: it has not run on

@@ -215,36 +215,6 @@ pub fn tree(works: &[Work], arrangement: &Arrangement, shipped: &Shipped) -> Vec
     out
 }
 
-/// Each shelf's titles from the top of the bookcase down to it, by key.
-///
-/// Read off the tree and not worked out beside it, so that a shelf's path is
-/// the one the bookcase draws: the reader's moves and renames are in it, and a
-/// shelf in a hand-edited loop is at the top here because it is at the top
-/// there.
-///
-/// The gathered-seforim child is not a level. Its key is its parent's, and the
-/// seforim in it stand on the parent.
-#[must_use]
-pub fn titles_down_to(tree: &[Branch]) -> BTreeMap<String, Vec<String>> {
-    fn walk(branch: &Branch, above: &[String], out: &mut BTreeMap<String, Vec<String>>) {
-        if branch.loose {
-            return;
-        }
-        let mut path = above.to_vec();
-        path.push(branch.title.clone());
-        for child in &branch.children {
-            walk(child, &path, out);
-        }
-        out.insert(branch.key.clone(), path);
-    }
-
-    let mut out = BTreeMap::new();
-    for root in tree {
-        walk(root, &[], &mut out);
-    }
-    out
-}
-
 /// Where two shelves sit relative to each other, once the reader has not said.
 ///
 /// # Complaint 1 came back wearing new clothes
