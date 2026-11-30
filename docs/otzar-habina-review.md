@@ -1000,6 +1000,15 @@ not a new mode.
 **Verdict — ALREADY (mechanism) / TAKE (abbreviation/volume cases) · S · P3.**
 Use the site's cases as a resolver regression list.
 
+**Taken.** `crates/girsa-search/tests/a_place_typed_into_the_box_opens_there.rs`
+holds them against the search bar's citation mode: the three lines quoted
+above, the three abbreviations with each gershayim character, numerals with
+their neighbours on the shelf, and both sides of a daf. Its lexicon is made by
+`girsa_corpus::lexicon::from_schemas` from the spellings Sefaria's index
+records list for the three works. All of them opened the right place with no
+change to the resolver. The volume case has no counterpart here: the Mishnah
+Berurah is one work.
+
 ### F9 · The question mode
 
 **Site.** A separate "שאלה בהלכה" mode detects a yes/no question, extracts
