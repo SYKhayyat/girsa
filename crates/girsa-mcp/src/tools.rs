@@ -249,20 +249,29 @@ pub fn catalogue(writable: bool) -> Value {
         },
         {
             "name": "commentators",
-            "title": "Who comments on this sefer",
+            "title": "Who comments on this sefer, or the whole register",
             "description": "\
     The people the corpus names as commentators on one base text, asked by slug. \
     Ordered by time — years first, then the era, and undated last, because an era \
     is a century and a list that placed an undated mefaresh in the middle of a \
     chronology would be asserting a date nobody wrote down. `anonymous` counts the \
     commentaries on this sefer with no author, which are in the corpus and in no \
-    row here.",
+    row here. With `on` left out the answer is the whole register in that same \
+    order, and each row carries `on`, the base seforim that person comments on. \
+    The whole register is long, so it is a stretch of the list: `total` is \
+    everybody, `shown` is how many are in `commentators`, `from` says how many \
+    come before them, and asking again with `from` set to `from + shown` gives the \
+    next stretch. `anonymous` is then every commentary in the corpus with no \
+    author.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "on": {"type": "string", "description": "A base work slug, e.g. bavli/berakhot."}
-                },
-                "required": ["on"]
+                    "on": {"type": "string", "description": "A base work slug, e.g. bavli/berakhot. Leave it out for the whole register."},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": max_limit(),
+                              "description": "How many people to list from the whole register. One sefer's list is never cut."},
+                    "from": {"type": "integer", "minimum": 0,
+                             "description": "How many people of the whole register, in its order, to step over first. Zero is the start."}
+                }
             }
         },
         {
@@ -1160,9 +1169,50 @@ fn commentator(server: &Server, args: &Value) -> Result<Value, String> {
 }
 
 fn commentators(server: &Server, args: &Value) -> Result<Value, String> {
-    let on = text_arg(args, "on")?;
     let register = register(server);
     let people = register.chronological();
+    let row = |person: &girsa_corpus::commentator::Commentator| {
+        json!({
+            "name": person.name,
+            "also_called": person.also_called,
+            "en_name": person.en_name,
+            "era": person.era_spoken(),
+            "years": person.written(),
+            "works": person.works.len(),
+            "doubted": person.is_doubted(),
+        })
+    };
+    // Left out is a question about everybody. There and naming nothing is a
+    // caller's mistake, and answering it with the whole register would read as
+    // *these are the people on the sefer you asked about*.
+    if args.get("on").is_none_or(Value::is_null) {
+        let from = args
+            .get("from")
+            .and_then(Value::as_u64)
+            .map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX));
+        let shown: Vec<Value> = people
+            .iter()
+            .skip(from)
+            .take(limit_of(args))
+            .map(|person| {
+                let mut row = row(person);
+                row["on"] = json!(person.on);
+                row
+            })
+            .collect();
+        return Ok(json!({
+            "total": people.len(),
+            "from": from,
+            "shown": shown.len(),
+            "commentators": shown,
+            // Every commentary in the corpus with no author: in no row at all.
+            "anonymous": register.anonymous(),
+        }));
+    }
+    let on = text_arg(args, "on").map_err(|_| {
+        "`on` names no sefer: give a base work slug, or leave it out for the whole register"
+            .to_string()
+    })?;
     let here: Vec<&girsa_corpus::commentator::Commentator> = people
         .into_iter()
         .filter(|person| person.on.iter().any(|base| base == &on))
@@ -1177,15 +1227,7 @@ fn commentators(server: &Server, args: &Value) -> Result<Value, String> {
     Ok(json!({
         "on": on,
         "total": here.len(),
-        "commentators": here.iter().map(|person| json!({
-            "name": person.name,
-            "also_called": person.also_called,
-            "en_name": person.en_name,
-            "era": person.era_spoken(),
-            "years": person.written(),
-            "works": person.works.len(),
-            "doubted": person.is_doubted(),
-        })).collect::<Vec<Value>>(),
+        "commentators": here.iter().map(|person| row(person)).collect::<Vec<Value>>(),
         // Commentaries on this sefer with no author: in the corpus, and not in a
         // row here. A count of zero means every one of them is named.
         "anonymous": register.anonymous_on(&on),

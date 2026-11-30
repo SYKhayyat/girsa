@@ -224,6 +224,14 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   attribution is a field with the qualifier as written, and ordering is year → era
   → name with the undated last. Per-anchor (*who is on Berakhot 2a*, with a person
   per class) and the timeline surface are filed (comtai #10, #11).
+  **The whole register is one list**: MCP `commentators` with `on` left out
+  answers everybody in that order, each row carrying the base seforim that person
+  comments on, a stretch at a time (`limit`, `from`, as `concordance` does) with
+  the unnamed commentaries counted. Until then the ordering existed and no
+  surface could ask for it. **Still open**: the timeline as a window surface, and
+  the map, which needs places the corpus does not carry. **Not verified**: the
+  size of an answer on a real catalogue, there being none on the machine it was
+  written on.
 - [x] #68 the command layer was one 6,914-line file with `api.ts` as its twin.
   **Landed** as twenty-two domain modules under `app/src-tauri/src/commands/` plus
   `state.rs`, one domain per commit, pure movement, `node tools/commands.mjs` green

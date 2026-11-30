@@ -283,6 +283,126 @@ fn who_comments_on_a_sefer_says_how_many_are_unnamed() {
 }
 
 #[test]
+fn the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_comments() {
+    // #46's last acceptance line as a program reads it: *a flat chronological
+    // ordering*. Asked with no sefer, the answer is everybody the corpus names
+    // as a commentator, and each row says which seforim that person is on.
+    let mut server = server_or_skip!();
+    handshake(&mut server);
+    let all = tool(&mut server, "commentators", json!({"limit": 50}));
+    assert!(all.get("refused").is_none(), "{all}");
+    let rows = all["commentators"]
+        .as_array()
+        .expect("commentators")
+        .clone();
+    assert!(rows.len() > 2, "{all}");
+    // The fixture's register fits in one answer, so the count is the list.
+    assert_eq!(all["total"], json!(rows.len()), "{all}");
+    assert_eq!(all["shown"], json!(rows.len()), "{all}");
+    assert_eq!(all["from"], json!(0), "{all}");
+
+    // Where each one comments is the same table the per-sefer question reads:
+    // the rows that say they are on Berakhot are the people that answer names,
+    // in the same order.
+    let on_berakhot = |row: &&Value| {
+        row["on"]
+            .as_array()
+            .is_some_and(|on| on.iter().any(|slug| slug == "bavli/berakhot"))
+    };
+    let read_off_the_register: Vec<Value> = rows
+        .iter()
+        .filter(on_berakhot)
+        .map(|row| row["name"].clone())
+        .collect();
+    let here = tool(&mut server, "commentators", json!({"on": "bavli/berakhot"}));
+    let asked_by_sefer: Vec<Value> = here["commentators"]
+        .as_array()
+        .expect("commentators on Berakhot")
+        .iter()
+        .map(|row| row["name"].clone())
+        .collect();
+    assert!(!asked_by_sefer.is_empty(), "{here}");
+    assert_eq!(read_off_the_register, asked_by_sefer, "{all}");
+    // One man on two seforim is one row that names both, not two rows.
+    let rashi: Vec<&Value> = rows
+        .iter()
+        .filter(|row| row["en_name"] == json!("Rashi"))
+        .collect();
+    assert_eq!(rashi.len(), 1, "{all}");
+    assert!(on_berakhot(&rashi[0]), "{}", rashi[0]);
+    assert!(
+        rashi[0]["on"].as_array().map_or(0, Vec::len) >= 2,
+        "{}",
+        rashi[0]
+    );
+
+    // The order is the register's and invents no date: those with years by the
+    // year they began, then those with only an era, then those with neither.
+    let standing = |row: &Value| {
+        if row["years"].is_string() {
+            0
+        } else if row["era"].is_string() {
+            1
+        } else {
+            2
+        }
+    };
+    let stood: Vec<i32> = rows.iter().map(standing).collect();
+    assert!(stood.windows(2).all(|pair| pair[0] <= pair[1]), "{stood:?}");
+    let began: Vec<i32> = rows
+        .iter()
+        .filter_map(|row| row["years"].as_str())
+        .map(|years| {
+            let first = years.split('–').next().unwrap_or_default();
+            first
+                .parse()
+                .unwrap_or_else(|_| panic!("not a year: {years}"))
+        })
+        .collect();
+    assert!(began.len() > 1, "{all}");
+    assert!(began.windows(2).all(|pair| pair[0] <= pair[1]), "{began:?}");
+
+    // A commentary with no author is in the corpus and in no row, here as in
+    // the per-sefer answer: the list says how many it is short.
+    let unnamed = all["anonymous"].as_u64().expect("anonymous");
+    assert!(unnamed >= here["anonymous"].as_u64().unwrap_or(u64::MAX));
+    assert!(unnamed >= 1, "{all}");
+
+    // A cap says what it cut and the rest can be reached: stepping by `from`
+    // walks the same list with nobody repeated and nobody skipped, and past the
+    // end is an empty stretch with the count still on it.
+    let mut walked: Vec<Value> = Vec::new();
+    loop {
+        let from = walked.len();
+        let stretch = tool(
+            &mut server,
+            "commentators",
+            json!({"limit": 2, "from": from}),
+        );
+        assert_eq!(stretch["total"], all["total"], "{stretch}");
+        assert_eq!(stretch["from"], json!(from), "{stretch}");
+        let got = stretch["commentators"].as_array().expect("a stretch");
+        assert_eq!(stretch["shown"], json!(got.len()), "{stretch}");
+        assert!(got.len() <= 2, "{stretch}");
+        if got.is_empty() {
+            break;
+        }
+        walked.extend(got.iter().cloned());
+    }
+    assert_eq!(walked, rows);
+
+    // An `on` that is there and names nothing is not a request for everybody.
+    let blank = tool(&mut server, "commentators", json!({"on": "  "}));
+    assert!(
+        blank["refused"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("`on`"),
+        "{blank}"
+    );
+}
+
+#[test]
 fn who_is_written_on_a_line_joins_the_graph_to_the_register() {
     // #46's third item as a program reads it: an anchor in, people out. The
     // graph says which classes have a unit here; the register says who they are.
