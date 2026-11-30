@@ -20,7 +20,7 @@ use girsa_corpus::import::{self, Segment};
 use girsa_corpus::index::{SegmentIndex, WorkSegments};
 use girsa_corpus::sections::Sections;
 use girsa_corpus::segment::SegmentId;
-use girsa_corpus::standing::Standing;
+use girsa_corpus::standing::{Moves, Standing};
 use girsa_corpus::work::{Source, Work};
 use girsa_fix::Showing;
 use girsa_ref::{Address, Ref};
@@ -125,7 +125,14 @@ pub struct Shelf {
     /// `Arc` so the answer can be handed out without copying a map per row —
     /// the links panel asks 280 times for one line.
     sections: std::sync::Mutex<HashMap<String, std::sync::Arc<Sections>>>,
+    /// Where the stored names of a work's places lead now, by slug, beside
+    /// what its text file looked like when that was read. See [`Shelf::moves`].
+    moves: std::sync::Mutex<HashMap<String, (Stamp, std::sync::Arc<Moves>)>>,
 }
+
+/// What a file looked like when it was read: when it was written, and how long
+/// it is. A re-import changes one or both.
+type Stamp = (std::time::SystemTime, u64);
 
 /// Read a file of yours into your own layer, **without a shelf**.
 ///
@@ -332,6 +339,7 @@ impl Shelf {
             shipped: taxonomy::Shipped::of(&works),
             linked: read_companions(root),
             sections: std::sync::Mutex::new(HashMap::new()),
+            moves: std::sync::Mutex::new(HashMap::new()),
             root: root.to_path_buf(),
             personal: personal.to_path_buf(),
             arrangement,
@@ -887,6 +895,53 @@ impl Shelf {
         );
         if let Ok(mut held) = self.sections.lock() {
             held.insert(slug.to_string(), std::sync::Arc::clone(&read));
+        }
+        read
+    }
+
+    /// Where the stored names of a work's places lead now, without opening it.
+    ///
+    /// For the far end of a link (#45): the row names a place in a sefer that
+    /// is usually not open, under the name it had when the row was written.
+    /// The answer is the work's `redirects.jsonl` and the ids of its segments,
+    /// and neither needs its text parsed.
+    ///
+    /// The ids are in `segments.jsonl`, which is the text, so the file is read
+    /// whole. That is paid once for a work and kept, and asked again only when
+    /// the file has been written since: one `stat` for each far work of a
+    /// panel, where reading would be megabytes for each on every line.
+    ///
+    /// Empty, and not kept, for a work that is not on the shelf or whose file
+    /// will not read. Every name then stays as it was stored.
+    #[must_use]
+    pub fn moves(&self, slug: &str) -> std::sync::Arc<Moves> {
+        let Some(work) = self.work(slug) else {
+            return std::sync::Arc::default();
+        };
+        let root = self.root_of(work);
+        let file = import::work_dir(root, slug).join("segments.jsonl");
+        let Some(stamp) = std::fs::metadata(&file)
+            .ok()
+            .and_then(|meta| Some((meta.modified().ok()?, meta.len())))
+        else {
+            return std::sync::Arc::default();
+        };
+        if let Some(found) = self.moves.lock().ok().and_then(|held| {
+            held.get(slug)
+                .filter(|(read_at, _)| *read_at == stamp)
+                .map(|(_, moves)| std::sync::Arc::clone(moves))
+        }) {
+            return found;
+        }
+        let (Ok(redirects), Ok(live)) = (
+            import::redirects_of(root, slug),
+            import::ordered_ids(root, slug),
+        ) else {
+            return std::sync::Arc::default();
+        };
+        let read = std::sync::Arc::new(Moves::read(&redirects).over(live));
+        if let Ok(mut held) = self.moves.lock() {
+            held.insert(slug.to_string(), (stamp, std::sync::Arc::clone(&read)));
         }
         read
     }
@@ -1858,6 +1913,7 @@ pub(crate) mod tests {
             commentaries,
             linked: HashMap::new(),
             sections: std::sync::Mutex::new(HashMap::new()),
+            moves: std::sync::Mutex::new(HashMap::new()),
         }
     }
 

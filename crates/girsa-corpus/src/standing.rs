@@ -231,28 +231,39 @@ pub fn redirected_here(
     back
 }
 
-/// `redirects.jsonl` read forwards, by a caller that does not hold the work.
+/// Where a stored name of a place leads now, for a caller that holds the name
+/// and not the work.
 ///
-/// `Open::covered_by` in `girsa-app` answers the same question for a sefer that
-/// is open, and has the live set to check against. This has the table alone,
-/// which is enough because of what the importer writes: a name is a row's
-/// `from` only while it is not a segment, so a name the table does not mention
-/// is taken to be where it always was.
+/// `Open::covered_by` in `girsa-app` answers this for a sefer that is open.
+/// This is for the other end of a link, which names a place in a sefer nobody
+/// has opened. Two things can have happened to such a name since it was
+/// written down, and they leave different evidence:
+///
+/// - **It is not a place any more.** The importer wrote a row in
+///   `redirects.jsonl`, and a name is a row's `from` only while it is not a
+///   segment. [`Moves::read`] holds those rows.
+/// - **It is the same place somewhere else.** Upstream put a se'if above it,
+///   so it kept its ordinal and its words and its *address* went up by one.
+///   That leaves no row, because nothing lost its name. A stored id still
+///   spells the address it had, and only the ids on disk say what it is now.
+///   [`Moves::over`] holds those.
 ///
 /// What it cannot see is a place cut up by a build older than the table, which
 /// left pieces on disk and no row. Such a name comes back as [`Moved::Still`]
-/// and resolves when the sefer is opened, as it did before this existed.
+/// and resolves when the sefer is opened.
 #[derive(Debug, Clone, Default)]
 pub struct Moves {
     to: BTreeMap<SegmentId, Vec<SegmentId>>,
+    live: BTreeSet<SegmentId>,
 }
 
-/// What a redirect table says became of a name.
+/// What became of a name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Moved {
-    /// The table does not mention it.
+    /// Nothing says it is anywhere but where it was written down.
     Still,
-    /// Its words are in these places now, in reading order. Never empty.
+    /// Its words are in these places now, in reading order, each spelled as
+    /// the work spells it today. Never empty.
     To(Vec<SegmentId>),
     /// Upstream no longer has it, and its words are nowhere in this work.
     Gone,
@@ -266,14 +277,29 @@ impl Moves {
                 .iter()
                 .map(|row| (row.from.clone(), row.to.clone()))
                 .collect(),
+            live: BTreeSet::new(),
         }
+    }
+
+    /// The same, told which names the work has on disk now.
+    ///
+    /// Ids order by ordinal and not by address, so looking a stored id up in
+    /// this set finds the place that has its ordinal, spelled with the address
+    /// it has today.
+    #[must_use]
+    pub fn over(mut self, live: impl IntoIterator<Item = SegmentId>) -> Self {
+        self.live = live.into_iter().collect();
+        self
     }
 
     /// Where the words under a name are now.
     #[must_use]
     pub fn of(&self, id: &SegmentId) -> Moved {
         if !self.to.contains_key(id) {
-            return Moved::Still;
+            return match self.live.get(id) {
+                Some(live) if live != id => Moved::To(vec![live.clone()]),
+                Some(_) | None => Moved::Still,
+            };
         }
         let mut out = BTreeSet::new();
         self.follow(id, 0, &mut out, &mut BTreeSet::new());
@@ -296,7 +322,7 @@ impl Moves {
         }
         match self.to.get(id) {
             None => {
-                out.insert(id.clone());
+                out.insert(self.live.get(id).unwrap_or(id).clone());
             }
             Some(targets) => {
                 for target in targets {
@@ -466,6 +492,25 @@ mod tests {
         assert_eq!(moves.of(&seif(3)), Moved::To(vec![seif(4), seif(5)]));
         assert_eq!(moves.of(&seif(4)), Moved::Still);
         assert_eq!(moves.of(&seif(9)), Moved::Gone);
+    }
+
+    #[test]
+    fn a_name_that_kept_its_ordinal_is_spelled_with_the_address_it_has_now() {
+        // A se'if was put above it: same ordinal, one address further down.
+        let stored = SegmentId::new("sefer", vec!["1".into(), "3".into()], Ordinal::root(3));
+        let today = SegmentId::new("sefer", vec!["1".into(), "4".into()], Ordinal::root(3));
+        let moves = Moves::read(&[]).over([today.clone()]);
+        assert_eq!(moves.of(&stored), Moved::To(vec![today.clone()]));
+        assert_eq!(moves.of(&today), Moved::Still);
+
+        // And a row written before that edit still ends at today's spelling.
+        let folded = crate::import::Redirect {
+            from: SegmentId::new("sefer", vec!["1".into(), "9".into()], Ordinal::root(9)),
+            to: vec![stored],
+            why: crate::import::Why::Resegmented,
+        };
+        let moves = Moves::read(std::slice::from_ref(&folded)).over([today.clone()]);
+        assert_eq!(moves.of(&folded.from), Moved::To(vec![today]));
     }
 
     #[test]

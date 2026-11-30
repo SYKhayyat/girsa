@@ -543,3 +543,255 @@ fn a_quoted_seif_upstream_dropped_keeps_the_name_it_was_quoted_under() {
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&personal);
 }
+
+// The words inside the quoted place (#45). A quotation is of words, and a
+// reader who pins it says which. These edit the source after that was said.
+
+const QUOTED: &str = "שצריך לברך";
+const SOURCE: &str = "ויש מי שאומר שצריך לברך";
+
+/// A quotation of se'if 3 the corpus ships, pinned by the reader on the words
+/// it quotes, the way the window does it: `link_pin` with the letters selected.
+///
+/// Filed twice, as the link build files every edge: in the shard of the work
+/// it points from, and under the work it lands on, which is the only place a
+/// reader standing on the source can hear of it.
+fn a_pinned_quotation(root: &Path, personal: &Path) -> (SegmentId, SegmentId) {
+    catalogue(root);
+    let first = import(root, vec![seif(1, "אלף"), seif(2, "בית"), seif(3, SOURCE)]);
+    let third = id_saying(&first, SOURCE);
+    let quoting = the_mefaresh(root);
+    quote(root, &quoting, &third);
+    let edge = Edge {
+        from: Anchor::point(quoting.clone()),
+        to: Anchor::point(third.clone()),
+        edge_type: EdgeType::Quotes,
+        method: Method::SefariaSeed,
+        direction: girsa_link::Direction::NotRecorded,
+        source_label: "quotation".into(),
+    };
+    let mut landing = girsa_link::inbound::Writer::default();
+    landing.push(&edge);
+    landing.flush(root).expect("the landing file writes");
+    girsa_link::inbound::sort_and_index(root, SEFER).expect("and is indexed");
+
+    let (mut repairs, trouble) = girsa_link::repair::Repairs::open(personal);
+    assert!(trouble.is_empty(), "{trouble:?}");
+    let starts = SOURCE.chars().count() - QUOTED.chars().count();
+    repairs
+        .pin_named(
+            &girsa_link::repair::name_of(&edge),
+            &girsa_corpus::span::Anchored::new(
+                third.clone(),
+                starts..SOURCE.chars().count(),
+                QUOTED,
+            ),
+            "me",
+        )
+        .expect("the layer takes the pin");
+    (quoting, third)
+}
+
+/// The quotation as it is drawn on the source: the text of the place, and the
+/// characters of it the quotation is put on.
+fn drawn_on(shelf: &Shelf, at: &SegmentId) -> (String, Option<std::ops::Range<usize>>) {
+    let sefer = shelf.read(SEFER).expect("the sefer opens");
+    let nth = sefer.position_of(at).expect("the se'if is here");
+    let segment = sefer.segments.get(nth).expect("a segment");
+    let standing = sefer.standing(at);
+    let touching = girsa_app::touching(shelf, shelf.repairs(), &standing);
+    let span = touching
+        .links
+        .iter()
+        .find(|link| link.work == MEFARESH)
+        .and_then(|link| {
+            girsa_app::links::span_on(
+                link,
+                &standing,
+                &segment.text,
+                sefer.as_printed(at),
+                &segment.anchors,
+                None,
+                girsa_app::session::Pointing::Full,
+            )
+        });
+    (segment.text.clone(), span)
+}
+
+fn letters(text: &str, span: &std::ops::Range<usize>) -> String {
+    text.chars().skip(span.start).take(span.len()).collect()
+}
+
+/// Where the reader pinned the quotation, before anything was edited.
+fn as_pinned() -> std::ops::Range<usize> {
+    SOURCE.chars().count() - QUOTED.chars().count()..SOURCE.chars().count()
+}
+
+/// How the shelf prints a place of the sefer, given its name as it stands now.
+fn printed(shelf: &Shelf, at: &SegmentId) -> String {
+    girsa_app::sending::printed_address_in(
+        shelf.work(SEFER).expect("the sefer is on the shelf"),
+        Some(&shelf.sections(SEFER)),
+        at,
+        girsa_cite::CiteStyle::HebrewFull,
+    )
+}
+
+#[test]
+fn a_quotation_follows_its_words_when_upstream_adds_a_word_before_them() {
+    let root = scratch("quote-edited");
+    let personal = scratch("quote-edited-personal");
+    let (quoting, third) = a_pinned_quotation(&root, &personal);
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens");
+    let (text, span) = drawn_on(&shelf, &third);
+    assert_eq!(span, Some(as_pinned()));
+    assert_eq!(letters(&text, &as_pinned()), QUOTED);
+    drop(shelf);
+
+    // The source is edited. The se'if keeps its name and every letter after
+    // the new word is four characters further on.
+    let edited = "ויש מי שאומר בזה שצריך לברך";
+    let after = import(&root, vec![seif(1, "אלף"), seif(2, "בית"), seif(3, edited)]);
+    assert_eq!(id_saying(&after, edited), third, "the se'if kept its name");
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf reopens");
+    let (text, span) = drawn_on(&shelf, &third);
+    assert_ne!(
+        letters(&text, &as_pinned()),
+        QUOTED,
+        "the characters that were pinned hold other letters now"
+    );
+    let span = span.expect("the quoted words are still in this se'if");
+    assert_eq!(letters(&text, &span), QUOTED);
+    assert_eq!(span.start, as_pinned().start + "בזה ".chars().count());
+    assert_eq!(quoted_from(&shelf, &quoting).other.from, third);
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&personal);
+}
+
+#[test]
+fn a_quotation_follows_its_words_when_the_reader_corrects_a_word_before_them() {
+    let root = scratch("quote-corrected");
+    let personal = scratch("quote-corrected-personal");
+    let (quoting, third) = a_pinned_quotation(&root, &personal);
+
+    // The reader fixes the first word of the source, one letter longer.
+    let mut layer = girsa_fix::Layer::open(&personal).0;
+    layer
+        .add(girsa_fix::Patch::new(
+            third.clone(),
+            0.."ויש".chars().count(),
+            "ויש",
+            "וייש",
+            girsa_fix::Kind::Ocr,
+            "me",
+        ))
+        .expect("the correction is written");
+    drop(layer);
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens");
+    let (text, span) = drawn_on(&shelf, &third);
+    assert_eq!(text, "וייש מי שאומר שצריך לברך", "the correction is drawn");
+    assert_ne!(letters(&text, &as_pinned()), QUOTED);
+    let span = span.expect("the quoted words are still in this se'if");
+    assert_eq!(letters(&text, &span), QUOTED);
+    assert_eq!(quoted_from(&shelf, &quoting).other.from, third);
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&personal);
+}
+
+#[test]
+fn a_quotation_follows_its_words_into_the_seif_upstream_folded_them_into() {
+    let root = scratch("quote-folded");
+    let personal = scratch("quote-folded-personal");
+    let (quoting, third) = a_pinned_quotation(&root, &personal);
+
+    // The words leave their se'if: another name, and other characters of it.
+    let folded = format!("בית {SOURCE}");
+    let after = import(&root, vec![seif(1, "אלף"), seif(2, &folded)]);
+    let merged = id_saying(&after, &folded);
+    assert!(!after.segments.iter().any(|s| s.id == third));
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens");
+    let (text, span) = drawn_on(&shelf, &merged);
+    assert_ne!(letters(&text, &as_pinned()), QUOTED);
+    let span = span.expect("the quoted words are in this se'if now");
+    assert_eq!(letters(&text, &span), QUOTED);
+
+    let row = quoted_from(&shelf, &quoting);
+    assert_eq!(row.other.from, merged);
+    assert_eq!(row.address, printed(&shelf, &merged));
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&personal);
+}
+
+#[test]
+fn a_quotation_follows_its_words_when_upstream_puts_a_seif_above_them() {
+    // The commonest edit there is, and the one that leaves no row behind: the
+    // quoted se'if keeps its name and its words, and is one place further down.
+    let root = scratch("quote-pushed");
+    let personal = scratch("quote-pushed-personal");
+    let (quoting, third) = a_pinned_quotation(&root, &personal);
+
+    let held = Shelf::open(&root, &personal).expect("the shelf opens");
+    let before = quoted_from(&held, &quoting);
+    assert_eq!(before.address, printed(&held, &third));
+
+    let after = import(
+        &root,
+        vec![
+            seif(1, "אלף"),
+            seif(2, "בית"),
+            seif(3, "חדש"),
+            seif(4, SOURCE),
+        ],
+    );
+    let moved = id_saying(&after, SOURCE);
+    let inserted = id_saying(&after, "חדש");
+    assert_eq!(
+        moved.ordinal(),
+        third.ordinal(),
+        "the words kept their name"
+    );
+    assert_eq!(moved.path(), ["1", "4"], "and are the fourth se'if now");
+    assert!(
+        !after.redirects.iter().any(|row| row.from == third),
+        "nothing was redirected, because nothing lost its name"
+    );
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf reopens");
+
+    // From the source: the quotation is on the words, where they are.
+    let (text, span) = drawn_on(&shelf, &moved);
+    assert_eq!(letters(&text, &span.expect("the words are here")), QUOTED);
+    assert_eq!(drawn_on(&shelf, &inserted).1, None);
+
+    // From the sefer that quotes: the row names that place and prints it.
+    let row = quoted_from(&shelf, &quoting);
+    assert_eq!(
+        row.other.from.to_string(),
+        moved.to_string(),
+        "the row is still spelled as the place the words used to be"
+    );
+    assert_ne!(
+        row.address,
+        printed(&shelf, &inserted),
+        "the row prints the se'if upstream put where the quoted one was"
+    );
+    assert_eq!(row.address, printed(&shelf, &moved));
+    assert_ne!(row.address, before.address);
+
+    // And a shelf that was open across the import does not answer from what
+    // it read before it.
+    assert_eq!(
+        quoted_from(&held, &quoting).other.from.to_string(),
+        moved.to_string()
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&personal);
+}

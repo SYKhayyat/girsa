@@ -364,17 +364,18 @@ pub fn touching_words(links: Vec<Link>, span: std::ops::Range<usize>) -> Vec<Lin
 ///
 /// An edge is stored under the names its ends had when the row was written.
 /// [`Standing`] settles that for the end the reader is on. The other end is a
-/// place in a sefer that is usually not open, and the stored name can be one
-/// that sefer no longer has: a quotation of a se'if upstream has since folded
-/// into its neighbour would be listed at a se'if that is not there.
+/// place in a sefer that is usually not open, and the stored name can be out
+/// of date in two ways: upstream folded the se'if into its neighbour and it is
+/// not a place at all, or upstream put a se'if above it and it is the same
+/// place under the next address. Printed as stored, the first is a se'if the
+/// sefer does not have and the second is somebody else's se'if.
 ///
-/// A work's `redirects.jsonl` says where such a name went, and it is small and
-/// absent for a work nothing has moved, so it is read without the text. Once
-/// for each work, for the length of one panel: nothing is kept between panels,
-/// so a re-import is seen by the next one.
+/// [`Shelf::moves`] knows both without opening the sefer. It is asked once for
+/// each work of a panel and the answer held here, so 280 rows are not 280
+/// locks.
 #[derive(Default)]
 struct FarEnds {
-    moves: HashMap<String, Moves>,
+    moves: HashMap<String, std::sync::Arc<Moves>>,
 }
 
 impl FarEnds {
@@ -387,13 +388,10 @@ impl FarEnds {
     /// somebody else's.
     fn now(&mut self, shelf: &Shelf, stored: &Anchor) -> Anchor {
         let slug = stored.from.work();
-        let moves = self.moves.entry(slug.to_string()).or_insert_with(|| {
-            shelf
-                .work(slug)
-                .and_then(|work| girsa_corpus::import::redirects_of(shelf.root_of(work), slug).ok())
-                .map(|rows| Moves::read(&rows))
-                .unwrap_or_default()
-        });
+        let moves = self
+            .moves
+            .entry(slug.to_string())
+            .or_insert_with(|| shelf.moves(slug));
         let from = match moves.of(&stored.from) {
             Moved::To(places) => places.into_iter().next(),
             Moved::Still | Moved::Gone => None,
