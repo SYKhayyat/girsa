@@ -86,8 +86,7 @@ pub(crate) fn links(
     // text is only consulted for seforim that are **already open**.
     for link in &mut links {
         let far = state.open.peek(&link.work).map(AsRef::as_ref);
-        link.span =
-            girsa_app::links::span_on(link, &standing, &base, &printed, &anchors, far, pointing);
+        girsa_app::links::place(link, &standing, &base, &printed, &anchors, far, pointing);
     }
     if let (Some(from), Some(to)) = (from_char, to_char) {
         if from < to {

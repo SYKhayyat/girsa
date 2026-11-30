@@ -288,7 +288,9 @@ pub fn catalogue(writable: bool) -> Value {
             "description": "\
     Every edge touching a segment, in both directions, with its type and what the \
     corpus called it. Half of the graph says only `references` — that the two are \
-    joined somehow — and those rows say so rather than being dressed as commentary.",
+    joined somehow — and those rows say so rather than being dressed as commentary. \
+    A row with `gone` set is a link to a place the corpus has since deleted: its id \
+    is the name the place had, it has no address, and nothing can be opened there.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1233,6 +1235,12 @@ fn links(server: &Server, args: &Value) -> Result<Value, String> {
         .take(limit)
         .map(|link| {
             let mut row = named(server, &link.other.from);
+            // A place upstream deleted. The address its id still spells may be
+            // the address of the se'if that moved up into its place.
+            row["gone"] = json!(link.gone);
+            if link.gone {
+                row["address"] = json!("");
+            }
             row["type"] = json!(link.repaired.edge.edge_type.as_str());
             row["the_corpus_said"] = json!(link.repaired.edge.source_label);
             row["asserts_something"] = json!(link.repaired.edge.edge_type.is_asserted());

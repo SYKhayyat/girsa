@@ -604,10 +604,17 @@ export class LinksView {
     arrow.textContent = link.outgoing ? say("linksOut") : say("linksIn");
     const place = document.createElement("span");
     place.className = "link-place";
-    place.textContent = link.said;
+    place.textContent = placeSaid(link);
     where.append(arrow, place);
-    where.title = say("linksOpen");
-    where.addEventListener("click", () => void this.goTo?.(link.work, link.at));
+    // A place the corpus deleted cannot be opened: `at` is the name it had and
+    // nothing answers to it, so the sefer would open wherever it was left and
+    // the reader would take that for the quoted line.
+    if (link.gone) {
+      where.disabled = true;
+    } else {
+      where.title = say("linksOpen");
+      where.addEventListener("click", () => void this.goTo?.(link.work, link.at));
+    }
 
     // W37. *"kishuri i cant tell what is going on. it is hard to read."*
     //
@@ -750,7 +757,15 @@ export class LinksView {
  * Behind a disclosure since W37, and unchanged in content: a link layer that
  * cannot show its work is a link layer you have to take on faith.
  */
-function provenance(link: LinkRow, kinds: LinkKind[]): string[] {
+/** What a row prints for the other end: the citation, or that there is none.
+ *
+ * A link whose far place the corpus deleted is still a link somebody made, so
+ * it stays in the list and says what became of it. */
+export function placeSaid(link: LinkRow): string {
+  return link.gone ? `${link.said} — ${say("concordanceNoneHere")}` : link.said;
+}
+
+export function provenance(link: LinkRow, kinds: LinkKind[]): string[] {
   const bits = [`${Math.round(link.confidence * 100)}%`, link.method];
   // Which way the arrow points, and whether anybody said so. `undeclared`
   // means the direction is the order of two CSV columns — the one fact that
@@ -761,6 +776,9 @@ function provenance(link: LinkRow, kinds: LinkKind[]): string[] {
   // Which words, and who says so — the dibur hamatchil the commentary itself
   // declares, or a span you pinned (spec.md §8.4).
   if (link.span_from) bits.push(link.span_from === "pinned" ? say("onWordsYours") : say("onWords"));
+  // Pinned on words this line no longer has. Unsaid, the row reads as a link
+  // on the whole line, which is a different claim from the one the reader made.
+  if (link.lost) bits.push(say("yoursStale"));
   if (link.label) bits.push(`"${link.label}"`);
   if (link.was && link.was !== link.kind) bits.push(`${say("wasKind")}: ${kindSaid(kinds, link.was)}`);
   if (link.changed.length > 0) bits.push(link.changed.join(", "));

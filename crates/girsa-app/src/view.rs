@@ -962,8 +962,15 @@ pub struct LinkRow {
     /// where the commentary is in the column beside you anyway.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
+    /// Empty when `gone`.
     pub address: String,
     pub said: String,
+    /// The place at the other end is one upstream has deleted. The row names
+    /// the sefer and no place in it, and `at` is the name the place had, which
+    /// nothing answers to.
+    pub gone: bool,
+    /// You pinned this link on words of this line and they are not in it.
+    pub lost: bool,
     /// `sefaria-seed`, `otzaria-seed`, `by-hand`.
     pub method: &'static str,
     pub confidence: f32,
@@ -1014,6 +1021,8 @@ impl LinkRow {
             preview,
             address: link.address.clone(),
             said: link.said(),
+            gone: link.gone,
+            lost: link.lost,
             method: link.repaired.edge.method.as_str(),
             confidence: link.repaired.confidence(),
             direction: link.repaired.edge.direction.as_str(),
@@ -1023,7 +1032,7 @@ impl LinkRow {
             mine: link.repaired.mine,
             span: link.span.as_ref().map(|span| (span.start, span.end)),
             span_from: link.span.as_ref().map(|_| {
-                if link.repaired.pinned.is_some() {
+                if link.repaired.pinned.is_some() && !link.lost {
                     "pinned"
                 } else {
                     "dibur"

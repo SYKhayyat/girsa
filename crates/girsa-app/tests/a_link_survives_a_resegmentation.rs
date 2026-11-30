@@ -557,8 +557,19 @@ const SOURCE: &str = "ויש מי שאומר שצריך לברך";
 /// it points from, and under the work it lands on, which is the only place a
 /// reader standing on the source can hear of it.
 fn a_pinned_quotation(root: &Path, personal: &Path) -> (SegmentId, SegmentId) {
+    a_pinned_quotation_before(root, personal, &[])
+}
+
+/// The same, in a sefer that goes on after the quoted se'if.
+fn a_pinned_quotation_before(
+    root: &Path,
+    personal: &Path,
+    after: &[&str],
+) -> (SegmentId, SegmentId) {
     catalogue(root);
-    let first = import(root, vec![seif(1, "אלף"), seif(2, "בית"), seif(3, SOURCE)]);
+    let mut seifim = vec![seif(1, "אלף"), seif(2, "בית"), seif(3, SOURCE)];
+    seifim.extend(after.iter().enumerate().map(|(i, text)| seif(4 + i, text)));
+    let first = import(root, seifim);
     let third = id_saying(&first, SOURCE);
     let quoting = the_mefaresh(root);
     quote(root, &quoting, &third);
@@ -791,6 +802,132 @@ fn a_quotation_follows_its_words_when_upstream_puts_a_seif_above_them() {
         quoted_from(&held, &quoting).other.from.to_string(),
         moved.to_string()
     );
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&personal);
+}
+
+// The quoted text is deleted (#45). There is nowhere for the reference to
+// follow it to, and the thing left to get right is what it says.
+
+/// The row as the window is sent it.
+fn sent(link: &girsa_app::Link) -> serde_json::Value {
+    serde_json::to_value(girsa_app::view::LinkRow::of(
+        link,
+        girsa_app::session::Language::Hebrew,
+        None,
+    ))
+    .expect("a row serializes")
+}
+
+#[test]
+fn a_quotation_of_a_seif_upstream_deleted_says_it_is_gone_and_cites_no_place() {
+    let root = scratch("quote-deleted");
+    let personal = scratch("quote-deleted-personal");
+    let (quoting, third) = a_pinned_quotation_before(&root, &personal, &["דלת"]);
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens");
+    let before = sent(&quoted_from(&shelf, &quoting));
+    assert_eq!(before["gone"], false);
+    assert_eq!(before["address"], printed(&shelf, &third));
+    drop(shelf);
+
+    // Upstream deletes the quoted se'if outright, from the middle of the siman.
+    let after = import(&root, vec![seif(1, "אלף"), seif(2, "בית"), seif(3, "דלת")]);
+    let row = after
+        .redirects
+        .iter()
+        .find(|row| row.from == third)
+        .expect("the importer recorded that the quoted se'if went");
+    assert_eq!(row.why, Why::Gone);
+    assert!(row.to.is_empty(), "and that its words went nowhere");
+    // The trap: the se'if after it has moved up into its address.
+    let next = id_saying(&after, "דלת");
+    assert_eq!(next.path(), third.path());
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf reopens");
+    let link = quoted_from(&shelf, &quoting);
+    let row = sent(&link);
+    assert_eq!(row["gone"], true, "the row says its quoted place is gone");
+    assert_ne!(
+        row["address"],
+        printed(&shelf, &next),
+        "the row cites the se'if that now stands where the deleted one stood"
+    );
+    assert_eq!(row["address"], "", "a place that is gone has no address");
+    assert_eq!(
+        row["said"], SEFER,
+        "the row names the sefer and no place in it"
+    );
+    // It is still the same edge in the reader's layer, so it can be rejected.
+    assert_eq!(link.repaired.edge.to.from, third);
+
+    // And nothing has slid onto the neighbour: the se'if standing there now is
+    // not quoted by anybody.
+    assert_eq!(links_on(&shelf, &next), 0);
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&personal);
+}
+
+/// The quotation as the panel has it standing on either end, after it has
+/// been put on its words the way the shell does it.
+fn placed_on(shelf: &Shelf, at: &SegmentId) -> girsa_app::Link {
+    let sefer = shelf.read(at.work()).expect("the sefer opens");
+    let nth = sefer.position_of(at).expect("the se'if is here");
+    let segment = sefer.segments.get(nth).expect("a segment");
+    let standing = sefer.standing(at);
+    let mut link = girsa_app::touching(shelf, shelf.repairs(), &standing)
+        .links
+        .into_iter()
+        .find(|link| link.work != at.work())
+        .expect("the quotation is on this place");
+    girsa_app::links::place(
+        &mut link,
+        &standing,
+        &segment.text,
+        sefer.as_printed(at),
+        &segment.anchors,
+        None,
+        girsa_app::session::Pointing::Full,
+    );
+    link
+}
+
+#[test]
+fn a_quotation_whose_words_upstream_deleted_says_they_are_not_in_the_line() {
+    let root = scratch("quote-words-deleted");
+    let personal = scratch("quote-words-deleted-personal");
+    let (quoting, third) = a_pinned_quotation(&root, &personal);
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens");
+    let before = sent(&placed_on(&shelf, &third));
+    assert_eq!(before["lost"], false);
+    assert_eq!(before["span_from"], "pinned");
+    drop(shelf);
+
+    // Upstream deletes the quoted words and leaves the se'if.
+    let left = "ויש מי שאומר";
+    let after = import(&root, vec![seif(1, "אלף"), seif(2, "בית"), seif(3, left)]);
+    assert_eq!(id_saying(&after, left), third, "the se'if kept its name");
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf reopens");
+    let on_the_source = placed_on(&shelf, &third);
+    assert_eq!(
+        on_the_source.span, None,
+        "there are no such words to draw it on"
+    );
+    let row = sent(&on_the_source);
+    assert_eq!(row["lost"], true, "and the row says so");
+    assert_eq!(row["span_from"], serde_json::Value::Null);
+    assert_eq!(row["gone"], false);
+
+    // From the sefer that quotes, the place is still a place. The pin is on
+    // the other end, so this row has no words of its own to have lost.
+    let row = sent(&placed_on(&shelf, &quoting));
+    assert_eq!(row["gone"], false);
+    assert_eq!(row["lost"], false);
+    assert_eq!(row["address"], printed(&shelf, &third));
 
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&personal);

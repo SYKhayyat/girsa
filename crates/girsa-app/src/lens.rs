@@ -249,6 +249,8 @@ mod tests {
             en_title: "Shulchan Arukh, Orach Chayim".into(),
             address: "1".into(),
             span: None,
+            gone: false,
+            lost: false,
         }
     }
 

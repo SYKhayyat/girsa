@@ -213,8 +213,14 @@ export interface LinkRow {
   /** The first words at the other end (W37). Absent unless that sefer is already
    * open — the panel does not read forty seforim to decorate a list. */
   preview?: string;
+  /** Empty when `gone`. */
   address: string;
   said: string;
+  /** The place at the other end is one the corpus has since deleted. `said`
+   * names the sefer alone, and `at` is a name nothing answers to. */
+  gone: boolean;
+  /** You pinned this link on words of this line and they are not in it. */
+  lost: boolean;
   method: string;
   confidence: number;
   /**

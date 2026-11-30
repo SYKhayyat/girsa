@@ -393,6 +393,7 @@ async function windowCode() {
         export { strip as gedolahStrip } from "./gedolah.ts";
         export { ChainView } from "./chainview.ts";
         export { LinksView } from "./linksview.ts";
+        export { say } from "./say.ts";
       `,
       resolveDir: path.join(APP, "src"),
       loader: "ts",
@@ -2525,6 +2526,63 @@ async function main() {
       "a panel with no sefer drawn open asks for no words",
       panel.none.requests === 0 && panel.none.rows === 5,
       JSON.stringify(panel.none),
+    );
+
+    // ------------------- a quotation of a place the corpus deleted (#45)
+    //
+    // Two rows of one sefer: a place that is there, and one upstream has
+    // deleted. The second is sent with `gone` set and no address. It is still
+    // listed, it says what became of it, and it cannot be opened, because the
+    // name it carries answers to nothing and the sefer would open wherever it
+    // was left.
+    const deleted = await eye.look(`(async () => {
+      const link = (n, gone) => ({
+        edge: 'q-' + n, kind: 'quotes', was: null, outgoing: true,
+        at: 'q#' + n, work: 'q', title: 'Sefer q', address: gone ? '' : String(n),
+        said: gone ? 'Sefer q' : 'Sefer q ' + n, gone, lost: false,
+        method: 'declared', confidence: 1, direction: 'declared', label: '',
+        confirmed: false, rejected: false, mine: false, span: null,
+        span_from: null, changed: [], who: null, curated: true,
+      });
+      window.shell.yours = () => ({ notes: [], marks: [], folders: [] });
+      window.shell.links = () => ({
+        links: [link(1, false), link(2, true)], incoming_unknown: false,
+        incoming_damaged: false, types: [{ key: 'quotes', title: 'quotes' }],
+        lenses: [], lens: null,
+      });
+      window.shell.link_words = () => [];
+      const opened = [];
+      const view = new girsaWindow.LinksView();
+      view.onOpen(async (work, at) => { opened.push(work + ' ' + at); });
+      document.body.append(view.element);
+      await view.show('s#1');
+      for (let n = 0; n < 5; n += 1) await new Promise((r) => setTimeout(r, 0));
+      const rows = [...view.element.querySelectorAll('.link')].map((row) => {
+        const where = row.querySelector('.link-where');
+        where.click();
+        return {
+          place: row.querySelector('.link-place')?.textContent ?? null,
+          disabled: where.disabled,
+        };
+      });
+      view.close();
+      view.element.remove();
+      return { rows, opened, sentence: girsaWindow.say('concordanceNoneHere') };
+    })()`);
+    seen(
+      "a row whose quoted place was deleted names the sefer and says the place is not in it",
+      deleted.rows.length === 2 &&
+        deleted.rows[0].place === "Sefer q 1" &&
+        deleted.rows[1].place === "Sefer q — " + deleted.sentence &&
+        deleted.sentence.length > 0,
+      JSON.stringify(deleted.rows),
+    );
+    seen(
+      "and it cannot be opened, while the row beside it opens its place",
+      !deleted.rows[0].disabled &&
+        deleted.rows[1].disabled &&
+        JSON.stringify(deleted.opened) === JSON.stringify(["q q#1"]),
+      JSON.stringify({ rows: deleted.rows, opened: deleted.opened }),
     );
   } finally {
     // **Close the browser that is actually listening**, not only the process

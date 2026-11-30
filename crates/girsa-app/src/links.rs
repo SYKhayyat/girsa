@@ -61,6 +61,20 @@ pub struct Link {
     /// `None` when nothing says: the link is on the whole segment, which is
     /// what the shipped data addresses and what most links will say forever.
     pub span: Option<std::ops::Range<usize>>,
+    /// Whether the other end is a place its sefer **no longer has**.
+    ///
+    /// Upstream deleted it and the importer wrote that down. There is nowhere
+    /// to follow it to, so the link is still listed, under the sefer alone:
+    /// `address` is empty, because the address it had may be the address of
+    /// the se'if that moved up into its place, and printing that would cite
+    /// words nobody quoted.
+    pub gone: bool,
+    /// Whether the words this link was pinned on, **on the segment you are
+    /// standing on**, are not in it any more.
+    ///
+    /// Set by [`place`] and false until it has run. Without it a pin whose
+    /// words were deleted reads exactly like a link on the whole segment.
+    pub lost: bool,
 }
 
 impl Link {
@@ -342,6 +356,29 @@ pub fn span_on(
     crate::spans::dibur_span(base, &commentary.text, pointing)
 }
 
+/// Put a link on the words it is about, and say when it cannot be.
+///
+/// [`span_on`], and one thing it has no way to return: that the reader pinned
+/// this link on words of **this** line and the line no longer has them. A pin
+/// on the other end of the link is not that, and neither is a link nobody
+/// pinned.
+pub fn place(
+    link: &mut Link,
+    at: &Standing,
+    base: &str,
+    printed: &str,
+    anchors: &[girsa_corpus::anchors::Anchor],
+    far: Option<&crate::shelf::Open>,
+    pointing: Pointing,
+) {
+    link.lost = link
+        .repaired
+        .pinned
+        .as_ref()
+        .is_some_and(|pin| at.named_by(&pin.at) && pin.place(at, base).is_none());
+    link.span = span_on(link, at, base, printed, anchors, far, pointing);
+}
+
 /// Keep the links that touch a highlight.
 ///
 /// A link whose words are known and are **not** these words goes; a link with no
@@ -385,13 +422,19 @@ impl FarEnds {
     /// run ends at the last, which is where `Open::position_of` lands when the
     /// sefer is opened there. A name upstream dropped keeps the name it was
     /// stored under: its words are nowhere, and the nearest surviving place is
-    /// somebody else's.
-    fn now(&mut self, shelf: &Shelf, stored: &Anchor) -> Anchor {
+    /// somebody else's. The second answer says so, and is true only when every
+    /// end of the anchor is gone, so a run that lost one end is still a run.
+    fn now(&mut self, shelf: &Shelf, stored: &Anchor) -> (Anchor, bool) {
         let slug = stored.from.work();
         let moves = self
             .moves
             .entry(slug.to_string())
             .or_insert_with(|| shelf.moves(slug));
+        let gone = moves.of(&stored.from) == Moved::Gone
+            && stored
+                .to
+                .as_ref()
+                .is_none_or(|end| moves.of(end) == Moved::Gone);
         let from = match moves.of(&stored.from) {
             Moved::To(places) => places.into_iter().next(),
             Moved::Still | Moved::Gone => None,
@@ -401,18 +444,19 @@ impl FarEnds {
             Moved::Still | Moved::Gone => None,
         });
         if from.is_none() && to.is_none() {
-            return stored.clone();
+            return (stored.clone(), gone);
         }
         let from = from.unwrap_or_else(|| stored.from.clone());
-        match to.or_else(|| stored.to.clone()) {
+        let now = match to.or_else(|| stored.to.clone()) {
             Some(to) if from <= to => Anchor::span(from, to),
             Some(_) | None => Anchor::point(from),
-        }
+        };
+        (now, gone)
     }
 }
 
 fn link(shelf: &Shelf, far: &mut FarEnds, repaired: Repaired, outgoing: bool) -> Link {
-    let other = far.now(
+    let (other, gone) = far.now(
         shelf,
         if outgoing {
             &repaired.edge.to
@@ -436,8 +480,14 @@ fn link(shelf: &Shelf, far: &mut FarEnds, repaired: Repaired, outgoing: bool) ->
         // built from the graph and the shelf, neither of which holds a
         // preference. `HebrewFull` is what the margin of every line already
         // uses, so a row and the line it points at say the place the same way.
-        address: named.map_or_else(
-            || other.from.address(),
+        address: named.filter(|_| !gone).map_or_else(
+            || {
+                if gone {
+                    String::new()
+                } else {
+                    other.from.address()
+                }
+            },
             |work| {
                 crate::sending::printed_address_in(
                     work,
@@ -454,6 +504,8 @@ fn link(shelf: &Shelf, far: &mut FarEnds, repaired: Repaired, outgoing: bool) ->
         outgoing,
         repaired,
         span: None,
+        gone,
+        lost: false,
     }
 }
 

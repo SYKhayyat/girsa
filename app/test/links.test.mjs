@@ -14,7 +14,8 @@
 // answered in is quietly replaced by an alphabet.
 
 import { check } from "./harness.mjs";
-import { drawnOpen, grouped, wordsOf } from "../.tmp-test/linksview.mjs";
+import { drawnOpen, grouped, placeSaid, provenance, wordsOf } from "../.tmp-test/linksview.mjs";
+import { say } from "../.tmp-test/say.mjs";
 
 /** A row, with only the fields the grouper reads. */
 function link(work, title, said) {
@@ -89,4 +90,42 @@ export function run() {
     [["c", 78]],
   );
   check("no seforim is nothing to ask for", wordsOf([]), []);
+
+  // --- a quotation of something that is not there any more (#45) -------------
+  //
+  // Two things can be deleted under a link: the place at its other end, and
+  // the words of this line the reader pinned it on. Either way the link is
+  // still something somebody said, so it stays in the list. What it must not
+  // do is read like a link that still leads somewhere.
+  const quoted = {
+    ...link("shulchan-arukh", "Shulchan Arukh", "Shulchan Arukh 1:3"),
+    kind: "quotes",
+    was: null,
+    gone: false,
+    lost: false,
+    confidence: 0.9,
+    method: "sefaria-seed",
+    direction: null,
+    span_from: null,
+    label: "",
+    changed: ["pinned"],
+    who: null,
+  };
+  check("a row cites the place it leads to", placeSaid(quoted), "Shulchan Arukh 1:3");
+  const deleted = { ...quoted, gone: true, said: "Shulchan Arukh", address: "" };
+  check(
+    "a row whose place was deleted names the sefer and says the place is not in it",
+    placeSaid(deleted),
+    `Shulchan Arukh — ${say("concordanceNoneHere")}`,
+  );
+  check(
+    "a link on the whole line says nothing about words",
+    provenance(quoted, []).includes(say("yoursStale")),
+    false,
+  );
+  check(
+    "a link pinned on words the line no longer has says they are not in it",
+    provenance({ ...quoted, lost: true }, []).includes(say("yoursStale")),
+    true,
+  );
 }
