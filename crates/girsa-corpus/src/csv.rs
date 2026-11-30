@@ -1,4 +1,4 @@
-//! Reading Sefaria's link CSVs.
+//! Reading Sefaria's link CSVs, and writing a line the same reader takes back.
 //!
 //! Small, and here rather than in a dependency for one reason: the fields
 //! contain the commas.
@@ -32,6 +32,31 @@ pub fn fields(line: &str) -> Vec<String> {
     }
     fields.push(current);
     fields
+}
+
+/// Join fields into one line that [`fields`] reads back as the same fields.
+///
+/// A field holding a comma or a quote is quoted and its quotes doubled, which
+/// is the same rule read the other way. A line break inside a field is written
+/// as a space: [`fields`] reads one line at a time, and a row that spills onto
+/// a second line is two rows to it and to every tool that counts lines.
+#[must_use]
+pub fn line<S: AsRef<str>>(fields: &[S]) -> String {
+    let mut line = String::new();
+    for (at, field) in fields.iter().enumerate() {
+        if at > 0 {
+            line.push(',');
+        }
+        let field = field.as_ref().replace(['\r', '\n'], " ");
+        if field.contains([',', '"']) {
+            line.push('"');
+            line.push_str(&field.replace('"', "\"\""));
+            line.push('"');
+        } else {
+            line.push_str(&field);
+        }
+    }
+    line
 }
 
 /// The columns of `links*.csv`, by the names in its header row.
@@ -71,6 +96,26 @@ mod tests {
         let got = fields("\"A Dictionary of the Talmud, Abbreviations 140\",Exodus 1:1-6:1,,x,y");
         assert_eq!(got.len(), 5);
         assert_eq!(got[link_columns::CONECTION_TYPE], "");
+    }
+
+    #[test]
+    fn a_line_written_here_reads_back_as_the_fields_it_was_written_from() {
+        let written = [
+            "plain",
+            "",
+            "a comma, in the middle",
+            "a \"quoted\" word",
+            "\"",
+            ",",
+        ];
+        assert_eq!(fields(&line(&written)), written);
+    }
+
+    #[test]
+    fn a_field_with_a_line_break_in_it_is_still_one_line() {
+        let written = line(&["first\nsecond", "after\r\nit"]);
+        assert_eq!(written.lines().count(), 1);
+        assert_eq!(fields(&written), ["first second", "after  it"]);
     }
 
     #[test]

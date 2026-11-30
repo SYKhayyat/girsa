@@ -5,6 +5,7 @@
 //! cargo run -p girsa-app --bin girsa-shelf -- corpus personal add ~/חבורה.txt
 //! cargo run -p girsa-app --bin girsa-shelf -- corpus personal move bavli/berakhot שלי
 //! cargo run -p girsa-app --bin girsa-shelf -- corpus personal reset
+//! cargo run -p girsa-app --bin girsa-shelf -- corpus personal list shelf.csv
 //! ```
 //!
 //! It is the same [`Shelf`] the window holds, called the same way, so what it
@@ -13,7 +14,7 @@
 //! tree is not one.
 //!
 //! Nothing here writes to the corpus. `add` and `move` write one file each,
-//! both under the personal root.
+//! both under the personal root, and `list` writes the one file it is given.
 
 // A tool that prints a report. The library it calls does not print.
 #![allow(clippy::print_stderr, clippy::print_stdout)]
@@ -22,6 +23,7 @@ use std::path::Path;
 
 use girsa_app::taxonomy::Branch;
 use girsa_app::Shelf;
+use girsa_corpus::{beside, listing};
 use girsa_plain::argv::{self, Argv, Roots};
 
 /// What this reads. There was none of this: the nearest thing was the error for
@@ -31,6 +33,9 @@ const USAGE: &str = "\
 usage: girsa-shelf [corpus] [personal] [command]
 
   show                     the shelf as a tree. The default
+  list [file]              every sefer as one line of CSV, with the shelf it
+                           stands on. Into a file, it is marked as UTF-8 so
+                           that Excel reads the Hebrew
   add <file>               put a sefer of your own on it
   move <slug> <shelf>      stand a sefer somewhere else
   reset                    forget your arrangement
@@ -71,6 +76,9 @@ fn main() -> std::process::ExitCode {
     let after = rest.get(1..).unwrap_or(&[]);
     let outcome = match verb {
         "show" => Ok(()),
+        // The list and no tree after it: under the last row, a tree would be
+        // read as more rows.
+        "list" => return list(&shelf, after.first().map(String::as_str)),
         "add" => add(&mut shelf, after.first().map(String::as_str)),
         "move" => put(
             &mut shelf,
@@ -142,6 +150,32 @@ fn print(branch: &Branch, depth: usize) {
     for child in &branch.children {
         print(child, depth + 1);
     }
+}
+
+/// The catalogue as CSV: down the pipe as it is, or into the file named.
+///
+/// The file is written here rather than left to `>` for two reasons. Windows
+/// PowerShell re-encodes what a program prints before it reaches a redirected
+/// file, so the bytes that arrive are not the bytes that were written. And a
+/// file is where the byte-order mark belongs, which a pipe must not carry.
+fn list(shelf: &Shelf, file: Option<&str>) -> std::process::ExitCode {
+    let works = shelf.standing();
+    let count = works.len();
+    let Some(file) = file else {
+        print!("{}", listing::csv(works));
+        return std::process::ExitCode::SUCCESS;
+    };
+    if let Err(e) = beside::write(Path::new(file), listing::file(works)) {
+        eprintln!("{file}: {e}");
+        return std::process::ExitCode::FAILURE;
+    }
+    let seforim = if count == 1 {
+        "1 sefer".to_string()
+    } else {
+        format!("{count} seforim")
+    };
+    println!("{seforim} listed in {file}");
+    std::process::ExitCode::SUCCESS
 }
 
 fn add(shelf: &mut Shelf, file: Option<&str>) -> Result<(), String> {
