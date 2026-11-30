@@ -105,6 +105,9 @@ pub mod index;
 // half", two of which joined the files with nothing between them — and not one
 // of the six had heard of your own seforim.
 pub mod lexicon;
+// The catalogue as a list a person can open: one row per work, the catalogue's
+// own words, and a blank where it states nothing.
+pub mod listing;
 // A permanent id that names 1.2 MB of text names a volume, not a place (B12).
 // Counting them, and cutting them into places that anchors on the parent still
 // cover.

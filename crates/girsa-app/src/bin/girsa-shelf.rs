@@ -5,6 +5,7 @@
 //! cargo run -p girsa-app --bin girsa-shelf -- corpus personal add ~/חבורה.txt
 //! cargo run -p girsa-app --bin girsa-shelf -- corpus personal move bavli/berakhot שלי
 //! cargo run -p girsa-app --bin girsa-shelf -- corpus personal reset
+//! cargo run -p girsa-app --bin girsa-shelf -- corpus personal list > shelf.csv
 //! ```
 //!
 //! It is the same [`Shelf`] the window holds, called the same way, so what it
@@ -31,6 +32,7 @@ const USAGE: &str = "\
 usage: girsa-shelf [corpus] [personal] [command]
 
   show                     the shelf as a tree. The default
+  list                     every sefer as one line of CSV, to open as a table
   add <file>               put a sefer of your own on it
   move <slug> <shelf>      stand a sefer somewhere else
   reset                    forget your arrangement
@@ -71,6 +73,12 @@ fn main() -> std::process::ExitCode {
     let after = rest.get(1..).unwrap_or(&[]);
     let outcome = match verb {
         "show" => Ok(()),
+        // The list and nothing after it: this is redirected into a file, and a
+        // tree printed under the last row would be read as more rows.
+        "list" => {
+            print!("{}", girsa_corpus::listing::csv(shelf.works()));
+            return std::process::ExitCode::SUCCESS;
+        }
         "add" => add(&mut shelf, after.first().map(String::as_str)),
         "move" => put(
             &mut shelf,

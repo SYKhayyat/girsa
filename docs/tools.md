@@ -156,6 +156,7 @@ place to find out that a mapping is wrong.
 
 ```sh
 cargo run -p girsa-app    --bin girsa-shelf  corpus personal   # the shelf
+cargo run -p girsa-app    --bin girsa-shelf  corpus personal list > shelf.csv   # the shelf as a table
 cargo run -p girsa-app    --bin girsa-daf    corpus            # the page→daf mapping
 cargo run -p girsa-app    --bin girsa-chain  corpus forward <segment-id>  # the transmission chain
 cargo run -p girsa-app    --bin girsa-read   corpus personal status   # words off a scan
@@ -172,6 +173,12 @@ either way. `--from N` lists the places after the first N — the list is in
 reading order, so `--from 500`, then `--from 1000`, reaches every one — and a
 list that stopped short prints the flag that goes on. Two words are refused by
 name, because a phrase is `find`'s question.
+
+`girsa-shelf list` writes the whole catalogue as CSV, one sefer per line, yours
+included: `id`, `title`, `english_title`, `author`, `era`, `date`, `category`,
+`source`, `edition`, `provenance`, `licence` and `file`. Every value is the
+catalogue's own, and a sefer that states no licence has an empty field there
+rather than a guess. It is UTF-8 with no byte-order mark.
 
 `girsa-read` is the one worth knowing: `words`, `ocr`, `show`, `status` and
 `fix` over a scan you brought, all on a terminal.

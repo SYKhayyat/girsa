@@ -266,6 +266,10 @@ coverage diff reproducible.
 **Verdict — TAKE · S · P3.** A `girsa-corpus` export, documented in `tools.md`.
 Low urgency, high trust.
 
+**Taken.** `girsa-shelf list` writes the shelf as CSV through
+`girsa_corpus::listing`; `docs/tools.md` names the columns. The JSON half was
+already there: `works/index.jsonl` is the catalogue, one work per line.
+
 ### A7 · Series and multi-volume sets are first-class shelves
 
 **Site.** The library groups books whose titles share a series prefix
