@@ -86,6 +86,7 @@ Common stops, in the order you will meet them:
 | It said | What to do |
 |---|---|
 | `git exited 128` … `Repository not found` | the library's URL has moved. Clone it by hand and pass the path |
+| `… is not the archive that was verified` | `otzaria_latest.zip` has changed since it was downloaded: its sha256 is not the one recorded in `otzaria_latest.zip.done`, and both are printed. Nothing was unpacked. Delete the zip and its `.done` and run again to fetch it afresh |
 | `could not unpack …` | no `tar`, `unzip` or PowerShell that reads a zip. Unpack by hand, then `--otzaria <path>` |
 | `no library` | pass `--otzaria <path>` or `--download-otzaria`; see [`the-libraries.md`](the-libraries.md) |
 | `<path> has no אוצריא/ in it` | you pointed at the folder above or below the library. It is the one holding `אוצריא/` |

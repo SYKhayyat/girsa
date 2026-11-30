@@ -326,6 +326,19 @@
       "why": "AUDIT-lamdan item 7: the order was written down in four places and the one that performs it is a program. This is the shape drift takes — a step swapped, dropped or added in the program while the docs keep saying *the six below* — and the pinning test reads the sequence out of this file, so a wrong order is a red gate rather than a shelf missing its fifth step."
     },
     {
+      "name": "An archive that is not the one recorded is refused before it is unpacked",
+      "source": "tools/build-a-shelf.mjs",
+      "find": "if (found.sha256 !== record.sha256) {",
+      "replace": "if (found.bytes !== record.bytes) {",
+      "test": {
+        "file": "crates/girsa-app/tests/an_archive_that_is_not_the_one_recorded_is_refused.rs",
+        "fn": "an_archive_changed_since_it_was_verified_is_refused_and_told_why",
+        "keyword": "sha256"
+      },
+      "crate": "girsa-app",
+      "why": "#21: the marker beside a downloaded library was read as a yes or a no, so an archive that changed after it was verified was unpacked and imported as the library. The guard is the comparison of hashes, and the way it rots is back into the check it replaced — a count of bytes — which the pinning test defeats on purpose with a file of the same length and one byte different."
+    },
+    {
       "name": "A list that reaches the caches reaches the companions step",
       "source": "docs/the-libraries.md",
       "find": "girsa-companions  corpus                     # which seforim open beside which\n",

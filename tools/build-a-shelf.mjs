@@ -42,17 +42,23 @@
 // "Already there" is a claim this file has to be able to keep. For the
 // downloads that means **bytes verified against content-length**, with a
 // sidecar marker written only once the count agrees — a truncated archive is
-// deleted, never cached. For the long steps that call the binaries, whose
+// deleted, never cached. The marker records the sha256 of what was verified,
+// and the archive is **measured against it again before every unpacking**: one
+// that is no longer the file that was verified is refused, with both hashes,
+// and not unpacked (#21). For the long steps that call the binaries, whose
 // outputs are megabytes of derived files nobody wants to stat one by one, it
 // means a `.done` marker under `<corpus>/.shelf-build/`, written after the
 // step exits zero. Delete a marker (or the folder) to make a step run again.
 
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
+  createReadStream,
   createWriteStream,
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -197,6 +203,9 @@ function unzip(archive, into) {
  * any failure takes the partial file with it. There is no published checksum
  * for these archives to check against; length is the one fact on offer, and
  * not checking it is how 1.28 GB of truncation looked like success.
+ *
+ * What it answers with is what arrived — the count and the sha256 — which is
+ * what the marker records and `held` measures the file against afterwards.
  */
 async function download(url, to) {
   console.log(`   GET ${url}`);
@@ -205,11 +214,13 @@ async function download(url, to) {
   if (!response.ok) throw new Error(`${url} — ${response.status} ${response.statusText}`);
   const total = Number(response.headers.get("content-length") ?? 0);
   const out = createWriteStream(to);
+  const hash = createHash("sha256");
   let seen = 0;
   let printed = 0;
   try {
     for await (const chunk of response.body) {
       seen += chunk.length;
+      hash.update(chunk);
       if (!out.write(chunk)) {
         // Backpressure: wait for the drain rather than buffering the whole
         // archive in memory while the disk catches up.
@@ -236,6 +247,86 @@ async function download(url, to) {
     throw error;
   }
   process.stdout.write("\n");
+  return { bytes: seen, sha256: hash.digest("hex") };
+}
+
+/** What a file on disk is: how many bytes, and their sha256. */
+async function measured(path) {
+  const hash = createHash("sha256");
+  let bytes = 0;
+  for await (const chunk of createReadStream(path)) {
+    bytes += chunk.length;
+    hash.update(chunk);
+  }
+  return { bytes, sha256: hash.digest("hex") };
+}
+
+/**
+ * What a marker says was verified, or `null` when it says nothing readable.
+ *
+ * A marker written before the hash was recorded holds a count of bytes and
+ * nothing else; that is still a record, with no hash in it.
+ */
+function recorded(marker) {
+  const text = readFileSync(marker, "utf8").trim();
+  if (/^\d+$/.test(text)) return { bytes: Number(text), sha256: null };
+  try {
+    const { bytes, sha256 } = JSON.parse(text);
+    if (Number.isSafeInteger(bytes) && /^[0-9a-f]{64}$/.test(sha256)) return { bytes, sha256 };
+  } catch {
+    // Not a record. Said below, by the caller, with the file's name.
+  }
+  return null;
+}
+
+/**
+ * Hold an archive on disk to what was recorded when it was verified, and
+ * refuse it if it is no longer that file.
+ *
+ * The marker used to be a yes or a no: it existed, so the archive beside it
+ * was unpacked, whatever it had become since — a copy that lost a block, a
+ * file replaced by hand, a restore from the wrong backup. Nothing is deleted
+ * here: an archive this run did not download is not this run's to remove.
+ */
+async function held(archive, marker) {
+  const record = recorded(marker);
+  if (!record) {
+    throw new Error(
+      `${marker} does not say what was verified, so ${basename(archive)} cannot be held\n` +
+        `to it and was not unpacked. Delete both to fetch the archive again.`,
+    );
+  }
+  const found = await measured(archive);
+  const refuse = (was, is) =>
+    new Error(
+      `${archive} is not the archive that was verified, so it was not unpacked.\n` +
+        `   recorded:  ${was}\n` +
+        `   on disk:   ${is}\n` +
+        `It has changed since it was downloaded. Delete it and ${basename(marker)} to fetch it again.`,
+    );
+  if (record.sha256 === null) {
+    if (found.bytes !== record.bytes) {
+      throw refuse(
+        `${record.bytes} bytes (an earlier run recorded only its length)`,
+        `${found.bytes} bytes`,
+      );
+    }
+    console.log(
+      `   the archive is already downloaded; an earlier run recorded only its length\n` +
+        `   (${record.bytes} bytes), which agrees, and no hash to hold it to`,
+    );
+    return;
+  }
+  if (found.sha256 !== record.sha256) {
+    throw refuse(
+      `sha256 ${record.sha256}, ${record.bytes} bytes`,
+      `sha256 ${found.sha256}, ${found.bytes} bytes`,
+    );
+  }
+  console.log(
+    `   the archive is already downloaded and is the one that was verified\n` +
+      `   (sha256 ${found.sha256}), skipping`,
+  );
 }
 
 /** Is this path a directory with anything in it? */
@@ -307,14 +398,19 @@ async function main() {
       // download writes `.done`; anything else is fetched again.
       const settled = `${zip}.done`;
       mkdirSync(librariesDir, { recursive: true });
-      if (!existsSync(settled)) {
+      if (!existsSync(settled) || !existsSync(zip)) {
         rmSync(zip, { force: true });
-        await download(OTZARIA_ZIP, zip);
+        const arrived = await download(OTZARIA_ZIP, zip);
         // Written only after `download` verified what it got; and never
         // during --dry-run, where there is no archive to measure.
-        if (!dryRun) writeFileSync(settled, `${statSync(zip).size}\n`);
+        if (!dryRun) {
+          const record = { ...arrived, from: OTZARIA_ZIP, at: new Date().toISOString() };
+          writeFileSync(settled, `${JSON.stringify(record)}\n`);
+        }
       } else {
-        console.log("   the archive is already downloaded and verified, skipping");
+        // Even under --dry-run: it reads and writes nothing, and a plan that
+        // promises to unpack what a run would refuse is not a plan.
+        await held(zip, settled);
       }
       unzip(zip, otzaria);
       // Some builds of the archive nest one level. Point at whichever holds it.
