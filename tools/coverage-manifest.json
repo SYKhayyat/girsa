@@ -636,6 +636,19 @@
       },
       "crate": "girsa-search",
       "why": "#67 F8: the short names a reader types for the Shulchan Arukh and its chalakim are not either of a work's two titles; they are in the schema's nested list. With that read gone the lexicon still builds, counts the same works, and every abbreviated mareh makom typed into the box is unresolved."
+    },
+    {
+      "name": "A place is put above the hits only when it is really there",
+      "source": "crates/girsa-search/src/bar.rs",
+      "find": "        (!landing.places.is_empty()).then(|| Box::new(landing))",
+      "replace": "        Some(Box::new(landing))",
+      "test": {
+        "file": "crates/girsa-search/tests/a_place_typed_into_the_box_opens_there.rs",
+        "fn": "with_no_mode_chosen_a_line_that_names_nothing_here_is_offered_nothing",
+        "keyword": "near miss"
+      },
+      "crate": "girsa-search",
+      "why": "#67 F8: with no mode chosen the reader asked for words, and the place those words also name is an offer above the hits. A near miss offered there is the resolver interrupting a word search with a sefer nobody asked for; before this row neither the offer nor its limit was held by any test."
     }
   ],
   "uncovered": [

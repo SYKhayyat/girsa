@@ -1009,6 +1009,11 @@ records list for the three works. All of them opened the right place with no
 change to the resolver. The volume case has no counterpart here: the Mishnah
 Berurah is one work.
 
+The same file types the three quoted lines with no mode chosen, which is how
+the site's reader types them: the words are searched for and the place is the
+offer above the hits, and a line that names nothing on the shelf is offered
+nothing. No test held that offer before.
+
 ### F9 · The question mode
 
 **Site.** A separate "שאלה בהלכה" mode detects a yes/no question, extracts

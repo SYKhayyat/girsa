@@ -21,6 +21,15 @@
 //! which is the function `girsa-import` writes the shipped lexicon with. A
 //! lexicon typed out to fit the cases would pass whatever the import step did.
 //!
+//! # With no mode chosen
+//!
+//! The site's reader does not pick a mode, and neither does most of ours. The
+//! bar's ordinary answer to a line that also reads as a place is the words
+//! searched for, with the place put above the hits as an offer
+//! ([`Answer::Segments`]'s `landing`). The last tests type the same lines that
+//! way: the search still runs, the offer is the same place, and a line that
+//! names nothing that is there is offered nothing.
+//!
 //! # What it does not show
 //!
 //! Three works stand on this shelf. On a full shelf a short name can belong to
@@ -35,8 +44,13 @@ use std::path::{Path, PathBuf};
 
 use girsa_corpus::import;
 use girsa_corpus::segment::{Ordinal, SegmentId};
+use girsa_corpus::work::{slug_of, Source, Work};
 use girsa_ref::resolve::Context;
+use girsa_search::bar::{Answer, Bar};
+use girsa_search::chips::Chips;
 use girsa_search::citation::{Citations, NearMiss};
+use girsa_search::facets::Catalogue;
+use girsa_search::index::{BuildReport, Paging, SearchIndex};
 use serde_json::json;
 
 const ORACH_CHAYIM: &str = "shulchan-arukh/orach-chayim";
@@ -304,4 +318,112 @@ fn a_place_the_sefer_does_not_have_is_not_opened() {
         "{:?}",
         found.near
     );
+}
+
+/// The search bar over the same shelf, with every segment on it indexed.
+fn bar(root: &Path) -> Bar {
+    let works: Vec<Work> = NAMED
+        .iter()
+        .map(|named| {
+            let categories: Vec<String> =
+                named.categories.iter().map(ToString::to_string).collect();
+            Work {
+                slug: slug_of(named.en, &categories),
+                he_title: named.he.to_string(),
+                en_title: named.en.to_string(),
+                categories,
+                order: Vec::new(),
+                source: Source::Sefaria,
+                origin: PathBuf::new(),
+                schema: None,
+                author: None,
+                era: None,
+                comp_date: None,
+                version: None,
+                he_sections: Vec::new(),
+                commentary_on: Vec::new(),
+            }
+        })
+        .collect();
+
+    let mut index = SearchIndex::in_memory().expect("an index in memory");
+    let mut writer = index.writer().expect("a writer");
+    let mut segments = 0;
+    for work in &works {
+        let file = import::work_dir(root, &work.slug).join("segments.jsonl");
+        let body = std::fs::read_to_string(&file).expect("the segments of a work on the shelf");
+        for line in body.lines() {
+            let segment: import::Segment = serde_json::from_str(line).expect("a segment");
+            writer.add(&segment, &[]).expect("adding a segment");
+            segments += 1;
+        }
+    }
+    writer.commit().expect("committing");
+    index.reload().expect("reloading");
+    index
+        .declare(BuildReport {
+            works: works.len(),
+            segments,
+            link_types: true,
+        })
+        .expect("declaring what went in");
+    Bar::new(index, Catalogue::of(&works), root, None)
+}
+
+/// What a line typed with no mode chosen is offered above its hits: the place,
+/// `nothing offered`, or a sentence about an answer that was not a search.
+fn offered(bar: &Bar, typed: &str) -> String {
+    match bar.ask(
+        typed,
+        &Chips::default(),
+        Paging::first(),
+        &Context::default(),
+    ) {
+        Answer::Segments { landing: None, .. } => "nothing offered".to_string(),
+        Answer::Segments {
+            landing: Some(landing),
+            ..
+        } => match landing.only() {
+            Some(place) => place.run.first.to_string(),
+            None => format!("OFFERED, AND NOT ONE PLACE: {:?}", landing.places),
+        },
+        other => format!("NOT A SEARCH: {other:?}"),
+    }
+}
+
+#[test]
+fn with_no_mode_chosen_the_words_are_searched_for_and_the_place_is_offered() {
+    // The review's three lines again, typed the way the site's reader types
+    // them: into the box, with nothing chosen. The answer is still a search for
+    // the words, which is what was asked, and the place is the offer above it.
+    let root = shelf("girsa-a-place-typed-offered");
+    let bar = bar(&root);
+    let cases = [
+        ("חושן משפט קצ ג", SIMAN_190_SEIF_3),
+        ("ברכות ב:", DAF_2B),
+        ("שו״ע או״ח רנג ב", SIMAN_253_SEIF_2),
+    ];
+    let got: Vec<(&str, String)> = cases
+        .iter()
+        .map(|(typed, _)| (*typed, offered(&bar, typed)))
+        .collect();
+    let _ = std::fs::remove_dir_all(&root);
+    for ((typed, place), (_, landed)) in cases.iter().zip(&got) {
+        assert_eq!(landed, place, "{typed}");
+    }
+}
+
+#[test]
+fn with_no_mode_chosen_a_line_that_names_nothing_here_is_offered_nothing() {
+    // Nobody asked for a place, so there is no near miss to report: a siman
+    // the sefer does not have and a sefer the lexicon does not know are each
+    // a search for words with nothing above it.
+    let root = shelf("girsa-a-place-typed-not-offered");
+    let bar = bar(&root);
+    let lines = ["או״ח תרצ א", "יורה דעה א א"];
+    let got: Vec<String> = lines.iter().map(|typed| offered(&bar, typed)).collect();
+    let _ = std::fs::remove_dir_all(&root);
+    for (typed, landed) in lines.iter().zip(&got) {
+        assert_eq!(landed, "nothing offered", "{typed}");
+    }
 }
