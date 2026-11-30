@@ -105,6 +105,11 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   **F16, which wants a ruling:** a shem typed the way the page draws it
   (`אלקים`) is searched for as typed, and the index holds `אלהים`. The way
   back is not a function — `קל` is also a word.
+  **F17, which wants a ruling:** a daf typed with its amud as a second
+  numeral, the ordinary way, resolves to `2:2` and opens nothing; the schema
+  could settle it, and it would change what a bare masechet name opens.
+  **F18:** an abbreviation typed with no gershayim at all is unresolved
+  against Sefaria's own spellings.
   (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F6
   the find bar could not land on a shem under the default `Shemos`; F9
   the window's header for Regex, Citation and Instruments was the engine's
@@ -361,6 +366,15 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   runs the binary over the fixture shelf. **Not verified**: it has not run on
   a real shelf, and Excel was not there to open the file. The box on the issue
   is not ticked; `gh` was signed out.
+- [x] #67 F8 the site's reference-jump cases as a regression list:
+  `a_place_typed_into_the_box_opens_there.rs` types them into the search
+  bar's citation mode (`Citations::look_up`) over a lexicon made by
+  `lexicon::from_schemas` from Sefaria's own spellings of three works. The
+  three quoted lines, the abbreviations with each gershayim character, the
+  numerals and both sides of a daf all open the right segment; nothing in the
+  resolver had to change. **Not verified**: the shipped lexicon, where a
+  short name can belong to a second sefer and the line becomes a choice. The
+  box on the issue is not ticked; `gh` was signed out.
 - [ ] Features: #44 Gedolah desk, #45 live quoted refs, #46 commentators register, #47 parallels desk, #48 concordance, #49 mitzvot registry, #50 lanes, #51 whole-word+scope, #52 biographies, #22 Otzaria grab-bag, #18 plugins, #20 magiah, #21 hash-verified updates.
 - [ ] Perf: #15 pane walks, #14 batched linkWords, #12 degraded-ocr dup, #11
   (closed 2026-09-03 — verify).
