@@ -117,6 +117,9 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   finish; the shelf itself does not.
   **F20:** the tools archive a release ships has five of the six binaries a
   shelf is built with; `girsa-companions` is not packed.
+  **F21:** a mekor that ends a sentence is not read: a full stop, a
+  semicolon or a colon after its last number is taken into the address.
+  **F22:** a pin on a link the reader drew is recorded and never read.
   (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F18
   an abbreviation typed with no gershayim at all was unresolved against
   Sefaria's own spellings; the box reads the bare letters as the name when
@@ -532,8 +535,70 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   two libraries. Nothing was downloaded, so the path that brings a newer
   archive to the disk was not run, and none of it has run on a real library
   or on Windows.
+- [~] #45 the sources a commentary quotes, as live references. The issue is
+  five things: the quoted references of a unit kept as a property of it, the
+  linkifier promoted from the reader's own writing to the corpus, an index
+  from a source back to who quotes it, a reference that follows its source
+  when the source moves, and the reference riding in the Source Packet.
+  **The far end follows** landed 30 November (`dae88e9`, `463fb89`,
+  `e2fa2ab`): a row of the links panel names the place at its other end where
+  that place is now, after upstream folded it into its neighbour, cut it up
+  or put a se'if above it, and a place upstream deleted is listed under its
+  sefer alone, says so, and cannot be opened. `Shelf::moves` answers it
+  without opening the far sefer.
+  **The words of the line** landed 1 December. A mekor a commentary writes
+  in its own text was ink: the graph knew the same thing as one row among
+  forty, and nothing joined the two. `girsa_app::quoted::in_the_words` reads
+  the line by linkify's three rules, with its brackets opened, and keeps a
+  citation only where a link of the same line already lands inside the
+  address it spells; what it answers is that link, on those words. So the
+  rule that the corpus is never linkified by its words alone stands, and
+  `Line::of` and its test are untouched: a mekor no link stands behind stays
+  ink, and so does one whose only link the reader rejected. The words are
+  held against the name the link was written with and answered with where
+  the place is today. Pushed one down, it is followed, and the answer says it
+  `moved`, because the address in the words is another se'if's now. Deleted,
+  it is listed, says `gone`, and opens nothing. A citation of a whole siman
+  or daf lists every place held inside it and chooses none. MCP `links`
+  carries it as `quoted`, counted in the text `read` hands out, and says
+  `quoted_read: false` on a corpus with no lexicon.
+  **The chain follows as well.** Read as a sibling of the panel and found
+  not to: a hop printed the address its row was written with, so a chain ran
+  through `1:3` after `1:3` had become other words, and through the
+  neighbour of a deleted se'if. `Names::of_stored` names a place out of the
+  graph where it stands, and the chain panel's rows, `girsa-chain` and MCP
+  `trace`, `path` and `fork` read it. A hop onto a deleted place stays in the
+  chain with no address; in the window its button is disabled and it is not
+  asked for its words.
+  Held by `a_quoted_source_in_the_words_is_a_live_reference.rs`, fourteen
+  tests, and `a_mekor_in_the_words_is_told_with_where_it_leads.rs`, four;
+  nine mutation-table rows; and four checks in the window's chain test. Every
+  guard was broken by hand and seen red in the test that names it, and the
+  chain was watched printing the stale address before it was changed.
+  **Left, and why the box is not ticked**: the window does not draw a quoted
+  mekor in the text. `Line::of` draws a page with no links in hand, reading
+  a commentary's whole shard to draw one is a cost nobody has measured on a
+  real shelf, and a new window surface waits on the ruling about the window
+  like the others (item 8 of the ordered plan). The quoted references are
+  not a stored property of a unit: they are worked out from the line and its
+  links on each ask. The index from a source to who quotes it is
+  `inbound.jsonl`, as it was, and nothing was added to it. The packet field
+  is a Source Packet change, which is STOP AND ASK. A mekor that names two
+  seforim stays ink even where the line's links would settle which, and a
+  mekor at the end of a sentence is not read at all (F21). A pin on a link
+  the reader drew is still not read (F22). The walk of a chain past a moved
+  place runs in the names the rows were written with and was not changed;
+  the two sides of a fork go through the same function as a hop and have no
+  test of their own.
+  **Not verified**: none of it has met a real corpus, so how many of a
+  commentary's written mekoros a link stands behind is unmeasured, and so is
+  the cost of asking every far sefer of a long chain where its places are
+  now. The window's change was type-checked and its two decisions checked
+  under node; `eyes`, which would press the disabled button, was not run.
+  The issue itself was not read: its five items are from the notes of the
+  session that read it on 30 November.
 - [ ] Features with code in the tree and no entry here saying what landed or what is
-  left: #45 live quoted refs, #47 parallels desk. Not
+  left: #47 parallels desk. Not
   started: #49 mitzvot registry, #50 lanes, #18 plugins, #20 magiah. (Those with an
   entry of their own are not repeated on this line.)
 - [x] #14 the words of a chain are one request: the chain panel sent a

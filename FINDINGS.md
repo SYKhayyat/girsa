@@ -36,6 +36,8 @@ next reader can tell *fixed* from *forgotten*.
 | F18 | An abbreviation typed without its gershayim is not a name the box knows | fixed in the box, `46ba751`; not made in the lexicon, and not run on a real shelf |
 | F19 | A link import stopped part of the way leaves the old caches standing over shards it has half rewritten | open, read and not run; the tool that runs the step says so, the shelf does not |
 | F20 | The tools archive a release ships cannot build a shelf by the documented steps | open, read in `ci.yml`; `girsa-companions` is not packed |
+| F21 | A mekor that ends a sentence is not read | open, run; a full stop after the last number of a citation is read into it |
+| F22 | A pin on a link the reader drew is recorded and never read | open, read and not run |
 
 ---
 
@@ -761,3 +763,58 @@ and names the binary that is missing, so the gap is said and not walked into.
 **Resolving test.** The list of binaries CI packs is read out of `ci.yml` and
 held to the steps `tools/build-a-shelf.mjs` performs, the way
 `the_shelf_build_order_is_written_once.rs` holds the prose to them.
+
+## F21 — A mekor that ends a sentence is not read
+
+**Claim.** `girsa_app::linkify` reads `Orach Chayim 1:3,` and reads nothing in
+`Orach Chayim 1:3.`, `Orach Chayim 1:3;` or `Orach Chayim 1:3:`. A full stop,
+a semicolon or a colon after the last number of a citation is taken into the
+address, the address is no longer numbers, and the citation is dropped. So a
+mekor at the end of a sentence in a note of the reader's is not a link (W19),
+and since #45 a mekor at the end of a sentence in a commentary is not put on
+the link that holds it.
+
+**Evidence.** `crates/girsa-app/src/citing.rs`, `word_positions`: a word ends
+at white space and nowhere else. Nine lines were given to `linkify` with a
+lexicon of one title. The three that ended the citation with `.`, `;` and `:`
+came back empty. The one that ended it with a comma came back with the comma
+inside the range.
+
+**How established.** Run, 2026-12-01, in a scratch test that was not kept.
+Only in Latin letters and digits. Not run: the same in the letters a sefer is
+printed in, where the last number is a letter with a geresh after it. Not
+measured: how often a mekor ends a sentence on a real shelf.
+
+**Why it was not fixed.** A dot or a colon after a daf's number is the amud,
+so the mark cannot be cut off wherever it is found, and which marks belong to
+the sentence is a change to what linkify accepts. `quoted::in_the_words`
+takes a trailing comma off the range and does nothing else about it.
+
+**Resolving test.** In `citing.rs`: a title and numbers followed by a full
+stop is one citation and its range ends before the stop; a daf written with a
+dot for its amud still reads as that amud; a citation followed by a semicolon
+reads.
+
+## F22 — A pin on a link the reader drew is recorded and never read
+
+**Claim.** Pinning a row the reader drew writes a `Pinned` record under the
+edge's name and succeeds. `Repairs::drawn` builds every drawn link with
+`Repaired::of(edge)`, whose `pinned` is `None`, and does not look for records
+under that name. The one path that puts a pin on a link, `Repairs::over`, is
+walked only for edges read out of a shard. So the pin never comes back: the
+row says nothing about words, and selecting the pinned words does not narrow
+the panel to it.
+
+**Evidence.** `crates/girsa-link/src/repair.rs`: the end of `drawn`, and the
+`Pinned` arm of `over`.
+
+**How established.** Read, 2026-11-30 and again 2026-12-01. Not run: no test
+draws a link and then pins it. Whether a verdict or a retype on a drawn link
+is lost the same way was not read.
+
+**Why it was not fixed.** It is in the repair layer, which the work it was
+found beside (#45) did not otherwise change.
+
+**Resolving test.** In `the_links_on_this_line.rs`: draw a link, pin it on
+words of the line, open the shelf again. The row's span is those words, and
+`touching_words` asked about other words drops it.
