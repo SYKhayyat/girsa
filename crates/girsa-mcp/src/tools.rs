@@ -168,7 +168,9 @@ pub fn catalogue(writable: bool) -> Value {
     — into segment ids. A citation with more than one plausible target comes back \
     as every candidate, never as a pick. There is no reader standing here: pass \
     `sefer` when the citation is relative to a work you are already in, and read \
-    `resolved_against` on the reply.",
+    `resolved_against` on the reply. An abbreviation typed with no gershayim is \
+    read as one when numbers follow it and the line names nothing as it stands; \
+    `read_without_its_marks` says when that happened.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1078,6 +1080,9 @@ fn resolve(server: &Server, args: &Value) -> Result<Value, String> {
         "resolved_against": scoped,
         "near_misses": landing.near.len(),
         "spellings_not_shown": landing.more_spellings,
+        // The name was read as an abbreviation with its gershayim left off
+        // (`אוח` for `או"ח`), which is a reading of what was not written.
+        "read_without_its_marks": landing.bare,
     }))
 }
 

@@ -427,18 +427,27 @@ impl Bar {
                 offers,
                 note,
                 landing: _,
-            }) => Answer::Segments {
-                results,
-                offers,
-                note,
+            }) => {
                 // The words were searched for and the count is honest. If they
                 // also read as a place, that is put in front of the reader as
                 // an **offer** — see the field's note. `Regex` is left out
                 // because a pattern is not a mareh makom in any reading of it.
-                landing: (chips.mode != Mode::Regex)
+                //
+                // A place read out of letters with no mark on them (F18) is
+                // offered only over a search that found nothing. `חומ` is a
+                // word as well as Choshen Mishpat, and where the words were
+                // found, they are what was asked for.
+                let landing = (chips.mode != Mode::Regex)
                     .then(|| self.also_a_place(text, context))
-                    .flatten(),
-            },
+                    .flatten()
+                    .filter(|landing| !landing.bare || results.total == 0);
+                Answer::Segments {
+                    results,
+                    offers,
+                    note,
+                    landing,
+                }
+            }
             Ok(answer) => answer,
             Err(why) => Answer::Refused(why),
         }

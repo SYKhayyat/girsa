@@ -729,6 +729,71 @@
       "why": "#67 F8: with no mode chosen the reader asked for words, and the place those words also name is an offer above the hits. A near miss offered there is the resolver interrupting a word search with a sefer nobody asked for; before this row neither the offer nor its limit was held by any test."
     },
     {
+      "name": "An abbreviation typed with no mark is read as the name it is",
+      "source": "crates/girsa-search/src/citation.rs",
+      "find": "        let bare = Lexicon::from_tsv(&bare_rows(titles.tsv(), &spellings));",
+      "replace": "        let bare = Lexicon::from_tsv(\"\");",
+      "test": {
+        "file": "crates/girsa-search/tests/a_place_typed_into_the_box_opens_there.rs",
+        "fn": "an_abbreviation_typed_with_no_mark_at_all_reaches_its_sefer",
+        "keyword": "F18"
+      },
+      "crate": "girsa-search",
+      "why": "F18: Sefaria lists an abbreviation with its gershayim and never without, so the bare letters are in no lexicon the importer writes, and the commonest way to type the Shulchan Arukh's chalakim with no quote key named nothing. The spellings are held beside the lexicon and not in it; with them gone every other case in the file still passes."
+    },
+    {
+      "name": "Bare letters are a name only when numbers follow them",
+      "source": "crates/girsa-search/src/citation.rs",
+      "find": "        a_name_and_numbers.then_some(read)",
+      "replace": "        (!candidates.is_empty()).then_some(read)",
+      "test": {
+        "file": "crates/girsa-search/tests/a_place_typed_into_the_box_opens_there.rs",
+        "fn": "bare_letters_with_no_number_after_them_are_not_a_name",
+        "keyword": "Only a number"
+      },
+      "crate": "girsa-search",
+      "why": "F18: two letters with the mark taken off are also a word. Without this rule the box opens Choshen Mishpat for somebody who typed the word for heat, and says nothing about having guessed."
+    },
+    {
+      "name": "An answer the shelf could not refute is not replaced by a bare reading",
+      "source": "crates/girsa-search/src/citation.rs",
+      "find": "                .any(|n| matches!(n, NearMiss::NotOnTheShelf { .. }));",
+      "replace": "                .any(|_| false);",
+      "test": {
+        "file": "crates/girsa-search/tests/a_place_typed_into_the_box_opens_there.rs",
+        "fn": "where_the_reader_is_standing_does_not_take_the_bare_name_for_a_section",
+        "keyword": "nothing here can"
+      },
+      "crate": "girsa-search",
+      "why": "F18: the bare reading is asked only when every candidate was refuted by a sefer that is here. A candidate whose sefer is absent is not refuted, and replacing it with a sefer that happens to be downloaded is picking by what is on the disk."
+    },
+    {
+      "name": "A bare reading is not offered over a search that found its words",
+      "source": "crates/girsa-search/src/bar.rs",
+      "find": "                    .filter(|landing| !landing.bare || results.total == 0);",
+      "replace": "                    .filter(|_| true);",
+      "test": {
+        "file": "crates/girsa-search/tests/a_place_typed_into_the_box_opens_there.rs",
+        "fn": "with_no_mode_chosen_bare_letters_the_search_found_are_words",
+        "keyword": "a word that was found"
+      },
+      "crate": "girsa-search",
+      "why": "F18: with no mode chosen nobody asked for a place. A name typed with its mark is offered above the hits because it can only be a name; bare letters the search found are words somebody was looking for, and a sefer put above them is the resolver interrupting."
+    },
+    {
+      "name": "The lexicon running text is read with holds no bare abbreviation",
+      "source": "crates/girsa-corpus/src/lexicon.rs",
+      "find": "    out.extend(reader_spellings(&out));",
+      "replace": "    out.extend(reader_spellings(&out)); out.extend(out.clone().iter().map(|v| v.replace('\\u{5f4}', \"\")));",
+      "test": {
+        "file": "crates/girsa-app/tests/a_citation_in_your_own_writing_is_a_link.rs",
+        "fn": "letters_that_are_an_abbreviation_with_its_mark_left_off_are_not_a_link",
+        "keyword": "became a link"
+      },
+      "crate": "girsa-app",
+      "why": "F18: the obvious fix is a bare spelling for every abbreviation in `lexicon.tsv`, and that file is what linkify reads a reader's own prose with and what the link importer resolves Sefaria's citations against. Made there, the fix is a link on the word for heat. This row is what goes red when somebody makes it there."
+    },
+    {
       "name": "One request for a chain answers every sefer in it",
       "source": "crates/girsa-app/src/link_words.rs",
       "find": "        out.extend(in_sefer(sefer.borrow(), ats, drawn));",

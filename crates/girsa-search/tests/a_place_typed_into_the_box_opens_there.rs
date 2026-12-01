@@ -30,6 +30,15 @@
 //! way: the search still runs, the offer is the same place, and a line that
 //! names nothing that is there is offered nothing.
 //!
+//! # With no mark typed (F18)
+//!
+//! Sefaria lists each abbreviation with its gershayim and never without, so
+//! `אוח` is in no lexicon the importer writes. The box reads it as the
+//! abbreviation it is when two things hold: the line opened nothing as it
+//! stood, and numbers follow the letters. With no mode chosen there is a
+//! third: the words were found nowhere, because `חומ` is also a word and a
+//! search that found it is the answer to what was typed.
+//!
 //! # What it does not show
 //!
 //! Three works stand on this shelf. On a full shelf a short name can belong to
@@ -282,6 +291,148 @@ fn a_hebrew_numeral_is_the_number_it_spells_and_not_its_neighbour() {
 }
 
 #[test]
+fn an_abbreviation_typed_with_no_mark_at_all_reaches_its_sefer() {
+    // F18. The same three abbreviations with nothing between the letters:
+    // alone, together, with the words for siman and se'if, with the numeral
+    // still marked, and with one of two marks typed.
+    check(
+        "girsa-a-place-typed-bare",
+        &[
+            ("אוח רנג ב", SIMAN_253_SEIF_2),
+            ("שוע אוח רנג ב", SIMAN_253_SEIF_2),
+            ("שולחן ערוך אוח רנג ב", SIMAN_253_SEIF_2),
+            ("אוח סימן רנג סעיף ב", SIMAN_253_SEIF_2),
+            ("אוח סי' רנג סע' ב", SIMAN_253_SEIF_2),
+            ("אוח רנ״ג ב׳", SIMAN_253_SEIF_2),
+            ("אוח רנג:ב", SIMAN_253_SEIF_2),
+            ("שו״ע אוח רנג ב", SIMAN_253_SEIF_2),
+            ("שוע או״ח רנג ב", SIMAN_253_SEIF_2),
+            ("חומ קצ ג", SIMAN_190_SEIF_3),
+            ("חמ קצ ג", SIMAN_190_SEIF_3),
+            ("שוע חומ קצ ג", SIMAN_190_SEIF_3),
+            ("אוח רנב ד", "girsa:shulchan-arukh/orach-chayim/252:4#4"),
+        ],
+    );
+}
+
+#[test]
+fn a_name_read_without_its_mark_says_that_it_was() {
+    // The reading is a guess about what was left off, and a caller that draws
+    // the answer has to be able to tell it from a name that was typed whole.
+    let root = shelf("girsa-a-place-typed-bare-said");
+    let bar = Citations::open(&root, None).expect("a lexicon");
+    let bare = bar.look_up("אוח רנג ב", &Context::default());
+    let marked = bar.look_up("או״ח רנג ב", &Context::default());
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(bare.bare, "read without its mark, and not said");
+    assert!(!marked.bare, "the mark was typed");
+    assert_eq!(
+        bare.only().map(|place| place.run.first.to_string()),
+        marked.only().map(|place| place.run.first.to_string()),
+    );
+}
+
+#[test]
+fn bare_letters_with_no_number_after_them_are_not_a_name() {
+    // `חומ` is heat and `חמ` is hot. Alone, or followed by a word, the letters
+    // are what they were before: nothing the lexicon knows. Only a number
+    // after them makes a mareh makom of them.
+    let root = shelf("girsa-a-place-typed-bare-alone");
+    let bar = Citations::open(&root, None).expect("a lexicon");
+    let lines = ["אוח", "חומ", "חמ", "שוע אוח", "חומ היום", "אוח סימן"];
+    let got: Vec<String> = lines.iter().map(|typed| lands_on(&bar, typed)).collect();
+    let _ = std::fs::remove_dir_all(&root);
+    for (typed, landed) in lines.iter().zip(&got) {
+        assert!(
+            landed.starts_with("NOT ONE PLACE: Unresolved, 0 places"),
+            "{typed}: {landed}"
+        );
+    }
+}
+
+#[test]
+fn a_siman_the_sefer_does_not_have_is_said_of_the_sefer_the_bare_letters_name() {
+    // The bare reading is held to the rule the marked one is held to: the
+    // sefer is here, the siman is not, and nothing near it is opened.
+    let root = shelf("girsa-a-place-typed-bare-absent");
+    let bar = Citations::open(&root, None).expect("a lexicon");
+    let found = bar.look_up("אוח תרצ א", &Context::default());
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(found.places.is_empty(), "{:?}", found.places);
+    assert!(
+        found.near.iter().any(|near| matches!(
+            near,
+            NearMiss::AddressNotThere { work, .. } if work == ORACH_CHAYIM
+        )),
+        "{:?}",
+        found.near
+    );
+}
+
+#[test]
+fn where_the_reader_is_standing_does_not_take_the_bare_name_for_a_section() {
+    // Standing in a sefer, an unknown first word is read as a section of that
+    // sefer, which resolves and lands nowhere. That is not an answer the bare
+    // reading may be hidden behind: the line opens where it would have opened
+    // from nowhere. And a line that does open where the reader stands is not
+    // touched: `רנד א` is siman 254 of the sefer they are in.
+    let root = shelf("girsa-a-place-typed-bare-standing");
+    // Berakhot stays in the lexicon and leaves the shelf, for the last case.
+    std::fs::remove_dir_all(import::work_dir(&root, BERAKHOT)).expect("a work to take away");
+    let bar = Citations::open(&root, None).expect("a lexicon");
+    let standing = Context {
+        work: Some(vec!["shulchan-arukh".into(), "choshen-mishpat".into()]),
+        address: girsa_ref::Address::parse("190:1"),
+    };
+    let elsewhere = bar.look_up("אוח רנג ב", &standing);
+    let here = bar.look_up("קצא א", &standing);
+    // Two answers that open nothing and are not the bare reading's to replace:
+    // a siman the sefer at hand does not have, which is a fact about that
+    // sefer; and a sefer the shelf does not hold, which nothing here can
+    // refute.
+    let absent = bar.look_up("תרצ א", &standing);
+    let not_held = Context {
+        work: Some(vec!["bavli".into(), "berakhot".into()]),
+        address: girsa_ref::Address::parse("2a:1"),
+    };
+    let unrefuted = bar.look_up("אוח רנג ב", &not_held);
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(!absent.bare && absent.places.is_empty(), "{absent:?}");
+    assert!(
+        matches!(
+            absent.near.as_slice(),
+            [NearMiss::AddressNotThere { work, .. }] if work == CHOSHEN_MISHPAT
+        ),
+        "{:?}",
+        absent.near
+    );
+    assert!(
+        !unrefuted.bare && unrefuted.places.is_empty(),
+        "{unrefuted:?}"
+    );
+    assert!(
+        matches!(
+            unrefuted.near.as_slice(),
+            [NearMiss::NotOnTheShelf { work, .. }] if work == BERAKHOT
+        ),
+        "{:?}",
+        unrefuted.near
+    );
+    assert_eq!(
+        elsewhere.only().map(|place| place.run.first.to_string()),
+        Some(SIMAN_253_SEIF_2.to_string()),
+        "{:?}",
+        elsewhere.near
+    );
+    assert!(elsewhere.near.is_empty(), "{:?}", elsewhere.near);
+    assert_eq!(
+        here.only().map(|place| place.run.first.to_string()),
+        Some("girsa:shulchan-arukh/choshen-mishpat/191:1#9".to_string())
+    );
+    assert!(!here.bare);
+}
+
+#[test]
 fn the_two_sides_of_a_daf_are_two_places() {
     // A full stop is the first side and a colon the second, which is the
     // notation of the printed Shas; the amud can also be written out as an
@@ -426,4 +577,65 @@ fn with_no_mode_chosen_a_line_that_names_nothing_here_is_offered_nothing() {
     for (typed, landed) in lines.iter().zip(&got) {
         assert_eq!(landed, "nothing offered", "{typed}");
     }
+}
+
+#[test]
+fn with_no_mode_chosen_bare_letters_are_offered_their_place_when_the_words_are_nowhere() {
+    // The shelf's segments hold numerals and no words, so the search finds
+    // nothing and the place is what there is to offer.
+    let root = shelf("girsa-a-place-typed-bare-offered");
+    let bar = bar(&root);
+    let cases = [
+        ("אוח רנג ב", SIMAN_253_SEIF_2),
+        ("שוע חומ קצ ג", SIMAN_190_SEIF_3),
+    ];
+    let got: Vec<String> = cases
+        .iter()
+        .map(|(typed, _)| offered(&bar, typed))
+        .collect();
+    let _ = std::fs::remove_dir_all(&root);
+    for ((typed, place), landed) in cases.iter().zip(&got) {
+        assert_eq!(landed, place, "{typed}");
+    }
+}
+
+#[test]
+fn with_no_mode_chosen_bare_letters_the_search_found_are_words() {
+    // `חומ קצ ג` typed by somebody looking for those words, on a shelf where
+    // they stand. Nobody asked for a place, the search answered, and the
+    // letters are a word that was found: nothing is put above the hits. The
+    // same line with the mark typed is a name whatever the search found, and
+    // is offered as it always was.
+    let root = shelf("girsa-a-place-typed-bare-words");
+    let dir = import::work_dir(&root, BERAKHOT);
+    let file = dir.join("segments.jsonl");
+    let mut body = std::fs::read_to_string(&file).expect("the segments of berakhot");
+    let id = SegmentId::new(BERAKHOT, vec!["3b".into(), "1".into()], Ordinal::root(10));
+    body.push_str(&format!(
+        "{{\"id\":\"{id}\",\"kind\":\"text\",\"text\":\"חומ קצ ג\"}}\n"
+    ));
+    let marked = SegmentId::new(BERAKHOT, vec!["3b".into(), "2".into()], Ordinal::root(11));
+    body.push_str(&format!(
+        "{{\"id\":\"{marked}\",\"kind\":\"text\",\"text\":\"חו״מ קצ ג\"}}\n"
+    ));
+    std::fs::write(&file, body).expect("segments");
+    let bar = bar(&root);
+    let found = match bar.ask(
+        "חומ קצ ג",
+        &Chips::default(),
+        Paging::first(),
+        &Context::default(),
+    ) {
+        Answer::Segments { results, .. } => results.total,
+        other => panic!("not a search: {other:?}"),
+    };
+    let bare = offered(&bar, "חומ קצ ג");
+    let with_its_mark = offered(&bar, "חו״מ קצ ג");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(
+        found > 0,
+        "the words stand on this shelf and were not found"
+    );
+    assert_eq!(bare, "nothing offered");
+    assert_eq!(with_its_mark, SIMAN_190_SEIF_3);
 }

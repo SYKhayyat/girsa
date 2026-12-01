@@ -1317,6 +1317,9 @@ fn rail(facets: &Facets) {
 /// A citation: a jump, a choice, or neither — and never a guess.
 fn cited(bar: &Bar, landing: &Landing) {
     println!("{}", landing.describe());
+    if landing.bare {
+        println!("  read as an abbreviation typed without its mark");
+    }
     for place in &landing.places {
         println!("  {}  →  {}", place.reference, place.run.first);
         if let Ok(Some(hit)) = bar.index().segment(&place.run.first) {

@@ -140,3 +140,82 @@ fn the_link_lands_on_the_words_after_the_nikud_comes_off() {
         )]
     );
 }
+
+/// The lexicon the importer writes for two chalakim of the Shulchan Arukh,
+/// from the spellings Sefaria's index records list for them, read the way
+/// linkify's callers read it.
+fn imported(name: &str) -> girsa_ref::Lexicon {
+    let root = std::env::temp_dir().join(name);
+    let _ = std::fs::remove_dir_all(&root);
+    let schemas = root.join("schemas");
+    std::fs::create_dir_all(&schemas).expect("a schema directory");
+    for (en, he, spellings) in [
+        (
+            "Shulchan Arukh, Orach Chayim",
+            "שולחן ערוך, אורח חיים",
+            ["או״ח", "שו״ע או״ח", "אורח חיים"],
+        ),
+        (
+            "Shulchan Arukh, Choshen Mishpat",
+            "שולחן ערוך, חושן משפט",
+            ["חו״מ", "ח״מ", "חושן משפט"],
+        ),
+    ] {
+        let titles: Vec<_> = spellings
+            .iter()
+            .map(|text| serde_json::json!({ "text": text, "lang": "he" }))
+            .collect();
+        let schema = serde_json::json!({
+            "title": en,
+            "heTitle": he,
+            "categories": ["Halakhah", "Shulchan Arukh"],
+            "schema": { "titles": titles },
+        });
+        std::fs::write(
+            schemas.join(format!("{}.json", en.replace(' ', "_"))),
+            schema.to_string(),
+        )
+        .expect("a schema");
+    }
+    let built = girsa_corpus::lexicon::from_schemas(&schemas).expect("schemas that read");
+    std::fs::write(root.join("lexicon.tsv"), built.tsv).expect("a lexicon");
+    let lexicon = girsa_corpus::lexicon::Titles::of(&root)
+        .expect("the lexicon just written")
+        .lexicon();
+    let _ = std::fs::remove_dir_all(&root);
+    lexicon
+}
+
+#[test]
+fn letters_that_are_an_abbreviation_with_its_mark_left_off_are_not_a_link() {
+    // F18. The search box reads `אוח רנג ב` as the Orach Chayim when a reader
+    // typed it there and it named nothing else. Running text is not asked a
+    // question: `חומ` is heat and `חמ` is hot, each can stand before two
+    // letters that also count, and a link on them is a mekor nobody wrote. So
+    // the bare spellings are not in the lexicon, which is all linkify reads.
+    let lexicon = imported("girsa-linkify-bare-letters");
+    for prose in [
+        "והיה חומ קצ ג ימים",
+        "מים חמ קצ ג",
+        "אוח רנג ב",
+        "ועיין שוע אוח רנג ב",
+    ] {
+        let found = girsa_app::linkify(&lexicon, prose);
+        assert!(
+            found.is_empty(),
+            "bare letters became a link in running text: {prose}: {found:?}"
+        );
+    }
+
+    // And the lexicon is alive: the same place with its mark is the link it
+    // always was, beside the bare letters that are still words.
+    let found = girsa_app::linkify(&lexicon, "מים חמ קצ ג ועיין חו״מ קצ ג");
+    let cited: Vec<(&str, &str)> = found
+        .iter()
+        .map(|link| (link.text.as_str(), link.reference.as_str()))
+        .collect();
+    assert_eq!(
+        cited,
+        [("חו״מ קצ ג", "girsa:shulchan-arukh/choshen-mishpat/190:3")]
+    );
+}

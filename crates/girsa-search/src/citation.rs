@@ -32,6 +32,30 @@
 //! The last row is the only one that is a suggestion rather than a fact, and it
 //! is offered as a list of spellings a reader picks from, exactly like the
 //! ambiguity path.
+//!
+//! # A name typed without its mark (F18)
+//!
+//! `אוח רנג ב` is how the same citation is typed by somebody who did not reach
+//! for the quote key, and the lexicon has no such spelling: Sefaria lists an
+//! abbreviation with its gershayim and never without. Which mark was typed is
+//! folded away by the resolver; that none was is not.
+//!
+//! The bare spellings are **not written into the lexicon**. `חמ` is *hot* and
+//! `חומ` is *heat*, and the lexicon is what linkify reads running text with
+//! and what `girsa-link-import` resolves four million of Sefaria's own
+//! citations against: a spelling added there is a link on a word nobody wrote
+//! as a citation, or an edge dropped as ambiguous. They are held here, beside
+//! the lexicon ([`Citations::look_up`] is the only reader), and asked under
+//! three conditions that are each a line of code:
+//!
+//! * **the line opened nothing as it stood** and left no sefer the shelf could
+//!   not rule out, so no answer that existed before this is changed by it;
+//! * **numbers follow the letters**, so a word alone is still a word;
+//! * **the letters are not already a name**, so a sefer really called by them
+//!   is not shadowed.
+//!
+//! And the answer says so ([`Landing::bare`]), which is what lets the bar hold
+//! back an offer over a word search that found its words.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -99,6 +123,13 @@ pub struct Landing {
     pub near: Vec<NearMiss>,
     /// Spellings not shown, because the list was cut.
     pub more_spellings: usize,
+    /// The name was read as an abbreviation whose mark was not typed.
+    ///
+    /// Said because it is a reading of what was left off and not of what was
+    /// written: `חומ קצ ג` is Choshen Mishpat 190:3 and is also three words.
+    /// Citation mode was asked for a place and gives it; a caller that was not
+    /// asked ([`crate::bar::Bar`], with no mode chosen) reads this first.
+    pub bare: bool,
 }
 
 impl Landing {
@@ -167,6 +198,10 @@ pub struct Citations {
     /// each work from the root that actually holds it.
     mine: std::collections::BTreeSet<String>,
     lexicon: Lexicon,
+    /// The abbreviations in the lexicon with their marks left off, and nothing
+    /// else — see [`bare_rows`] for what is in it and the module note for when
+    /// it is asked.
+    bare: Lexicon,
     /// Every spelling in the lexicon, for the near-miss list. Kept beside the
     /// lexicon rather than asked of it: the resolver's job is exact lookup, and
     /// *what looks like this* is a different question that must never be
@@ -209,11 +244,13 @@ impl Citations {
             source,
         })?;
         let spellings = read_spellings(titles.tsv());
+        let bare = Lexicon::from_tsv(&bare_rows(titles.tsv(), &spellings));
         Ok(Self {
             root: root.to_path_buf(),
             personal: personal.map(Path::to_path_buf),
             mine: titles.mine().clone(),
             lexicon: titles.lexicon(),
+            bare,
             spellings,
             known: Mutex::new(BTreeMap::new()),
             schemas: Mutex::new(BTreeMap::new()),
@@ -236,10 +273,50 @@ impl Citations {
     /// is standing.
     #[must_use]
     pub fn look_up(&self, typed: &str, context: &Context) -> Landing {
-        let resolution = self.reading_the_schema_confirms(typed, context);
+        let mut resolution = self.reading_the_schema_confirms(typed, context);
+        let (mut places, mut near) = self.on_the_shelf(&resolution);
+
+        // The whole of the bare reading, or none of it. Asked only when the
+        // line opened nothing and every candidate was refuted by a sefer that
+        // is here — which includes the reader standing in a sefer, where an
+        // unknown first word is read as a section of it, resolves, and lands
+        // nowhere. A candidate whose sefer is absent is not refuted, and stays
+        // the answer.
+        let mut bare = false;
+        let opened_nothing = places.is_empty()
+            && !near
+                .iter()
+                .any(|n| matches!(n, NearMiss::NotOnTheShelf { .. }));
+        if opened_nothing {
+            if let Some(unmarked) = self.without_its_marks(typed) {
+                (places, near) = self.on_the_shelf(&unmarked);
+                resolution = unmarked;
+                bare = true;
+            }
+        }
+
+        let mut more_spellings = 0;
+        if matches!(resolution, Resolution::Unresolved) {
+            let (suggestions, cut) = self.close_to(typed);
+            more_spellings = cut;
+            near.extend(suggestions);
+        }
+
+        Landing {
+            typed: typed.to_string(),
+            resolution,
+            places,
+            near,
+            more_spellings,
+            bare,
+        }
+    }
+
+    /// Which of a resolution's candidates are on the shelf, and what is said
+    /// of the ones that are not.
+    fn on_the_shelf(&self, resolution: &Resolution) -> (Vec<Place>, Vec<NearMiss>) {
         let mut places = Vec::new();
         let mut near = Vec::new();
-
         for reference in resolution.candidates() {
             let slug = reference.work_slug();
             match self.segments_of(&slug) {
@@ -264,21 +341,31 @@ impl Citations {
                 }
             }
         }
+        (places, near)
+    }
 
-        let mut more_spellings = 0;
-        if matches!(resolution, Resolution::Unresolved) {
-            let (suggestions, cut) = self.close_to(typed);
-            more_spellings = cut;
-            near.extend(suggestions);
-        }
-
-        Landing {
-            typed: typed.to_string(),
-            resolution,
-            places,
-            near,
-            more_spellings,
-        }
+    /// The line read with its abbreviations' marks left off, when that reading
+    /// is a name and numbers (F18).
+    ///
+    /// **Against nowhere**, whatever the reader is standing in: a name and an
+    /// address is a whole citation, and a context would complete letters this
+    /// lexicon does not hold into a section of the sefer at hand, which is the
+    /// answer that was just found to open nothing.
+    ///
+    /// **Numbers, in every candidate.** linkify's third rule, for the same
+    /// reason: a title and numbers is a mareh makom, and anything else after
+    /// two bare letters is the rest of somebody's sentence.
+    fn without_its_marks(&self, typed: &str) -> Option<Resolution> {
+        let read = resolve_in_context(&self.bare, typed, &Context::default());
+        let numbered = |address: &girsa_ref::Address| {
+            !address.is_empty() && address.levels().iter().all(Level::is_numbered)
+        };
+        let candidates = read.candidates();
+        let a_name_and_numbers = !candidates.is_empty()
+            && candidates
+                .iter()
+                .all(|r| numbered(r.from()) && r.to().is_none_or(numbered));
+        a_name_and_numbers.then_some(read)
     }
 
     /// The text a place names, in reading order.
@@ -545,6 +632,87 @@ impl ResolveIn for WorkSegments {
     }
 }
 
+/// The marks an abbreviation is written with: the ASCII quote, the Hebrew
+/// gershayim, and the curly quotes a word processor makes of the first.
+const GERSHAYIM: [char; 5] = ['"', '\u{05F4}', '\u{201C}', '\u{201D}', '\u{201E}'];
+
+/// A variant with this many abbreviations in it has every mix of marked and
+/// unmarked made; past it, only the one with no marks at all. `שו"ע או"ח` is
+/// two, and nothing Sefaria lists was seen with more than three.
+const MOST_MIXED: usize = 3;
+
+/// The rows of a lexicon whose spelling is an abbreviation, with the mark left
+/// off: `אוח` for `או"ח`, and `שוע אוח`, `שוע או"ח` and `שו"ע אוח` for
+/// `שו"ע או"ח`.
+///
+/// A mark counts only **between two letters**, which is where an abbreviation
+/// carries it; a title with a quoted word in it is not one. A bare spelling
+/// that is already a name in the lexicon is left out, so these rows can add a
+/// reading and never a second owner for letters that have one.
+fn bare_rows(tsv: &str, known: &[(String, String, String)]) -> String {
+    let already: std::collections::HashSet<&str> =
+        known.iter().map(|(_, _, normal)| normal.as_str()).collect();
+    let mut rows: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for line in tsv.lines().filter(|line| !line.starts_with('#')) {
+        let Some((variant, rest)) = line.split_once('\t') else {
+            continue;
+        };
+        let words: Vec<&str> = variant.split_whitespace().collect();
+        let unmarked: Vec<Option<String>> = words.iter().map(|word| unmarked(word)).collect();
+        let abbreviated: Vec<usize> = (0..words.len())
+            .filter(|&at| unmarked[at].is_some())
+            .collect();
+        if abbreviated.is_empty() || abbreviated.len() >= usize::BITS as usize {
+            continue;
+        }
+        let all = (1usize << abbreviated.len()) - 1;
+        let mixes = if abbreviated.len() <= MOST_MIXED {
+            1..=all
+        } else {
+            all..=all
+        };
+        for mix in mixes {
+            let spelled: Vec<&str> = (0..words.len())
+                .map(|at| {
+                    let bared = abbreviated
+                        .iter()
+                        .position(|&word| word == at)
+                        .is_some_and(|bit| mix & (1 << bit) != 0);
+                    match (&unmarked[at], bared) {
+                        (Some(bare), true) => bare.as_str(),
+                        _ => words[at],
+                    }
+                })
+                .collect();
+            let spelled = spelled.join(" ");
+            if !already.contains(girsa_hebrew::normalize(&spelled).as_str()) {
+                rows.insert(format!("{spelled}\t{rest}\n"));
+            }
+        }
+    }
+    rows.into_iter().collect()
+}
+
+/// A word with its gershayim taken out, when it has one between two letters.
+fn unmarked(word: &str) -> Option<String> {
+    let letters: Vec<char> = word.chars().collect();
+    let inside = |at: usize| {
+        GERSHAYIM.contains(&letters[at])
+            && at > 0
+            && letters[at - 1].is_alphabetic()
+            && letters.get(at + 1).is_some_and(|next| next.is_alphabetic())
+    };
+    let marks: Vec<usize> = (0..letters.len()).filter(|&at| inside(at)).collect();
+    (!marks.is_empty()).then(|| {
+        letters
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| !marks.contains(at))
+            .map(|(_, c)| *c)
+            .collect()
+    })
+}
+
 /// `variant \t slug \t he \t en` — the shape `Lexicon::from_tsv` reads.
 /// `(spelling, slug, normalized spelling)`.
 ///
@@ -683,6 +851,107 @@ mod tests {
             "girsa:shulchan-arukh/orach-chayim/2:3#6"
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn rows(tsv: &str) -> Vec<String> {
+        bare_rows(tsv, &read_spellings(tsv))
+            .lines()
+            .map(|row| row.split('\t').take(2).collect::<Vec<_>>().join(" -> "))
+            .collect()
+    }
+
+    #[test]
+    fn an_abbreviation_is_held_bare_in_every_mix_and_each_once() {
+        // Three marks, one abbreviation: one bare row. Two abbreviations in a
+        // name: the three ways of leaving a mark off, since a reader who typed
+        // one of two is as stuck as one who typed neither.
+        assert_eq!(
+            rows(
+                "או\"ח\toc\tא\tA\n\
+                 או״ח\toc\tא\tA\n\
+                 או”ח\toc\tא\tA\n"
+            ),
+            ["אוח -> oc"]
+        );
+        assert_eq!(
+            rows("שו\"ע או\"ח\toc\tא\tA\n"),
+            ["שו\"ע אוח -> oc", "שוע או\"ח -> oc", "שוע אוח -> oc"]
+        );
+    }
+
+    #[test]
+    fn a_mark_that_is_not_inside_a_word_is_not_an_abbreviation() {
+        // A quoted word in a title, a geresh, and a name with no mark at all:
+        // none of them is letters with something left off.
+        assert_eq!(
+            rows(
+                "ספר \"החינוך\"\tchinukh\tא\tA\n\
+                 ברכו'\tbavli/berakhot\tב\tB\n\
+                 ברכות\tbavli/berakhot\tב\tB\n"
+            ),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn bare_letters_that_are_already_a_name_keep_their_one_owner() {
+        // `רן` is a sefer here and `ר"ן` is another. The bare row would give
+        // the letters a second owner, and the one who typed them whole meant
+        // the first.
+        assert_eq!(
+            rows(
+                "ר\"ן\tran\tא\tA\n\
+                 רן\tsefer-ran\tב\tB\n\
+                 ב\"ק\tbavli/bava-kamma\tג\tC\n"
+            ),
+            ["בק -> bavli/bava-kamma"]
+        );
+    }
+
+    #[test]
+    fn a_masechet_abbreviated_and_typed_bare_opens_on_its_daf() {
+        // The address after the letters is a daf and its side, which is a
+        // number the way a siman is.
+        let root = std::env::temp_dir().join("girsa-citation-bare-daf");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("a root");
+        std::fs::write(
+            root.join("lexicon.tsv"),
+            "בבא קמא\tbavli/bava-kamma\tבבא קמא\tBava Kamma\n\
+             ב\"ק\tbavli/bava-kamma\tבבא קמא\tBava Kamma\n",
+        )
+        .expect("a lexicon");
+        let mut body = String::new();
+        for (n, amud) in (1u32..).zip(["2a", "2b", "3a"]) {
+            let id = SegmentId::new(
+                "bavli/bava-kamma",
+                vec![amud.to_string(), "1".to_string()],
+                Ordinal::root(n),
+            );
+            body.push_str(&format!(
+                "{{\"id\":\"{id}\",\"kind\":\"text\",\"text\":\"{amud}\"}}\n"
+            ));
+        }
+        let dir = import::work_dir(&root, "bavli/bava-kamma");
+        std::fs::create_dir_all(&dir).expect("a work dir");
+        std::fs::write(dir.join("segments.jsonl"), body).expect("segments");
+
+        let bar = Citations::open(&root, None).expect("a lexicon");
+        let marked = bar.look_up("ב\"ק ב:", &Context::default());
+        let bare = bar.look_up("בק ב:", &Context::default());
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(
+            marked.only().map(|place| place.run.first.to_string()),
+            Some("girsa:bavli/bava-kamma/2b:1#2".to_string())
+        );
+        assert_eq!(
+            bare.only().map(|place| place.run.first.to_string()),
+            Some("girsa:bavli/bava-kamma/2b:1#2".to_string()),
+            "{:?} {:?}",
+            bare.resolution,
+            bare.near
+        );
+        assert!(bare.bare && !marked.bare);
     }
 
     #[test]
