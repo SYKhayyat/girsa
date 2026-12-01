@@ -50,7 +50,23 @@
 // deleted or quietly fetched again (#21). For the long steps that call the binaries, whose
 // outputs are megabytes of derived files nobody wants to stat one by one, it
 // means a `.done` marker under `<corpus>/.shelf-build/`, written after the
-// step exits zero. Delete a marker (or the folder) to make a step run again.
+// step exits zero and naming the library the step was done for. Delete a
+// marker (or the folder) to make a step run again.
+//
+// # A newer library
+//
+// Nothing here goes looking for one. But when the archive beside the shelf is
+// not the one the library was unpacked from, a run carries it through: it is
+// unpacked beside the library and renamed into its place once it is whole, and
+// every step whose marker names another library runs again (#21). The library
+// used to be a folder with something in it and a step a file with a date in
+// it, so a newer archive was *already unpacked* and *already done* five times,
+// and so was a third of a library left by an unpacking that stopped.
+//
+// A run that stops on the way leaves a shelf between two libraries, and such a
+// shelf reads like any other. So each step writes `<step>.started` before it
+// runs, and every run after it, and `--dry-run`, says step by step which
+// library each part of the shelf is from and which step did not finish.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -73,6 +89,12 @@ const OTZARIA_ZIP =
   "https://github.com/Sivan22/otzaria-library/releases/download/latest/otzaria_latest.zip";
 const OTZARLIB_GIT = "https://github.com/gwngdwl/seforim.git";
 
+/**
+ * The folder a `.txt` library keeps its seforim in, which is how one is known:
+ * a tree with this folder in it is a library, and one without is not.
+ */
+const SEFORIM = "\u05d0\u05d5\u05e6\u05e8\u05d9\u05d0";
+
 /** What OtzarLib's own README says, which anybody taking it should read. */
 const OTZARLIB_TERMS = `
   OtzarLib states that parts of its contents are subject to copyright and are
@@ -87,7 +109,7 @@ const OTZARLIB_TERMS = `
 
 const argv = process.argv.slice(2);
 /** The flags that take a value, so the value is not read as a word. */
-const TAKES_A_VALUE = new Set(["--otzaria", "--index", "--personal", "--libraries"]);
+const TAKES_A_VALUE = new Set(["--otzaria", "--index", "--personal", "--libraries", "--tools"]);
 const has = (flag) => argv.includes(flag);
 const value = (flag) => {
   const at = argv.indexOf(flag);
@@ -111,6 +133,9 @@ if (words.length !== 1 || has("--help") || has("-h")) {
                         (default: a libraries/ folder beside <corpus>)
   --index <path>        where the search index goes (default: ./index)
   --personal <path>     your own layer (default: ./personal)
+  --tools <path>        a folder that already holds the girsa-* binaries.
+                        Nothing is compiled, and a binary that is not there
+                        ends the run before it starts
   --skip-search         stop before the search index, which is the long step
   --dry-run             print every command and run none of them
 
@@ -127,6 +152,7 @@ const index = resolve(value("--index") ?? "index");
 // thing to do to a person.
 const librariesDir = resolve(value("--libraries") ?? join(corpus, "..", "libraries"));
 const personal = resolve(value("--personal") ?? "personal");
+const toolsDir = value("--tools") ? resolve(value("--tools")) : null;
 // `fileURLToPath`, never `.pathname`. The latter stays percent-encoded, so a
 // checkout under `C:\Users\Some One\` resolves to `Some%20One` and every path
 // built from it points at nothing. The window suite forbids the other form by
@@ -136,6 +162,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 let step = 0;
 const say = (message) => console.log(`\n── ${++step} · ${message}`);
 
+/** The long step that is running, so that a failure can say which it was. */
+let inStep = null;
+
 /** Run a command, echoing it, and stop the whole run if it fails. */
 function run(command, args, options = {}) {
   console.log(`   ${command} ${args.join(" ")}`);
@@ -144,6 +173,13 @@ function run(command, args, options = {}) {
   if (result.error) throw result.error;
   if (result.status !== 0) {
     console.error(`\n${command} exited ${result.status}. Nothing after this has run.`);
+    if (inStep) {
+      console.error(
+        `${inStep} did not finish. The seforim the shelf held are still there to be read; what this\n` +
+          `step had begun to write is part old and part new until it finishes. Run this again\n` +
+          `and it goes on from ${inStep}.`,
+      );
+    }
     process.exit(result.status ?? 1);
   }
 }
@@ -163,8 +199,12 @@ const CRATE_OF = {
   "girsa-index": "girsa-search",
   "girsa-companions": "girsa-app",
 };
+const fileOf = (name) => (process.platform === "win32" ? `${name}.exe` : name);
 function tool(name) {
-  const exe = join(root, "target", "release", process.platform === "win32" ? `${name}.exe` : name);
+  // A folder of binaries somebody was handed: `main` has already refused the
+  // run if one of them is missing, so there is nothing here to build.
+  if (toolsDir) return join(toolsDir, fileOf(name));
+  const exe = join(root, "target", "release", fileOf(name));
   if (!existsSync(exe) && !dryRun) {
     run("cargo", ["build", "--release", "-p", CRATE_OF[name], "--bin", name], { cwd: root });
   }
@@ -350,6 +390,7 @@ async function held(archive, marker) {
     `   the archive is already downloaded and is the one that was verified\n` +
       `   (sha256 ${found.sha256}), skipping`,
   );
+  return found.sha256;
 }
 
 /** Is this path a directory with anything in it? */
@@ -362,33 +403,197 @@ const built = (path) => {
 };
 
 /**
- * The marker that says a long step finished.
+ * The library in a tree this tool unpacked: the folder that holds the seforim,
+ * or nothing when the tree is not there or holds no library. Some builds of
+ * the archive nest one level, so it is looked for in both places.
+ */
+function libraryIn(tree) {
+  if (built(join(tree, SEFORIM))) return tree;
+  const inner = join(tree, "otzaria_latest");
+  return built(join(inner, SEFORIM)) ? inner : null;
+}
+
+/**
+ * Unpack an archive beside the place the library stands, and give the new
+ * tree the library's name only once the whole of it is there.
  *
- * The header promises that every step skips when it is done; steps whose
- * output is "the corpus now contains an import" have no single file to stat,
- * so they write one. Under the corpus, dot-named, so it is invisible to the
- * shelf and obvious to anybody who goes looking.
+ * The tree used to be unpacked where it was going, and what told the next run
+ * that a library was there was a folder with something in it. So an unpacking
+ * that stopped part of the way -- a full disk, a closed terminal -- left a
+ * third of a library that every later run took for the library, and imported.
+ * Beside-and-rename is the rule the importer keeps for every file it writes;
+ * this is the same rule for the one writer of a shelf that did not keep it.
+ *
+ * The record of which archive a tree came from is the last thing written and
+ * the first thing removed. So a tree with a record is a whole tree from that
+ * archive, and a tree without one is nothing this tool will vouch for. An
+ * unpacking that fails takes what it unpacked with it and leaves the library
+ * that was there, record and all.
+ */
+function unpackBeside(zip, tree, sha256) {
+  const arriving = `${tree}.arriving`;
+  const record = `${tree}.done`;
+  console.log(`   unpacking beside ${tree}, which takes that name when it is whole`);
+  if (dryRun) return;
+  rmSync(arriving, { recursive: true, force: true });
+  try {
+    unzip(zip, arriving);
+    if (!libraryIn(arriving)) {
+      throw new Error(`${zip} unpacked, and there is no ${SEFORIM}/ in what came out of it.`);
+    }
+  } catch (error) {
+    rmSync(arriving, { recursive: true, force: true });
+    const stands = libraryIn(tree) && !recorded(record).lacks;
+    throw new Error(
+      `${error.message}\n` +
+        (stands
+          ? `The library in ${tree} was left as it was, and is still the library.`
+          : `There is no library in ${tree}.`),
+    );
+  }
+  rmSync(record, { force: true });
+  rmSync(tree, { recursive: true, force: true });
+  renameSync(arriving, tree);
+  const made = { sha256, from: basename(zip), at: new Date().toISOString() };
+  writeFileSync(record, `${JSON.stringify(made)}\n`);
+}
+
+/**
+ * The markers of the long steps, and what each one says.
+ *
+ * A step whose output is "the corpus now contains an import" has no single
+ * file to stat, so it writes one: `<step>.done`, under the corpus, dot-named,
+ * invisible to the shelf and obvious to anybody who goes looking.
+ *
+ * **A marker says which library the step was done for.** It used to hold a
+ * date, which made it a yes: the day the library beside the shelf was a newer
+ * one, every step said *already done* and the run ended on *Done* over the
+ * shelf it had found (#21). A step done for another library is not done, and
+ * a marker that holds only a date does not say it was done for this one.
+ *
+ * **And a step that begins is written down first**, in `<step>.started`,
+ * which is removed when the step finishes. A run stopped inside a step leaves
+ * that file, and it is the only thing that knows the step's output is part
+ * the old library's and part the new one's.
  */
 const markers = join(corpus, ".shelf-build");
-const alreadyDone = (marker) => existsSync(join(markers, `${marker}.done`));
-const markDone = (marker) => {
-  mkdirSync(markers, { recursive: true });
-  writeFileSync(join(markers, `${marker}.done`), `${new Date().toISOString()}\n`);
-};
+const STEPS = ["import", "links", "types", "companions", "index"];
+const doneAt = (step) => join(markers, `${step}.done`);
+const begunAt = (step) => join(markers, `${step}.started`);
 
-/** Run a step's command unless its marker is down, then mark it. */
-function runStep(marker, command, args) {
-  if (!dryRun && alreadyDone(marker)) {
+/** What is said of a library nothing recorded a hash for. */
+const UNRECORDED = "a library with no recorded hash";
+
+/** The libraries this run has, as a marker names them. Set once they are settled. */
+let library = UNRECORDED;
+
+/** What a marker says, or null when there is none. A date alone names no library. */
+function marked(path) {
+  if (!existsSync(path)) return null;
+  const text = readFileSync(path, "utf8").trim();
+  try {
+    const said = JSON.parse(text);
+    if (typeof said.library === "string") return { at: said.at, library: said.library };
+  } catch {
+    // A date, from before a marker said which library.
+  }
+  return { at: text, library: null };
+}
+
+function mark(path) {
+  mkdirSync(markers, { recursive: true });
+  writeFileSync(path, `${JSON.stringify({ at: new Date().toISOString(), library })}\n`);
+}
+
+/**
+ * Was this marker written for the library this run has? One that names no
+ * library is taken at its word only where this run has nothing to compare it
+ * with either, which is what it always was for a library given by its path.
+ */
+const isForThis = (marker) =>
+  marker.library === library || (marker.library === null && library === UNRECORDED);
+
+/** A step is done when it finished for this library and has not begun again since. */
+function isDone(step) {
+  const was = marked(doneAt(step));
+  const begun = marked(begunAt(step));
+  return Boolean(was) && isForThis(was) && (!begun || begun.library === was.library);
+}
+
+const forWhich = (marker) =>
+  marker.library === null ? "for a library its marker does not name" : `for ${marker.library}`;
+
+/**
+ * Say where the shelf stands, when a step began and did not finish or was
+ * done for another library than the one this run has.
+ *
+ * Printed by every run and by `--dry-run`, which changes nothing: a shelf
+ * between two libraries reads like any other, and this is where it says so.
+ */
+function sayWhereItStands() {
+  const rows = STEPS.map((step) => ({
+    step,
+    was: marked(doneAt(step)),
+    begun: marked(begunAt(step)),
+  }));
+  if (!rows.some((row) => row.begun || (row.was && !isForThis(row.was)))) return;
+  console.log("\n   This shelf is between two libraries. Its steps stand like this:");
+  for (const { step, was, begun } of rows) {
+    const said = begun
+      ? `began ${forWhich(begun)} and did not finish` +
+        (was ? `; before that, done ${forWhich(was)}` : "")
+      : was
+        ? `done ${forWhich(was)}`
+        : "not done";
+    console.log(`     ${step.padEnd(11)}${said}`);
+  }
+  console.log(`   Run to the end, every step is done for ${library}.`);
+}
+
+/** Run a step's command unless it is done for this library, and mark it. */
+function runStep(step, command, args) {
+  const was = marked(doneAt(step));
+  const begun = marked(begunAt(step));
+  if (isDone(step)) {
     console.log("   already done, skipping");
+    if (begun && !dryRun) rmSync(begunAt(step), { force: true });
     return;
   }
+  if (begun) {
+    console.log(`   it began ${forWhich(begun)} and did not finish: running it again`);
+  } else if (was && was.library === null) {
+    console.log("   its marker holds a date and does not say which library: running it again");
+  } else if (was) {
+    console.log(`   it was done ${forWhich(was)}: running it again for this one`);
+  }
+  if (!dryRun) mark(begunAt(step));
+  inStep = step;
   run(command, args);
-  if (!dryRun) markDone(marker);
+  inStep = null;
+  if (!dryRun) {
+    mark(doneAt(step));
+    rmSync(begunAt(step), { force: true });
+  }
 }
 
 async function main() {
   console.log(`Building a shelf in ${corpus}`);
   if (dryRun) console.log("(--dry-run: printing the plan, running nothing)");
+
+  if (toolsDir) {
+    // Before the first step and not at the fourth: a run that finds a binary
+    // missing an hour in has left a shelf between two libraries for no reason.
+    const fetched = built(join(corpus, "sefaria", "schemas"));
+    const missing = Object.keys(CRATE_OF)
+      .filter((name) => !(name === "girsa-fetch" && fetched))
+      .filter((name) => !(name === "girsa-index" && has("--skip-search")))
+      .map(fileOf)
+      .filter((file) => !existsSync(join(toolsDir, file)));
+    if (missing.length > 0) {
+      console.error(`${toolsDir} does not hold ${missing.join(", ")}. Nothing was started.`);
+      process.exit(2);
+    }
+  }
 
   // 1 · Sefaria.
   say("Sefaria — 3.4 GB, resumable");
@@ -401,52 +606,96 @@ async function main() {
   // 2 · A `.txt` library.
   say("a .txt library");
   const libraries = [];
+  // Which library each one is, as far as anything recorded says.
+  const origins = [];
   let otzaria = value("--otzaria");
   if (otzaria) {
     otzaria = resolve(otzaria);
-    if (!built(join(otzaria, "אוצריא"))) {
-      console.error(`   ${otzaria} has no אוצריא/ in it — is that an Otzaria library?`);
+    if (!built(join(otzaria, SEFORIM))) {
+      console.error(`   ${otzaria} has no ${SEFORIM}/ in it — is that an Otzaria library?`);
       process.exit(1);
     }
     console.log(`   using ${otzaria}`);
+    // A tree this tool unpacked has a record beside it of the archive it came
+    // from. Any other tree is a library by its path and nothing else.
+    const came = recorded(`${otzaria}.done`);
+    origins.push(came.sha256 ? `sha256 ${came.sha256}` : UNRECORDED);
   } else if (has("--download-otzaria")) {
-    otzaria = join(librariesDir, "otzaria_latest");
-    if (built(join(otzaria, "אוצריא"))) {
-      console.log(`   ${otzaria} is already unpacked, skipping`);
+    const tree = join(librariesDir, "otzaria_latest");
+    const zip = join(librariesDir, "otzaria_latest.zip");
+    // An archive is used only with the record of its hash beside it, and
+    // fetched only when neither is there. Either one without the other is
+    // refused by `held`, which is also why the download arrives under
+    // another name: a zip under its own name with no record is then never
+    // this tool's interrupted download, which it would be right to delete,
+    // but something somebody put there, which it is not.
+    const settled = `${zip}.done`;
+    mkdirSync(librariesDir, { recursive: true });
+    // What stands here: a library, and the record of the archive it came from.
+    // A tree with no library in it is not one, whatever else it holds.
+    const standing = libraryIn(tree) ? recorded(`${tree}.done`) : null;
+    const archive = recorded(settled);
+    let from = null;
+    if (standing?.sha256 && standing.sha256 === archive.sha256) {
+      // The two records agree, so there is nothing to unpack and the archive
+      // is not measured: it may have been deleted since, to have the room back.
+      console.log(
+        `   ${tree} is already unpacked, from the archive that was verified\n` +
+          `   (sha256 ${standing.sha256}), skipping`,
+      );
+      from = standing.sha256;
+    } else if (standing?.sha256 && archive.absent && !existsSync(zip)) {
+      console.log(
+        `   ${tree} is already unpacked (from sha256 ${standing.sha256}),\n` +
+          `   and there is no archive here to hold it to, skipping`,
+      );
+      from = standing.sha256;
     } else {
-      const zip = join(librariesDir, "otzaria_latest.zip");
-      // An archive is used only with the record of its hash beside it, and
-      // fetched only when neither is there. Either one without the other is
-      // refused by `held`, which is also why the download arrives under
-      // another name: a zip under its own name with no record is then never
-      // this tool's interrupted download, which it would be right to delete,
-      // but something somebody put there, which it is not.
-      const settled = `${zip}.done`;
-      mkdirSync(librariesDir, { recursive: true });
       if (!existsSync(zip) && !existsSync(settled)) {
+        if (standing) {
+          // A tree from before a tree had a record, or one somebody unpacked by
+          // hand. Fetching 1.28 GB to replace it was not asked for, and taking
+          // it as it stands is what a third of a library was taken as.
+          throw new Error(
+            `${tree} has no record of the archive it was unpacked from\n` +
+              `(${standing.lacks}), and there is no archive here to unpack again, so nothing says\n` +
+              `it is a whole library. Pass --otzaria ${tree} to use it as it stands, or delete\n` +
+              `it to fetch the library afresh.`,
+          );
+        }
         const arriving = `${zip}.part`;
         const arrived = await download(OTZARIA_ZIP, arriving);
         // Written only after `download` verified what it got; and never
         // during --dry-run, where there is no archive to measure. The record
-        // first, then the name — the order in which a run stopped between the
+        // first, then the name -- the order in which a run stopped between the
         // two leaves a record with no archive, and never the reverse.
         if (!dryRun) {
           const record = { ...arrived, from: OTZARIA_ZIP, at: new Date().toISOString() };
           writeFileSync(settled, `${JSON.stringify(record)}\n`);
           renameSync(arriving, zip);
+          from = arrived.sha256;
         }
       } else {
         // Even under --dry-run: it reads and writes nothing, and a plan that
         // promises to unpack what a run would refuse is not a plan.
-        await held(zip, settled);
+        from = await held(zip, settled);
       }
-      unzip(zip, otzaria);
-      // Some builds of the archive nest one level. Point at whichever holds it.
-      if (!built(join(otzaria, "אוצריא"))) {
-        const inner = join(otzaria, basename(otzaria));
-        if (built(join(inner, "אוצריא"))) otzaria = inner;
+      if (standing?.sha256) {
+        console.log(
+          `   the library in ${tree} was unpacked from another archive\n` +
+            `   (sha256 ${standing.sha256}); this one takes its place`,
+        );
+      } else if (standing) {
+        console.log(
+          `   nothing says ${tree} is a whole library or which archive it is from\n` +
+            `   (${standing.lacks}), so it is unpacked again`,
+        );
       }
+      unpackBeside(zip, tree, from);
     }
+    otzaria = libraryIn(tree) ?? tree;
+    if (from) origins.push(`sha256 ${from}`);
+    else origins.push(UNRECORDED);
   } else {
     console.error(
       "   no library. Pass --otzaria <path> if you have one, or --download-otzaria\n" +
@@ -469,7 +718,11 @@ async function main() {
     if (!dryRun) rmSync(shelf, { recursive: true, force: true });
     run(process.execPath, [join(root, "tools", "lay-out-otzarlib.mjs"), clone, shelf]);
     libraries.push(shelf);
+    origins.push(UNRECORDED);
   }
+
+  library = origins.join(" + ");
+  sayWhereItStands();
 
   // Onto permanent ids.
   say("the shelf — permanent segment ids");

@@ -47,7 +47,7 @@ runs.
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
 | girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |
 | girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate |
-| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **37**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
+| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **38**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
 | girsa-export | fixed seforim out to text and word files | **1**<!--=integration-girsa-export--> integration file |
 | girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate |
@@ -129,6 +129,11 @@ that is known by running it and not by reading the tree.
 | The lens for parallels takes no weaker kind of link | `crates/girsa-app/src/lens.rs` — `&[EdgeType::Emends, EdgeType::ParallelTo],` | `the_lens_for_parallels_lets_no_weaker_link_through` |
 | A drawer that will not open is not an empty drawer | `crates/girsa-desk/src/buffer.rs` — `Err(source) => return Err(unlisted(source)),` | `a_drawer_that_will_not_open_is_not_an_empty_drawer` |
 | A document that would not read is said, and is not left out | `crates/girsa-desk/src/citing.rs` — `cited.unread.push(Unread::of(name, &why));` | `who_cites_says_which_of_your_documents_it_could_not_read` |
+| A library is unpacked beside its place and takes its name when it is whole | `tools/build-a-shelf.mjs` — the library that stands is not removed before the new one is whole | `an_unpacking_that_fails_leaves_the_library_that_was_there` |
+| A library unpacked from another archive is not taken for this one | `tools/build-a-shelf.mjs` — `standing.sha256 === archive.sha256` | `a_newer_archive_is_unpacked_in_place_of_the_library_the_older_one_left` |
+| A step done for another library is not done for this one | `tools/build-a-shelf.mjs` — `marker.library === library` | `a_step_done_for_another_library_is_run_again_for_this_one` |
+| A step that begins is written down before it runs | `tools/build-a-shelf.mjs` — `mark(begunAt(step))` | `an_update_stopped_at_any_step_says_where_and_the_shelf_still_reads` |
+| The companions table is the one before or the whole new one | `crates/girsa-app/src/bin/girsa-companions.rs` — `girsa_corpus::beside::write(&out, body)` | `the_companions_that_were_there_are_whole_until_the_new_ones_are` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

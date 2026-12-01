@@ -21,9 +21,26 @@ and lay it out as well — it prints that collection's terms when you pass it.
 `--dry-run` prints every command and runs none of them. `--skip-search` stops
 before the long step.
 
-**Every step skips itself if its output is already there**, so an interrupted
-run is resumed by running it again, and any step that fails ends the run rather
-than leaving a shelf with a hole in the middle.
+**Every step skips itself if it is done for the library that is there**, so an
+interrupted run is resumed by running it again, and any step that fails ends
+the run rather than leaving a shelf with a hole in the middle.
+
+**A newer library is carried through by the same command.** The unpacked
+library records which archive it came from (`otzaria_latest.done`), and each
+long step records which library it was done for. When the archive on disk is
+another one, it is unpacked beside the library and renamed into its place once
+it is whole, and the five steps run again in order. The command does not go
+looking for a newer archive: it fetches one only when neither an archive, its
+record nor an unpacked library is there. So taking a newer one is removing
+`otzaria_latest.zip`, `otzaria_latest.zip.done`, the unpacked `otzaria_latest`
+and its `otzaria_latest.done` from the libraries folder, and running the
+command again. The shelf itself is not touched by that and goes on being read.
+
+A run that stops part of the way leaves a shelf between two libraries. The
+seforim that were on it are still read, and the next run, or `--dry-run`, says
+which step did not finish and which library each of the others was done for.
+What a step that stopped had begun to write is part old and part new until the
+step is run to its end.
 
 ```sh
 node tools/build-a-shelf.mjs --help

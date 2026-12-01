@@ -41,9 +41,12 @@ takes `[corpus] [personal]`, both default and you can usually leave them off.
 node tools/build-a-shelf.mjs <corpus> --download-otzaria [--otzarlib] [--dry-run]
 ```
 
-It runs the six below in order, fetches what they need, skips any step whose
-output already exists, and stops the whole run on the first failure rather than
-leaving a shelf with a hole in it. `--help` for the options.
+It runs the six below in order, fetches what they need, skips any step that is
+done for the library that is there, and stops the whole run on the first
+failure rather than leaving a shelf with a hole in it. Run again after the
+library has changed, it carries the newer one through every step, and says
+where the shelf stands if a run stopped on the way. `--tools <folder>` runs
+binaries that are already built and compiles none. `--help` for the options.
 
 The rest of this section is what it does, for when you want to do it by hand.
 

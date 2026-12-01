@@ -974,6 +974,71 @@
       },
       "crate": "girsa-mcp",
       "why": "#61: `let Ok(buffer) = … else { continue }` left a document the drawer holds and cannot read out of the answer, which is then the answer a drawer without that document gives: *nothing of yours cites this place*, said of a document nobody opened. A Hebrew file saved by an editor that does not write UTF-8 is such a document. Held over the wire because a program is the caller that cannot look in the folder."
+    },
+    {
+      "name": "A library is unpacked beside its place and takes its name when it is whole",
+      "source": "tools/build-a-shelf.mjs",
+      "find": "  rmSync(arriving, { recursive: true, force: true });\n  try {",
+      "replace": "  rmSync(tree, { recursive: true, force: true });\n  rmSync(arriving, { recursive: true, force: true });\n  try {",
+      "test": {
+        "file": "crates/girsa-app/tests/an_update_that_stopped_says_so_and_the_shelf_still_reads.rs",
+        "fn": "an_unpacking_that_fails_leaves_the_library_that_was_there",
+        "keyword": "written over by the one that broke"
+      },
+      "crate": "girsa-app",
+      "why": "#21: the archive was unpacked where the library stands, and a folder with something in it was a library. An unpacking that stopped part of the way left a third of one that every later run took whole and imported, and an archive that broke while it was unpacked wrote over the library that had been there. The guard is that nothing of the library that stands there is removed until the new one is whole, and the way it rots is making room first, which on a full disk is the obvious thing to do; the pinning test hands it an archive whose first sefer comes out and whose second fails its checksum."
+    },
+    {
+      "name": "A library unpacked from another archive is not taken for this one",
+      "source": "tools/build-a-shelf.mjs",
+      "find": "    if (standing?.sha256 && standing.sha256 === archive.sha256) {",
+      "replace": "    if (standing?.sha256) {",
+      "test": {
+        "file": "crates/girsa-app/tests/an_update_that_stopped_says_so_and_the_shelf_still_reads.rs",
+        "fn": "a_newer_archive_is_unpacked_in_place_of_the_library_the_older_one_left",
+        "keyword": "the older library is still the library"
+      },
+      "crate": "girsa-app",
+      "why": "#21: the tool looked at the unpacked tree before it looked at the archive, so with a library already there a newer archive beside it was never opened: *already unpacked, skipping*. The tree records which archive it came from now, and the guard is the comparison of that record with the archive's. It rots back into a yes: there is a tree, so there is a library."
+    },
+    {
+      "name": "A step done for another library is not done for this one",
+      "source": "tools/build-a-shelf.mjs",
+      "find": "  marker.library === library || (marker.library === null && library === UNRECORDED);",
+      "replace": "  true;",
+      "test": {
+        "file": "crates/girsa-app/tests/an_update_that_stopped_says_so_and_the_shelf_still_reads.rs",
+        "fn": "a_step_done_for_another_library_is_run_again_for_this_one",
+        "keyword": "called done"
+      },
+      "crate": "girsa-app",
+      "why": "#21: a step's marker held a date, so it said the step had been done and not what for. With a newer library unpacked, the import, the links, the caches, the companions and the search each said *already done* and the run ended on *Done* over the shelf it had found. A marker names its library now, and one that holds only a date is taken at its word only where the run has no recorded library to compare it with."
+    },
+    {
+      "name": "A step that begins is written down before it runs",
+      "source": "tools/build-a-shelf.mjs",
+      "find": "  if (!dryRun) mark(begunAt(step));",
+      "replace": "  if (!dryRun) mkdirSync(markers, { recursive: true });",
+      "test": {
+        "file": "crates/girsa-app/tests/an_update_that_stopped_says_so_and_the_shelf_still_reads.rs",
+        "fn": "an_update_stopped_at_any_step_says_where_and_the_shelf_still_reads",
+        "keyword": "did not finish"
+      },
+      "crate": "girsa-app",
+      "why": "#21: a run stopped inside a step leaves that step's output part the older library's and part the newer one's, and the marker of the step still says it was done for the older. Without the file written first, the next run's account of the shelf says a step that is half rewritten is whole and the older library's, which is the one thing about the shelf that is not true."
+    },
+    {
+      "name": "The companions table is the one before or the whole new one",
+      "source": "crates/girsa-app/src/bin/girsa-companions.rs",
+      "find": "    if let Err(e) = girsa_corpus::beside::write(&out, body) {",
+      "replace": "    if let Err(e) = std::fs::write(&out, body) {",
+      "test": {
+        "file": "crates/girsa-app/tests/an_update_that_stopped_says_so_and_the_shelf_still_reads.rs",
+        "fn": "the_companions_that_were_there_are_whole_until_the_new_ones_are",
+        "keyword": "written over in place"
+      },
+      "crate": "girsa-app",
+      "why": "#21, and the correctness audit's second conclusion: this was the one step of a shelf build that wrote its output with a truncating write. `Shelf` reads the table a line at a time and passes over a line that will not parse, so a run stopped in the write left companions beside some seforim and none beside the rest, with nothing unfinished to see. The pinning test watches the old file through a second name, which a write in place changes and a rename does not."
     }
   ],
   "uncovered": [
