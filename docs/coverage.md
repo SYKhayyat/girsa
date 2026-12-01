@@ -47,7 +47,7 @@ runs.
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
 | girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |
 | girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate |
-| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **35**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
+| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **36**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
 | girsa-export | fixed seforim out to text and word files | **1**<!--=integration-girsa-export--> integration file |
 | girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate |
@@ -112,6 +112,8 @@ that is known by running it and not by reading the tree.
 | A commentator on two seforim shows both places | `crates/girsa-corpus/src/commentator.rs` — `if !on.contains(base) {` | `one_name_on_two_seforim_is_one_entry_that_shows_both_places` |
 | One commentator spelled two ways is one entry | `crates/girsa-corpus/src/commentator.rs` — `.then(\|\| girsa_hebrew::normalize(written))` | `the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_comments` |
 | A name with no place recorded is named, and is not unknown | `crates/girsa-corpus/src/commentator.rs` — `.filter(\|(key, _)\| !index.contains_key(key))` | `a_name_with_no_place_recorded_is_named_and_is_given_no_place` |
+| A link the corpus left untyped is not a parallel | `crates/girsa-link/src/lib.rs` — `_ => Self::References,` | `a_link_that_does_not_say_parallel_is_not_one_however_alike_the_words` |
+| The lens for parallels takes no weaker kind of link | `crates/girsa-app/src/lens.rs` — `&[EdgeType::Emends, EdgeType::ParallelTo],` | `the_lens_for_parallels_lets_no_weaker_link_through` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

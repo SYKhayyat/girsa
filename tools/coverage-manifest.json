@@ -753,6 +753,32 @@
       },
       "crate": "girsa-corpus",
       "why": "#46: an author on works that declare no base text has no entry, and without this table he is the same `None` as a name nobody wrote under. Every caller then says the corpus does not name a man it files four works under, which is the one sentence about him that is false."
+    },
+    {
+      "name": "A link the corpus left untyped is not a parallel",
+      "source": "crates/girsa-link/src/lib.rs",
+      "find": "            _ => Self::References,",
+      "replace": "            _ => Self::ParallelTo,",
+      "test": {
+        "file": "crates/girsa-app/tests/shared_words_are_not_a_parallel.rs",
+        "fn": "a_link_that_does_not_say_parallel_is_not_one_however_alike_the_words",
+        "keyword": "an untyped link is not a claim of parallel"
+      },
+      "crate": "girsa-app",
+      "why": "#47: three quarters of the graph arrives with no kind, and much of it joins places that share words. Typed as parallel on import, every one of those is offered to a reader as two seforim saying the same thing, on nobody's word."
+    },
+    {
+      "name": "The lens for parallels takes no weaker kind of link",
+      "source": "crates/girsa-app/src/lens.rs",
+      "find": "                &[EdgeType::Emends, EdgeType::ParallelTo],",
+      "replace": "                &[EdgeType::Emends, EdgeType::ParallelTo, EdgeType::References],",
+      "test": {
+        "file": "crates/girsa-app/tests/shared_words_are_not_a_parallel.rs",
+        "fn": "the_lens_for_parallels_lets_no_weaker_link_through",
+        "keyword": "the lens shows only what somebody called parallel"
+      },
+      "crate": "girsa-app",
+      "why": "#47: the shipped lens is where a reader sees parallels today. If it lets an untyped link through, a line of Gemara and the mishnah it happens to share four words with are shown as a parallel the corpus never claimed."
     }
   ],
   "uncovered": [
