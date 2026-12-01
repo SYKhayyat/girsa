@@ -14,7 +14,15 @@
 // answered in is quietly replaced by an alphabet.
 
 import { check } from "./harness.mjs";
-import { drawnOpen, grouped, placeSaid, provenance, wordsOf } from "../.tmp-test/linksview.mjs";
+import {
+  drawnOpen,
+  grouped,
+  placeSaid,
+  provenance,
+  whoCitesSaid,
+  wordsOf,
+} from "../.tmp-test/linksview.mjs";
+import { trouble } from "../.tmp-test/trouble.mjs";
 import { say } from "../.tmp-test/say.mjs";
 
 /** A row, with only the fields the grouper reads. */
@@ -127,5 +135,49 @@ export function run() {
     "a link pinned on words the line no longer has says they are not in it",
     provenance({ ...quoted, lost: true }, []).includes(say("yoursStale")),
     true,
+  );
+
+  // --- who cites this: *none* is said only of documents that were read -------
+  //
+  // #61. A document the drawer could not read may cite the place, so *none of
+  // your documents cite this place* is not true of an answer that left it out.
+  // The answer carries what was not read, and this is the one decision the
+  // window makes about it.
+  const row = { name: "chabura", refs: ["girsa:bavli/berakhot/2a:1"], away: false };
+  const unreadable = {
+    what: "from-another-editor",
+    why: "/layer/ksav/from-another-editor.ksav: stream did not contain valid UTF-8",
+  };
+  check(
+    "no rows from documents that were all read is none",
+    whoCitesSaid({ by: [], unread: [] }),
+    { none: true, unread: null },
+  );
+  check(
+    "no rows beside a document that was not read is not none",
+    whoCitesSaid({ by: [], unread: [unreadable] }).none,
+    false,
+  );
+  check(
+    "rows are never none, and what was not read is still said beside them",
+    whoCitesSaid({ by: [row], unread: [unreadable] }),
+    { none: false, unread: unreadable.why },
+  );
+  check(
+    "each refusal has a line of its own",
+    whoCitesSaid({ by: [], unread: [unreadable, { what: "b", why: "second" }] }).unread,
+    `${unreadable.why}\nsecond`,
+  );
+  // A document may be called anything, and `trouble` takes what stands before
+  // the first colon for a code. One called `offline` that will not read is not
+  // the network being down.
+  const named = whoCitesSaid({
+    by: [],
+    unread: [{ what: "offline", why: "/layer/ksav/offline.ksav: permission denied" }],
+  });
+  check(
+    "a document's name is not read as a refusal's code",
+    trouble(named.unread, "read_links").said,
+    trouble("/layer/ksav/x.ksav: permission denied", "read_links").said,
   );
 }

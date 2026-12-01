@@ -955,3 +955,76 @@ fn who_cites_names_your_own_writing_and_only_it() {
     );
     assert_eq!(quiet["total"], json!(0));
 }
+
+#[test]
+fn who_cites_says_which_of_your_documents_it_could_not_read() {
+    // #61. A document in the drawer that will not read may cite the place,
+    // and a program cannot look in the folder to find out. So the answer says
+    // which documents it is not about.
+    let (mut server, personal) = server("who-cites-unread", true);
+    handshake(&mut server);
+    let place = at(MISHNAH, &["1", "2"]);
+
+    let mut reads = girsa_desk::Buffer::new("chesbon");
+    reads.text = girsa_ksav::mekor("Berakhot 1:2", Some(&place), None);
+    reads.save(&personal).expect("saves");
+
+    // Saved by an editor that does not write UTF-8: five letters of
+    // windows-1255, which is how a Hebrew document from elsewhere arrives.
+    let other = girsa_desk::Buffer::path(&personal, "from-another-editor").expect("a name");
+    std::fs::write(&other, [0xE7, 0xE1, 0xE5, 0xF8, 0xE4]).expect("written");
+
+    let cited = answered(&mut server, "who_cites", json!({"id": place}));
+    assert_eq!(cited["total"], json!(1), "the one that reads still answers");
+    assert_eq!(cited["cited_by"][0]["name"], json!("chesbon"));
+    let unread = cited["unread"].as_array().cloned().unwrap_or_default();
+    assert_eq!(
+        unread.len(),
+        1,
+        "a document that would not read was passed over in silence: {cited}"
+    );
+    assert_eq!(unread[0]["what"], json!("from-another-editor"));
+    assert!(
+        unread[0]["why"].as_str().is_some_and(|why| !why.is_empty()),
+        "it does not say why: {cited}"
+    );
+
+    // Where nothing that was read cites the place, a zero beside an unread
+    // document is not *nobody cites this*, and the answer has to show which
+    // of the two it is.
+    let quiet = answered(
+        &mut server,
+        "who_cites",
+        json!({"id": first_of("rambam-on-mishnah-berakhot")}),
+    );
+    assert_eq!(quiet["total"], json!(0));
+    assert_eq!(
+        quiet["unread"].as_array().map(Vec::len),
+        Some(1),
+        "nobody cites this, said of a drawer that was not all read: {quiet}"
+    );
+}
+
+#[test]
+fn who_cites_does_not_call_a_drawer_it_could_not_open_an_empty_one() {
+    // The other half of #61: the drawer itself. Here it is a file where the
+    // folder should be, which no operating system will list.
+    let (mut server, personal) = server("who-cites-no-drawer", true);
+    handshake(&mut server);
+    let drawer = girsa_desk::Buffer::dir(&personal);
+    std::fs::write(&drawer, "not a folder").expect("written");
+
+    let cited = answered(
+        &mut server,
+        "who_cites",
+        json!({"id": at(MISHNAH, &["1", "2"])}),
+    );
+    assert_eq!(cited["total"], json!(0));
+    let unread = cited["unread"].as_array().cloned().unwrap_or_default();
+    assert_eq!(
+        unread.len(),
+        1,
+        "a drawer that would not open was answered for as an empty one: {cited}"
+    );
+    assert_eq!(unread[0]["what"], json!(drawer.display().to_string()));
+}

@@ -115,13 +115,15 @@ that is known by running it and not by reading the tree.
 | One commentator spelled two ways is one entry | `crates/girsa-corpus/src/commentator.rs` — `.then(\|\| girsa_hebrew::normalize(written))` | `the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_comments` |
 | A name with no place recorded is named, and is not unknown | `crates/girsa-corpus/src/commentator.rs` — `.filter(\|(key, _)\| !index.contains_key(key))` | `a_name_with_no_place_recorded_is_named_and_is_given_no_place` |
 | The ledger does not call one issue finished and open | `PLAN.md` — the open line that names #16 | `an_issue_with_an_entry_of_its_own_is_not_also_on_an_open_line` |
-| An unfinished item is not left out of the ordered plan | `docs/PLAN-2026-12-01.md` — the heading of item 4 | `every_unfinished_issue_is_placed_in_the_ordered_plan` |
+| An unfinished item is not left out of the ordered plan | `docs/PLAN-2026-12-01.md` — the heading of item 5 | `every_unfinished_issue_is_placed_in_the_ordered_plan` |
 | An audit item a comment cites is a row of the audits page | `audit/README.md` — the row of item 7 | `every_audit_item_a_comment_cites_is_an_item_the_audits_page_gives_a_status` |
 | Two biographies under one name are refused, and neither is chosen | `crates/girsa-corpus/src/biography.rs` — `if let Some(already) = by_key.get(&key) {` | `two_lives_under_one_name_are_refused_and_neither_is_chosen` |
 | A biographies file that was refused is not an absent one | `crates/girsa-corpus/src/biography.rs` — `Ok(json) => Self::read(&json).map(Some),` | `no_file_a_refused_file_and_a_silent_file_are_three_answers` |
 | Words with no edition of their file are not answered from | `crates/girsa-corpus/src/biography.rs` — `stated(on_disk.version).ok_or(Refused::NoVersion)?` | `who_is_this_mefaresh_says_what_is_written_of_him_and_who_wrote_it` |
 | A link the corpus left untyped is not a parallel | `crates/girsa-link/src/lib.rs` — `_ => Self::References,` | `a_link_that_does_not_say_parallel_is_not_one_however_alike_the_words` |
 | The lens for parallels takes no weaker kind of link | `crates/girsa-app/src/lens.rs` — `&[EdgeType::Emends, EdgeType::ParallelTo],` | `the_lens_for_parallels_lets_no_weaker_link_through` |
+| A drawer that will not open is not an empty drawer | `crates/girsa-desk/src/buffer.rs` — `Err(source) => return Err(unlisted(source)),` | `a_drawer_that_will_not_open_is_not_an_empty_drawer` |
+| A document that would not read is said, and is not left out | `crates/girsa-desk/src/citing.rs` — `cited.unread.push(Unread::of(name, &why));` | `who_cites_says_which_of_your_documents_it_could_not_read` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the
@@ -155,7 +157,7 @@ first ones written that way rather than the last.
   **1**<!--=integration-girsa-nearby--> integration file and the unseen unit tests.
 * **girsa-desk** — unit-tested inside the crate; no integration file exercises
   it against a real shelf.
-* **app/src-tauri** — **8,616**<!--=shell-lines--> lines of shell commands held by
+* **app/src-tauri** — **8,619**<!--=shell-lines--> lines of shell commands held by
   clippy, fmt, the wire tests and the **27**<!--=rules--> source-reading checks,
   not by tests that drive the commands.
 

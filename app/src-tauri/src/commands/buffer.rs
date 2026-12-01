@@ -15,7 +15,7 @@ use crate::{buffer_said, personal_of, Shared, State};
 #[tauri::command(async)]
 pub(crate) fn buffers(shared: tauri::State<'_, Shared>) -> Result<Vec<String>, String> {
     let personal = personal_of(&shared)?;
-    Ok(girsa_desk::Buffer::list(&personal))
+    girsa_desk::Buffer::list(&personal).map_err(buffer_said)
 }
 
 #[tauri::command(async)]

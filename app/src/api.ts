@@ -281,6 +281,19 @@ export interface Citing {
   away: boolean;
 }
 
+/**
+ * What your own writing says about a place, and what of it could not be asked —
+ * `girsa_desk::Cited`. With anything in `unread`, an empty `by` is not *none of
+ * your documents cite this place*.
+ */
+export interface Cited {
+  /** The documents that cite the place. */
+  by: Citing[];
+  /** What is there and would not read: a buffer's name or the drawer's path,
+   * and the refusal in the words it was made in. */
+  unread: { what: string; why: string }[];
+}
+
 /** A citation found in prose by linkify — certain enough to become a link. */
 export interface LinkedRef {
   /** Where it sits in the text, in characters. */
@@ -1865,7 +1878,7 @@ export const api = {
     call<void>("link_draw", { from, to, kind }),
   /** Which of your own documents cite a place — the drawer and the registry,
    * the same answer Ksav's panel gives. */
-  whoCites: (reference: string) => call<Citing[]>("who_cites", { reference }),
+  whoCites: (reference: string) => call<Cited>("who_cites", { reference }),
   /** The citations in a piece of prose — only the certain ones, which is what
    * makes them safe to turn into links. */
   linkify: (text: string) => call<LinkedRef[]>("linkify", { text }),

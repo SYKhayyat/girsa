@@ -669,11 +669,22 @@ fn cites(shelf: &Shelf, rest: &[String]) -> Result<(), String> {
     }
     documents.refreshed().map_err(|e| e.to_string())?;
     let found = girsa_desk::who_cites(shelf.personal(), &documents, &place);
-    if found.is_empty() {
-        println!("nothing of yours cites that place");
+    for unread in &found.unread {
+        eprintln!(
+            "{} was not read, so what it cites is not known: {}",
+            unread.what, unread.why
+        );
+    }
+    if found.by.is_empty() {
+        // *Nothing of yours* is said only of a drawer that was read whole.
+        if found.unread.is_empty() {
+            println!("nothing of yours cites that place");
+        } else {
+            println!("nothing that could be read cites that place");
+        }
         return Ok(());
     }
-    for citing in &found {
+    for citing in &found.by {
         let where_it_is = citing.path.as_deref().unwrap_or("(the buffer)");
         let away = if citing.away { "  [not here]" } else { "" };
         println!("{:<30} {where_it_is}{away}", citing.name);
