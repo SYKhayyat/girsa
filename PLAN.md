@@ -329,10 +329,22 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   *the seams between two processes and the paths a guard does not reach*;
   the graded audit's *a diff, not a verdict*; and lamdan's §3, which is worth
   keeping because it was right and it is now fixed. Each section says which of
-  its conclusions still stands. `AUDIT-lamdan-2026-08-30.md` stays where it is:
-  its items are open issues and four tests cite it by number. The doc-link walk
-  now enters `audit/` as well, because a directory the walk does not enter is
-  unchecked links.
+  its conclusions still stands. The doc-link walk now enters `audit/` as well,
+  because a directory the walk does not enter is unchecked links.
+  **The fifth volume went on 1 December.** `AUDIT-lamdan-2026-08-30.md` had
+  stayed at the root because its items were open issues and tests cited it by
+  number. Its thirteen numbered items (#23 to #35) each have an answer in the
+  tree, so it is a section of `audit/README.md` with a row for each: ten fixed
+  and held by a test or a gate step, and three answered in part, with the part
+  that is not said in the row (#26 the feature gate declined, #27 the header's
+  *Nothing is decided in this crate*, #30 a document no row names). Comments
+  cite a row as `lamdan item N`. `a_citation_names_something_that_is_there.rs`
+  refuses a number the table does not have, a row that does not say where it
+  stands, a volume the page calls history that is still in the tree, and a
+  comment that names a volume by its file; six comments did, and one coverage
+  row breaks the table to prove it. **Not verified**: whether #29, #30 and #31
+  are closed on GitHub, which was not looked at. The three items about the seam
+  (#36, #37, #38) are not retired; they stay open below.
 - [x] #26 the leaf, and the three copies of one list — `WRITES`. The audit asked
   for a re-framing and a feature gate. The re-framing is in the crate header: the
   third surface, the only one nothing in this tree calls, the cost of that said

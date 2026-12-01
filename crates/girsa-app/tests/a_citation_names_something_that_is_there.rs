@@ -31,6 +31,15 @@
 //!   paragraph they mean is the lamdan report's *"turn four doc comments into
 //!   tests"*, and they say that now.
 //!
+//! # An audit is cited through the page that says where it stands
+//!
+//! The audit that asked for this was itself cited by file and item number, and
+//! on 1 December 2026 the file went into git history like the four before it.
+//! `audit/README.md` has a row for each of its thirteen items. A comment cites
+//! one as `lamdan item N`, the number has to be a row of that table, and a
+//! comment that names any audit volume by its file names a file that has to be
+//! in the tree. The last three tests in this file hold that.
+//!
 //! # What it does not check
 //!
 //! That the section *says* what the comment claims it says. `§12` was a real
@@ -670,5 +679,275 @@ fn girsa_mcp_belongs_to_the_personal_layer_and_not_to_architecture() {
     assert!(
         body.to_lowercase().contains("personal layer"),
         "§11 is the personal layer, and it says: {body}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// An audit is cited through the page that says where it stands.
+//
+// The audit of 30 August 2026 was a file at the root for three months and
+// comments cite it by item number. It is in git history now and its thirteen
+// items are a table in `audit/README.md`, each with what answered it. A comment
+// that names the file names nothing in the tree, and a comment that cites an
+// item the table does not have is the `§19` of this file's header over again.
+// ---------------------------------------------------------------------------
+
+/// The heading of the 30 August audit on the audits page.
+const LAMDAN: &str = "AUDIT-lamdan-2026-08-30.md";
+
+/// Where a comment is, and what it says.
+///
+/// The comments of every source, and every line of the coverage manifest: its
+/// `why` strings are that file's comments, and three of them cite an audit.
+fn remarks(root: &Path) -> Vec<(String, usize, String)> {
+    let mut found = Vec::new();
+    let manifest = root.join("tools/coverage-manifest.json");
+    for path in sources(root).into_iter().chain([manifest.clone()]) {
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let shown = path
+            .strip_prefix(root)
+            .unwrap_or(&path)
+            .display()
+            .to_string();
+        for (index, line) in text.lines().enumerate() {
+            let said = if path == manifest {
+                line
+            } else {
+                comment_on(line)
+            };
+            if !said.is_empty() {
+                found.push((shown.clone(), index + 1, said.to_string()));
+            }
+        }
+    }
+    found
+}
+
+/// The items of the 30 August audit that a comment cites: `lamdan item 7`, and
+/// the `Lamdan 7` a handful of comments wrote first.
+///
+/// The word and then a number, with `item` between them or not. *The lamdan
+/// report* with no number after it is the review of 6 August, which is cited by
+/// what it said, and `lamdan/girsa-2026-08-06.md` is a path.
+fn audit_items_in(comment: &str) -> Vec<String> {
+    let lower = comment.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    let mut found = Vec::new();
+    for (at, word) in lower.match_indices("lamdan") {
+        if !is_word_start(bytes, at) {
+            continue;
+        }
+        let rest = &lower[at + word.len()..];
+        let rest = rest.strip_prefix(" item").unwrap_or(rest);
+        let Some(rest) = rest.strip_prefix(' ') else {
+            continue;
+        };
+        if let Some((number, _)) = number_at(rest.as_bytes(), 0) {
+            found.push(number);
+        }
+    }
+    found
+}
+
+/// The audit volumes a comment names by file: `AUDIT.md`, `AUDIT-CORRECTNESS`,
+/// `AUDIT-lamdan-2026-08-30`, and the short `AUDIT-lamdan`.
+///
+/// `AUDIT` and then a hyphen and a word, or `.md`. The word on its own is a
+/// word.
+fn audit_volumes_in(comment: &str) -> Vec<String> {
+    let bytes = comment.as_bytes();
+    let mut found = Vec::new();
+    for (at, word) in comment.match_indices("AUDIT") {
+        if !is_word_start(bytes, at) {
+            continue;
+        }
+        let rest = &comment[at + word.len()..];
+        let tail: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '.')
+            .collect();
+        let tail = tail.trim_end_matches(['.', '-']);
+        let tail = tail.strip_suffix(".md").unwrap_or(tail);
+        let named = (tail.is_empty() && rest.starts_with(".md"))
+            || tail
+                .strip_prefix('-')
+                .is_some_and(|after| after.starts_with(|c: char| c.is_ascii_alphanumeric()));
+        if named {
+            found.push(format!("{word}{tail}"));
+        }
+    }
+    found
+}
+
+/// The volumes the audits page speaks for, as its headings name them:
+/// ``## `AUDIT.md` — performance, 18 August 2026``.
+fn volumes_on(page: &str) -> Vec<String> {
+    page.lines()
+        .filter_map(|line| line.strip_prefix("## `"))
+        .filter_map(|rest| rest.split_once('`'))
+        .map(|(name, _)| name.to_string())
+        .collect()
+}
+
+/// The numbered items under one volume's heading, each with the last cell of
+/// its row, which is where it stands: `| 7 | #29 | what it found | fixed |`.
+fn items_under(page: &str, volume: &str) -> Vec<(String, String)> {
+    let heading = format!("## `{volume}`");
+    page.lines()
+        .skip_while(|line| !line.starts_with(&heading))
+        .skip(1)
+        .take_while(|line| !line.starts_with("## "))
+        .filter_map(|line| {
+            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+            let item = *cells.get(1)?;
+            let numbered = !item.is_empty() && item.chars().all(|c| c.is_ascii_digit());
+            let stands = cells.len().checked_sub(2).and_then(|at| cells.get(at))?;
+            numbered.then(|| (item.to_string(), (*stands).to_string()))
+        })
+        .collect()
+}
+
+#[test]
+fn every_audit_item_a_comment_cites_is_an_item_the_audits_page_gives_a_status() {
+    let root = repo();
+    let page = read(&root, "audit/README.md");
+    let items = items_under(&page, LAMDAN);
+
+    // The page first: thirteen items, each of them once, each saying where it
+    // stands. A table that lost a row would make a citation of that row red
+    // below, and a row with nothing in its last cell would not.
+    let numbers: Vec<&str> = items.iter().map(|(item, _)| item.as_str()).collect();
+    let thirteen: Vec<String> = (1..=13).map(|n| n.to_string()).collect();
+    assert_eq!(
+        numbers, thirteen,
+        "audit/README.md gives the thirteen items of {LAMDAN} one row each, in order"
+    );
+    let silent: Vec<&str> = items
+        .iter()
+        .filter(|(_, stands)| stands.is_empty())
+        .map(|(item, _)| item.as_str())
+        .collect();
+    assert!(
+        silent.is_empty(),
+        "audit/README.md does not say where these items of {LAMDAN} stand: {silent:?}"
+    );
+
+    let mut cited = BTreeSet::new();
+    let mut wrong = Vec::new();
+    for (path, line, said) in remarks(&root) {
+        for item in audit_items_in(&said) {
+            if !numbers.contains(&item.as_str()) {
+                wrong.push(format!("{path}:{line}  lamdan item {item}"));
+            }
+            cited.insert(item);
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "a comment cites an item of the 30 August audit that audit/README.md has no row \
+         for:\n  {}\n\nThe table under `{LAMDAN}` is the only place those numbers mean \
+         anything now that the volume is in git history.",
+        wrong.join("\n  ")
+    );
+
+    // And the guard has a subject: item 7 is cited from the program that builds
+    // a shelf and from the test that reads its order, and it is the row the
+    // coverage manifest breaks to prove this test can fail.
+    assert!(
+        cited.contains("7"),
+        "a comment cites lamdan item 7 somewhere in the tree; cited: {cited:?}"
+    );
+}
+
+#[test]
+fn an_audit_volume_in_history_is_not_in_the_tree_and_no_comment_names_it() {
+    let root = repo();
+    let page = read(&root, "audit/README.md");
+    let volumes = volumes_on(&page);
+    assert!(
+        volumes.len() >= 5 && volumes.iter().any(|volume| volume == LAMDAN),
+        "the volumes audit/README.md speaks for were read: {volumes:?}"
+    );
+
+    // The page says each of them is in git history and tells a reader how to
+    // get it back. One that is still in the tree is two copies of a work list,
+    // and the copy that is edited is not the one the page describes.
+    let kept: Vec<&String> = volumes
+        .iter()
+        .filter(|volume| root.join(volume).exists())
+        .collect();
+    assert!(
+        kept.is_empty(),
+        "audit/README.md speaks of these as history and they are in the tree: {kept:?}"
+    );
+
+    let mut wrong = Vec::new();
+    for (path, line, said) in remarks(&root) {
+        for name in audit_volumes_in(&said) {
+            if !root.join(format!("{name}.md")).exists() {
+                wrong.push(format!("{path}:{line}  {name}"));
+            }
+        }
+    }
+    wrong.sort();
+    wrong.dedup();
+    assert!(
+        wrong.is_empty(),
+        "a comment names an audit volume that is not a file in this tree:\n  {}\n\n\
+         The volumes are in git history and audit/README.md holds what each one \
+         concluded. Cite the page, and an item of the 30 August audit as `lamdan item N`.",
+        wrong.join("\n  ")
+    );
+}
+
+#[test]
+fn the_scan_reads_an_audit_item_and_an_audit_volume() {
+    // The same half as `the_scan_notices_a_citation_that_points_at_nothing`:
+    // the two tests above are worth nothing if the readers find nothing.
+    assert_eq!(
+        audit_items_in("// (Lamdan 1), lamdan item 13, and AUDIT-lamdan item 7's ask"),
+        ["1", "13", "7"]
+    );
+    assert_eq!(
+        audit_items_in(
+            "// the 6 August lamdan report; lamdan/girsa-2026-08-06.md; lamdan 30 August"
+        ),
+        ["30"],
+        "a date after the word is read as an item, and no row answers to it"
+    );
+    assert!(audit_items_in("// the lamdan report asked for four tests").is_empty());
+
+    assert_eq!(
+        audit_volumes_in("// AUDIT-lamdan-2026-08-30, item 7; AUDIT.md and AUDIT-CORRECTNESS.md."),
+        ["AUDIT-lamdan-2026-08-30", "AUDIT", "AUDIT-CORRECTNESS"]
+    );
+    assert_eq!(
+        audit_volumes_in("// AUDIT-lamdan item 8's ask"),
+        ["AUDIT-lamdan"]
+    );
+    assert!(audit_volumes_in("// THE AUDIT. An AUDITOR, and AUDIT- nothing.").is_empty());
+
+    let page = "\
+## `AUDIT-x.md` \u{2014} a sweep
+
+| Item | Issue | What it found | Where it stands |
+|---|---|---|---|
+| 1 | #23 | a thing | Fixed, `0554594`. |
+| 2 | #24 | another | |
+
+## `AUDIT-y.md` \u{2014} another
+| 9 | #1 | not the first volume's | Fixed. |
+";
+    assert_eq!(volumes_on(page), ["AUDIT-x.md", "AUDIT-y.md"]);
+    assert_eq!(
+        items_under(page, "AUDIT-x.md"),
+        [
+            ("1".to_string(), "Fixed, `0554594`.".to_string()),
+            ("2".to_string(), String::new())
+        ],
+        "a row is read with where it stands, an empty cell is read as empty, and the \
+         next volume's rows are not this one's"
     );
 }

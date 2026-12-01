@@ -24,7 +24,7 @@
 // of this file and demands the prose agree, in order. A step that exists here
 // and in no document is a step nobody runs; a step in a document and not here is
 // a step this command silently leaves out, which is how `girsa-companions` went
-// missing from a shelf that looked built (AUDIT-lamdan-2026-08-30, item 7).
+// missing from a shelf that looked built (lamdan item 7, audit/README.md).
 //
 // And a step whose input nothing produces is not a step at all: `lexicon.tsv`
 // used to be an example's job, which is not a step anybody can be relied on to

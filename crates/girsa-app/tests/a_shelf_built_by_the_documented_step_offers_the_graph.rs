@@ -1,6 +1,6 @@
-//! AUDIT-lamdan-2026-08-30 item 9: the list a reader sees is short unless one
-//! program has been run, and nothing checked that following the documentation
-//! runs it.
+//! Lamdan item 9 (`audit/README.md`): the list a reader sees is short unless
+//! one program has been run, and nothing checked that following the
+//! documentation runs it.
 //!
 //! `girsa-companions` is the step that turns four million edges into *which
 //! seforim are worth opening beside which*. It is a cache and it is allowed to

@@ -1,7 +1,7 @@
 //! The order the shelf is built in is written down in four venues, and the
 //! one that performs it is a program.
 //!
-//! AUDIT-lamdan-2026-08-30 item 7 counted them: `tools/build-a-shelf.mjs`,
+//! Lamdan item 7 (`audit/README.md`) counted them: `tools/build-a-shelf.mjs`,
 //! `docs/tools.md`, `docs/the-libraries.md` and `docs/troubleshooting.md`, all
 //! describing six steps. Prose that restates a list is a second copy of it, and
 //! the copy that is not edited drifts — the audit already found one that had.

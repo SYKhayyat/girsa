@@ -116,6 +116,7 @@ that is known by running it and not by reading the tree.
 | A name with no place recorded is named, and is not unknown | `crates/girsa-corpus/src/commentator.rs` — `.filter(\|(key, _)\| !index.contains_key(key))` | `a_name_with_no_place_recorded_is_named_and_is_given_no_place` |
 | The ledger does not call one issue finished and open | `PLAN.md` — the open line that names #16 | `an_issue_with_an_entry_of_its_own_is_not_also_on_an_open_line` |
 | An unfinished item is not left out of the ordered plan | `docs/PLAN-2026-12-01.md` — the heading of item 4 | `every_unfinished_issue_is_placed_in_the_ordered_plan` |
+| An audit item a comment cites is a row of the audits page | `audit/README.md` — the row of item 7 | `every_audit_item_a_comment_cites_is_an_item_the_audits_page_gives_a_status` |
 | Two biographies under one name are refused, and neither is chosen | `crates/girsa-corpus/src/biography.rs` — `if let Some(already) = by_key.get(&key) {` | `two_lives_under_one_name_are_refused_and_neither_is_chosen` |
 | A biographies file that was refused is not an absent one | `crates/girsa-corpus/src/biography.rs` — `Ok(json) => Self::read(&json).map(Some),` | `no_file_a_refused_file_and_a_silent_file_are_three_answers` |
 | Words with no edition of their file are not answered from | `crates/girsa-corpus/src/biography.rs` — `stated(on_disk.version).ok_or(Refused::NoVersion)?` | `who_is_this_mefaresh_says_what_is_written_of_him_and_who_wrote_it` |
@@ -129,9 +130,11 @@ tree is pinned by the suites in the table above and the audit's regression
 tests, which is a different and weaker claim than a mutation run, and this page
 does not pretend otherwise.
 
-**Two of them break a document and not a program** — the shelf's order in
-`tools/build-a-shelf.mjs`'s prose venues, and the list in
-`docs/the-libraries.md`. That was AUDIT-lamdan item 8's ask: the machine that
+**Some of them break a document and not a program** — the shelf's order in
+`tools/build-a-shelf.mjs`'s prose venues, the list in `docs/the-libraries.md`,
+a line of `PLAN.md`, a heading of the ordered plan and a row of
+`audit/README.md`. That was lamdan item 8's ask
+([`audit/README.md`](../audit/README.md)): the machine that
 keeps prose true to code was wired to the README's numbers and this page, while
 the other narrative files drifted unmarked, and items 7 and 9 were both such
 drifts found by hand. A prose venue can be pinned the same way as a guard: name

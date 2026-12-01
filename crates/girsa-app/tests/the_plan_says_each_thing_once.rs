@@ -3,8 +3,8 @@
 //!
 //! # Why this is a test
 //!
-//! AUDIT-lamdan-2026-08-30 item 8 (#30): the machine that keeps prose true to
-//! the tree is wired to a few documents and the rest drifts. `PLAN.md` is the
+//! Lamdan item 8 (#30, `audit/README.md`): the machine that keeps prose true
+//! to the tree is wired to a few documents and the rest drifts. `PLAN.md` is the
 //! document every worker session opens first, and its rule is *top unchecked
 //! item only*. On 1 December 2026 it had six issues written down as done, each
 //! with an entry of its own, and listed again lower down on a line with an open

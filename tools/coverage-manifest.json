@@ -323,7 +323,7 @@
         "keyword": "girsa-companions"
       },
       "crate": "girsa-app",
-      "why": "AUDIT-lamdan item 7: the order was written down in four places and the one that performs it is a program. This is the shape drift takes — a step swapped, dropped or added in the program while the docs keep saying *the six below* — and the pinning test reads the sequence out of this file, so a wrong order is a red gate rather than a shelf missing its fifth step."
+      "why": "lamdan item 7: the order was written down in four places and the one that performs it is a program. This is the shape drift takes — a step swapped, dropped or added in the program while the docs keep saying *the six below* — and the pinning test reads the sequence out of this file, so a wrong order is a red gate rather than a shelf missing its fifth step."
     },
     {
       "name": "An archive that is not the one recorded is refused before it is unpacked",
@@ -388,7 +388,7 @@
         "keyword": "girsa-companions"
       },
       "crate": "girsa-app",
-      "why": "AUDIT-lamdan item 9 called `girsa-companions` the step easiest to miss, because nothing refuses without it: the מפרשים list is simply short, in a way a reader reads as *this sefer has no commentaries*. A documented list stopping before it is that failure written down, so deleting the line from the prose has to fail the test that names it — the first guard in this table whose source is a document and not code."
+      "why": "lamdan item 9 called `girsa-companions` the step easiest to miss, because nothing refuses without it: the מפרשים list is simply short, in a way a reader reads as *this sefer has no commentaries*. A documented list stopping before it is that failure written down, so deleting the line from the prose has to fail the test that names it — the first guard in this table whose source is a document and not code."
     },
     {
       "name": "The lexicon the link importer needs is written by the import",
@@ -805,6 +805,19 @@
       },
       "crate": "girsa-app",
       "why": "#30: the guard is a line of the ordered plan. An order that leaves an open item out reads exactly like an order that has none to leave out, and the item is then one nobody is going to reach. Held against the ledger and against the findings table, so the claim *every unfinished item* is checked and not remembered."
+    },
+    {
+      "name": "An audit item a comment cites is a row of the audits page",
+      "source": "audit/README.md",
+      "find": "| 7 | #29 |",
+      "replace": "| 7a | #29 |",
+      "test": {
+        "file": "crates/girsa-app/tests/a_citation_names_something_that_is_there.rs",
+        "fn": "every_audit_item_a_comment_cites_is_an_item_the_audits_page_gives_a_status",
+        "keyword": "lamdan item"
+      },
+      "crate": "girsa-app",
+      "why": "#32, the last volume: the audit of 30 August is in git history and comments still cite it by item number, so the table of thirteen rows in audit/README.md is the only place those numbers mean anything. The guard is a row of that table. A row that is lost or renumbered leaves every comment that cites it pointing at nothing, which is what a renumbered section of spec.md did before this file read those."
     },
     {
       "name": "Two biographies under one name are refused, and neither is chosen",
