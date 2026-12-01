@@ -26,7 +26,7 @@ use std::path::Path;
 
 use girsa_ref::Ref;
 
-use crate::buffer::Buffer;
+use crate::buffer::{Buffer, BufferError};
 use crate::documents::Documents;
 
 /// One of your documents, and the places in it that cite something.
@@ -46,6 +46,41 @@ pub struct Citing {
     /// still answered from**, and this says they are cached.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub away: bool,
+}
+
+/// Something of yours that is there and was not read, so what it cites is not
+/// known.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Unread {
+    /// A buffer's name, or the drawer's own path when it was the drawer that
+    /// would not open.
+    pub what: String,
+    /// The refusal, in the words it was made in.
+    pub why: String,
+}
+
+impl Unread {
+    fn of(what: impl Into<String>, why: &BufferError) -> Self {
+        Self {
+            what: what.into(),
+            why: why.to_string(),
+        }
+    }
+}
+
+/// What your own writing says about a place, and what of it could not be
+/// asked.
+///
+/// Two lists and not one, so that no caller can count the second as part of
+/// the first: with anything in `unread`, an empty `by` is not *nothing of
+/// yours cites this place*. A document left out because it would not read
+/// gives the same answer as a drawer that never held it (#61).
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
+pub struct Cited {
+    /// The documents that cite the place.
+    pub by: Vec<Citing>,
+    /// What is there and would not read.
+    pub unread: Vec<Unread>,
 }
 
 /// Which of your own documents cite this place.
@@ -68,10 +103,10 @@ pub struct Citing {
 /// is the caller's to run, because it is a `stat` per document and this is
 /// asked on a click.
 #[must_use]
-pub fn who_cites(personal: &Path, documents: &Documents, place: &Ref) -> Vec<Citing> {
-    let mut out = in_your_drawer(personal, place);
-    out.extend(in_your_documents(documents, place));
-    out
+pub fn who_cites(personal: &Path, documents: &Documents, place: &Ref) -> Cited {
+    let mut cited = in_your_drawer(personal, place);
+    cited.by.extend(in_your_documents(documents, place));
+    cited
 }
 
 /// The refs of this document that cover `place`.
@@ -96,16 +131,31 @@ fn answering(refs: impl IntoIterator<Item = String>, place: &Ref) -> Vec<String>
 ///
 /// Nothing here touches shared state, which is what makes the split honest
 /// rather than a rearrangement: the argument is a path.
+///
+/// A buffer that will not read, and a drawer that will not list, are in
+/// [`Cited::unread`] and the rest is still answered from.
 #[must_use]
-pub fn in_your_drawer(personal: &Path, place: &Ref) -> Vec<Citing> {
-    let mut out = Vec::new();
-    for name in Buffer::list(personal) {
-        let Ok(buffer) = Buffer::open(personal, &name) else {
-            continue;
+pub fn in_your_drawer(personal: &Path, place: &Ref) -> Cited {
+    let mut cited = Cited::default();
+    let names = match Buffer::list(personal) {
+        Ok(names) => names,
+        Err(why) => {
+            let drawer = Buffer::dir(personal).display().to_string();
+            cited.unread.push(Unread::of(drawer, &why));
+            return cited;
+        }
+    };
+    for name in names {
+        let buffer = match Buffer::open(personal, &name) {
+            Ok(buffer) => buffer,
+            Err(why) => {
+                cited.unread.push(Unread::of(name, &why));
+                continue;
+            }
         };
         let refs = answering(girsa_ksav::refs_in(&buffer.text), place);
         if !refs.is_empty() {
-            out.push(Citing {
+            cited.by.push(Citing {
                 name,
                 refs,
                 path: None,
@@ -113,7 +163,7 @@ pub fn in_your_drawer(personal: &Path, place: &Ref) -> Vec<Citing> {
             });
         }
     }
-    out
+    cited
 }
 
 /// The half that **reads nothing**: the registry, which is already in memory.
@@ -227,12 +277,17 @@ mod tests {
 
         let (documents, _) = Documents::open(&personal);
         let asked = who_cites(&personal, &documents, &r("girsa:bavli/berakhot/2a:3"));
+        assert!(asked.unread.is_empty(), "{asked:?}");
+        let asked = asked.by;
         assert_eq!(asked.len(), 1);
         assert_eq!(asked[0].name, "חבורה");
         assert_eq!(asked[0].refs, ["girsa:bavli/berakhot/2a:1-2a:4"]);
 
         // A place nobody wrote about is nobody's — not the nearest document.
-        assert!(who_cites(&personal, &documents, &r("girsa:bavli/shabbat/2a:1")).is_empty());
+        assert_eq!(
+            who_cites(&personal, &documents, &r("girsa:bavli/shabbat/2a:1")),
+            Cited::default()
+        );
         let _ = std::fs::remove_dir_all(&personal);
     }
 
@@ -260,7 +315,7 @@ mod tests {
         documents.remember(&doc, None).expect("the desk told us");
         documents.refreshed().expect("and it was read");
 
-        let asked = who_cites(&personal, &documents, &r("girsa:bavli/berakhot/2a:3"));
+        let asked = who_cites(&personal, &documents, &r("girsa:bavli/berakhot/2a:3")).by;
         assert_eq!(asked.len(), 1, "{asked:?}");
         assert_eq!(asked[0].name, "חבורה");
         assert_eq!(
@@ -292,10 +347,71 @@ mod tests {
         documents.refreshed().expect("read");
         std::fs::remove_file(&doc).expect("the stick came out");
 
-        let asked = who_cites(&personal, &documents, &r("girsa:bavli/berakhot/2a:1"));
+        let asked = who_cites(&personal, &documents, &r("girsa:bavli/berakhot/2a:1")).by;
         assert_eq!(asked.len(), 1, "{asked:?}");
         assert!(asked[0].away, "it did not say the file is not here");
         assert_eq!(asked[0].refs, ["girsa:bavli/berakhot/2a:1"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_buffer_that_will_not_read_is_said_and_the_rest_still_answer() {
+        // #61. A document the drawer holds and cannot read is not left out:
+        // without it the answer is the one a drawer that never held it gives.
+        let personal = std::env::temp_dir().join("girsa-who-cites-unread");
+        let _ = std::fs::remove_dir_all(&personal);
+
+        let mut reads = Buffer::new("reads");
+        reads.text = girsa_ksav::mekor("Berakhot 2a", Some("girsa:bavli/berakhot/2a:1"), None);
+        reads.save(&personal).expect("saves");
+        // Bytes that are Hebrew in windows-1255 and are not UTF-8.
+        let other = Buffer::path(&personal, "from-another-editor").expect("a name");
+        std::fs::write(&other, [0xE7, 0xE1, 0xE5, 0xF8, 0xE4]).expect("written");
+
+        let asked = in_your_drawer(&personal, &r("girsa:bavli/berakhot/2a:1"));
+        assert_eq!(asked.by.len(), 1, "{asked:?}");
+        assert_eq!(asked.by[0].name, "reads");
+        assert_eq!(asked.unread.len(), 1, "it was passed over: {asked:?}");
+        assert_eq!(asked.unread[0].what, "from-another-editor");
+        assert!(
+            asked.unread[0].why.contains("from-another-editor.ksav"),
+            "the refusal does not name the file: {asked:?}"
+        );
+
+        // A place nothing that was read cites: `by` is empty, and it is the
+        // unread document that keeps that from meaning *nobody*.
+        let quiet = in_your_drawer(&personal, &r("girsa:bavli/shabbat/2a:1"));
+        assert!(quiet.by.is_empty(), "{quiet:?}");
+        assert_eq!(quiet.unread.len(), 1, "{quiet:?}");
+        let _ = std::fs::remove_dir_all(&personal);
+    }
+
+    #[test]
+    fn a_drawer_that_will_not_open_is_said_and_the_registry_still_answers() {
+        let dir = std::env::temp_dir().join("girsa-who-cites-no-drawer");
+        let _ = std::fs::remove_dir_all(&dir);
+        let personal = dir.join("personal");
+        std::fs::create_dir_all(&personal).expect("a layer");
+        std::fs::write(Buffer::dir(&personal), "not a folder").expect("written");
+
+        let doc = dir.join("shiur.ksav");
+        std::fs::write(
+            &doc,
+            girsa_ksav::mekor("Berakhot 2a", Some("girsa:bavli/berakhot/2a:1"), None),
+        )
+        .expect("written");
+        let (mut documents, _) = Documents::open(&personal);
+        documents.remember(&doc, None).expect("remembered");
+        documents.refreshed().expect("read");
+
+        let asked = who_cites(&personal, &documents, &r("girsa:bavli/berakhot/2a:1"));
+        assert_eq!(asked.by.len(), 1, "the registry was not asked: {asked:?}");
+        assert_eq!(asked.by[0].name, "shiur");
+        assert_eq!(asked.unread.len(), 1, "{asked:?}");
+        assert_eq!(
+            asked.unread[0].what,
+            Buffer::dir(&personal).display().to_string()
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

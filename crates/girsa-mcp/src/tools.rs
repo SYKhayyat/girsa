@@ -460,7 +460,9 @@ pub fn catalogue(writable: bool) -> Value {
             "description": "\
     Which of YOUR OWN documents cite a place — notes in the drawer and documents \
     in the registry whose refs cover it. Not the corpus's link graph; `links` is \
-    that. This is your own writing answering back.",
+    that. This is your own writing answering back. `unread` lists what of yours \
+    is there and would not read: while it is not empty, a `total` of 0 is not \
+    *nothing cites this*.",
             "inputSchema": {
                 "type": "object",
                 "properties": {"id": {"type": "string", "description": "A segment id or girsa: ref."}},
@@ -1771,15 +1773,21 @@ fn who_cites(server: &Server, args: &Value) -> Result<Value, String> {
         .parse::<girsa_ref::Ref>()
         .map_err(|e| format!("{id} does not read as a ref: {e}"))?;
     let (documents, _) = girsa_desk::Documents::open(&server.personal);
-    let citing = girsa_desk::citing::who_cites(&server.personal, &documents, &place);
+    let cited = girsa_desk::citing::who_cites(&server.personal, &documents, &place);
     Ok(json!({
         "at": named(server, &id),
-        "total": citing.len(),
-        "cited_by": citing.iter().map(|one| json!({
+        "total": cited.by.len(),
+        "cited_by": cited.by.iter().map(|one| json!({
             "name": one.name,
             "refs": one.refs,
             "path": one.path,
             "cached_only": one.away,
+        })).collect::<Vec<Value>>(),
+        // Always sent, so that an empty list is a statement and not a field
+        // an older server never had.
+        "unread": cited.unread.iter().map(|one| json!({
+            "what": one.what,
+            "why": one.why,
         })).collect::<Vec<Value>>(),
         "note": "your own writing only — for the corpus's link graph, call `links`",
     }))

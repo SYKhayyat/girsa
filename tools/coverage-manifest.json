@@ -861,8 +861,8 @@
     {
       "name": "An unfinished item is not left out of the ordered plan",
       "source": "docs/PLAN-2026-12-01.md",
-      "find": "**4. #61, closed on GitHub in September and never verified here.**",
-      "replace": "**4. An issue closed on GitHub in September and never verified here.**",
+      "find": "**5. #64, a Source Packet carries a range and no words.** STOP AND ASK",
+      "replace": "**5. A Source Packet carries a range and no words.** STOP AND ASK",
       "test": {
         "file": "crates/girsa-app/tests/the_plan_says_each_thing_once.rs",
         "fn": "every_unfinished_issue_is_placed_in_the_ordered_plan",
@@ -948,6 +948,32 @@
       },
       "crate": "girsa-app",
       "why": "#47: the shipped lens is where a reader sees parallels today. If it lets an untyped link through, a line of Gemara and the mishnah it happens to share four words with are shown as a parallel the corpus never claimed."
+    },
+    {
+      "name": "A drawer that will not open is not an empty drawer",
+      "source": "crates/girsa-desk/src/buffer.rs",
+      "find": "            Err(source) => return Err(unlisted(source)),",
+      "replace": "            Err(_) => return Ok(Vec::new()),",
+      "test": {
+        "file": "crates/girsa-desk/src/buffer.rs",
+        "fn": "a_drawer_that_will_not_open_is_not_an_empty_drawer",
+        "keyword": "listed as an empty one"
+      },
+      "crate": "girsa-desk",
+      "why": "#61: `read_dir(…).into_iter().flatten()` made every failure to list the drawer a drawer with nothing in it. The window then opened a new document where the last one written should have been, and *who cites this* answered for no documents at all. A drawer nobody has written in is the one absence that is an answer, and it is the arm above this one."
+    },
+    {
+      "name": "A document that would not read is said, and is not left out",
+      "source": "crates/girsa-desk/src/citing.rs",
+      "find": "                cited.unread.push(Unread::of(name, &why));",
+      "replace": "                let _ = why;",
+      "test": {
+        "file": "crates/girsa-mcp/tests/a_program_can_write_into_your_own_layer.rs",
+        "fn": "who_cites_says_which_of_your_documents_it_could_not_read",
+        "keyword": "passed over in silence"
+      },
+      "crate": "girsa-mcp",
+      "why": "#61: `let Ok(buffer) = … else { continue }` left a document the drawer holds and cannot read out of the answer, which is then the answer a drawer without that document gives: *nothing of yours cites this place*, said of a document nobody opened. A Hebrew file saved by an editor that does not write UTF-8 is such a document. Held over the wire because a program is the caller that cannot look in the folder."
     }
   ],
   "uncovered": [

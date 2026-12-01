@@ -140,8 +140,43 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   said and never how much of it there was; `MOST_PATTERNS` (16) and
   `MOST_PATTERN_CHARS` (200) are refused rather than trimmed, and the automaton
   size limit that is tantivy's is named in the module docs so nobody hunts for it.
-- [ ] #61 (closed 2026-09-09 — verify). No commit names it and `triage.csv` does not
-  list it, so nothing in this tree says what it was or which test holds it.
+- [x] #61 a drawer that would not list was an empty drawer, and a document that
+  would not read was left out of *who cites this*. **Verified 1 December, and
+  half of the closing does not hold.** The issue was read on its page: filed
+  2026-09-09 as Medium/perf against `crates/girsa-desk/src/buffer.rs` and closed
+  nine minutes later as *INVALID*, *correct for note-sized buffers, no hot-loop*.
+  It made two claims and the closing answers one.
+  **`Buffer::insert` is O(n) a keystroke, and `list` reads the directory on
+  every call**: the closing holds, for a stronger reason than it gave. Nothing
+  on a keystroke calls `insert` at all (the window types into its own box and
+  sends the whole text to `buffer_save`; its callers are an example and
+  tests), and `list` is asked when the drawer opens and on a click. That is
+  read off the code. No test holds it and none is owed.
+  **`list` collapses I/O errors into no buffers**: the closing does not mention
+  it, and it was true. `read_dir(…).into_iter().flatten()` made a drawer that
+  will not open a drawer with nothing in it, and `who_cites` then passed over
+  any buffer that would not read, so *nothing of yours cites this place* was
+  said of documents nobody had opened. That is the defect of the three caches
+  that stopped remembering absence, in the one layer that cannot be downloaded
+  again. Now `Buffer::list` is a `Result` (a drawer not made yet is still
+  empty, and a hidden file is not listed), and `girsa_desk::Cited` is two
+  lists, `by` and `unread`, so no caller can count the second as the first.
+  On every surface that asks: MCP `who_cites` always sends `unread`;
+  `girsa-notes cites` says it on stderr and then says *nothing that could be
+  read*; the links panel draws the rows that read, puts the refusal in its
+  note, and says *none* only when every document was read (`whoCitesSaid`);
+  and the writing drawer says why it opened today's document and not the last
+  one written.
+  Held by `a_drawer_that_will_not_open_is_not_an_empty_drawer` and
+  `who_cites_says_which_of_your_documents_it_could_not_read`, a mutation-table
+  row each, broken by hand and seen red; three more tests in the crate, one
+  more over the wire, and five checks in `links.test.mjs`, four of them seen
+  red with the function broken by hand.
+  **Not verified**: no browser drew either change to the window, which the
+  type check and the node suite passed, and the Tauri window was not opened.
+  **Not changed**: a `.ksav` in the drawer whose name is not Unicode is still
+  passed over, because nothing can open it by a name. The issue stays closed
+  on GitHub under the label that was half right; nothing was written there.
 - [x] #77 correcting a typo on a corrected sefer cost 5x what it costs on an
   empty one, and half of that was work done twice. Landed 2026-11-18 in
   `1b59fbd`: `replay` asked every line whether it was a tombstone, parsing it

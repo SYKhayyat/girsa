@@ -158,28 +158,55 @@ impl Buffer {
     }
 
     /// Everything you have been writing, most recently touched first.
-    #[must_use]
-    pub fn list(personal: &Path) -> Vec<String> {
-        let mut found: Vec<(std::time::SystemTime, String)> =
-            std::fs::read_dir(Self::dir(personal))
-                .into_iter()
-                .flatten()
-                .flatten()
-                .filter_map(|entry| {
-                    let path = entry.path();
-                    if path.extension().is_none_or(|e| e != EXTENSION) {
-                        return None;
-                    }
-                    let name = path.file_stem()?.to_str()?.to_string();
-                    let when = entry
-                        .metadata()
-                        .and_then(|m| m.modified())
-                        .unwrap_or(std::time::UNIX_EPOCH);
-                    Some((when, name))
-                })
-                .collect();
+    ///
+    /// A drawer nobody has written in yet is an empty list, and that is the
+    /// only absence that is an answer. One that is there and will not be
+    /// listed is an error, as is one that stops part way: this is what
+    /// [`crate::citing::who_cites`] walks, and a short list there is *nothing
+    /// of yours cites this place* said of documents nobody opened.
+    ///
+    /// A hidden file is not listed. [`Buffer::path`] refuses a name that opens
+    /// with a dot, so it is nothing this drawer could have written or could
+    /// open, and the copies some filesystems keep beside a file are named that
+    /// way.
+    ///
+    /// # Errors
+    ///
+    /// If the drawer is there and cannot be read to its end.
+    pub fn list(personal: &Path) -> Result<Vec<String>, BufferError> {
+        let dir = Self::dir(personal);
+        let unlisted = |source| BufferError::Io {
+            path: dir.display().to_string(),
+            source,
+        };
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(source) => return Err(unlisted(source)),
+        };
+        let mut found: Vec<(std::time::SystemTime, String)> = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(&unlisted)?;
+            let path = entry.path();
+            if path.extension().is_none_or(|e| e != EXTENSION) {
+                continue;
+            }
+            let Some(name) = path.file_stem().and_then(|stem| stem.to_str()) else {
+                continue;
+            };
+            if name.starts_with('.') {
+                continue;
+            }
+            // A time that cannot be read costs the document its place in the
+            // order and not its place in the list.
+            let when = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::UNIX_EPOCH);
+            found.push((when, name.to_string()));
+        }
         found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-        found.into_iter().map(|(_, name)| name).collect()
+        Ok(found.into_iter().map(|(_, name)| name).collect())
     }
 
     /// Put text in at a character offset, and say where the cursor now is.
@@ -235,7 +262,7 @@ mod tests {
         assert!(path.starts_with(&personal), "{}", path.display());
         assert_eq!(path.extension().and_then(|e| e.to_str()), Some("ksav"));
         assert_eq!(Buffer::open(&personal, "חבורה").expect("reads"), buffer);
-        assert_eq!(Buffer::list(&personal), ["חבורה"]);
+        assert_eq!(Buffer::list(&personal).expect("lists"), ["חבורה"]);
         let _ = std::fs::remove_dir_all(&personal);
     }
 
@@ -264,6 +291,42 @@ mod tests {
         let personal = scratch("girsa-buffer-new");
         let buffer = Buffer::open(&personal, "חדש").expect("starts");
         assert!(buffer.text.is_empty());
+    }
+
+    #[test]
+    fn a_drawer_that_will_not_open_is_not_an_empty_drawer() {
+        // #61. A drawer nobody has written in is the one case where *no
+        // documents* is true.
+        let personal = scratch("girsa-buffer-unlisted");
+        assert!(
+            Buffer::list(&personal).expect("nothing yet").is_empty(),
+            "a drawer that is not there yet holds nothing"
+        );
+
+        // A file where the folder should be: no operating system lists it,
+        // and no permission has to be taken away to make it so.
+        std::fs::create_dir_all(&personal).expect("a layer");
+        std::fs::write(Buffer::dir(&personal), "not a folder").expect("written");
+        let refused = Buffer::list(&personal);
+        assert!(
+            matches!(&refused, Err(BufferError::Io { path, .. }) if path.ends_with("ksav")),
+            "a drawer that would not open was listed as an empty one: {refused:?}"
+        );
+        let _ = std::fs::remove_dir_all(&personal);
+    }
+
+    #[test]
+    fn a_hidden_file_in_the_drawer_is_not_a_document() {
+        let personal = scratch("girsa-buffer-hidden");
+        let mut buffer = Buffer::new("chabura");
+        buffer.text = "x".into();
+        buffer.save(&personal).expect("saves");
+        // What a filesystem with no room for a file's attributes keeps beside
+        // it. `path` refuses the name, so nothing could open it.
+        std::fs::write(Buffer::dir(&personal).join("._chabura.ksav"), [0, 5, 22, 7])
+            .expect("written");
+        assert_eq!(Buffer::list(&personal).expect("lists"), ["chabura"]);
+        let _ = std::fs::remove_dir_all(&personal);
     }
 
     #[test]

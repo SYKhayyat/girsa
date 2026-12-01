@@ -10,7 +10,7 @@
 // about the texts (`curated`) is answered in Rust, because it is a rule about
 // evidence and not about a stylesheet.
 
-import { api, type Citing, type LensRow, type LinkKind, type LinkRow, type Links, type Yours } from "./api.ts";
+import { api, type Cited, type Citing, type LensRow, type LinkKind, type LinkRow, type Links, type Yours } from "./api.ts";
 
 import { sayTrouble } from "./trouble.ts";
 import { about, button, choice, shut } from "./controls.ts";
@@ -73,6 +73,26 @@ function lensSays(lens: LensRow): string {
     parts.push(fill("linksLensAtLeast", { n: Math.round(lens.at_least * 100) }));
   }
   return parts.length === 0 ? say("linksAllWhy") : `${say("linksLensKeeps")} ${parts.join(" · ")}`;
+}
+
+/**
+ * What the *who cites this* answer has to say beyond its rows.
+ *
+ * `none` is true only when there are no rows **and every document was read**:
+ * with one that was not, no rows means nobody knows, and *none of your
+ * documents cite this place* would be said of a document nobody opened.
+ *
+ * `unread` is the refusals, one to a line, in the words they came in, or null.
+ * Each names its own file. The document's name is not put in front, because
+ * `trouble` reads whatever stands before the first colon as a code, and a
+ * document may be called anything.
+ */
+export function whoCitesSaid(cited: Cited): { none: boolean; unread: string | null } {
+  const allRead = cited.unread.length === 0;
+  return {
+    none: allRead && cited.by.length === 0,
+    unread: allRead ? null : cited.unread.map((one) => one.why).join("\n"),
+  };
 }
 
 /**
@@ -358,8 +378,12 @@ export class LinksView {
       const here = this.at;
       void api
         .whoCites(here)
-        .then((rows) => {
-          citing.replaceChildren(who, this.citedBy(rows));
+        .then((cited) => {
+          const said = whoCitesSaid(cited);
+          citing.replaceChildren(who, this.citedBy(cited.by, said.none));
+          // Beside the rows that did read: the note has the sentence and the
+          // hover has each refusal.
+          if (said.unread !== null) sayTrouble(this.note, said.unread, "read_links");
         })
         .catch((e) => sayTrouble(this.note, e, "read_links"));
     });
@@ -367,11 +391,11 @@ export class LinksView {
     this.list.append(citing);
   }
 
-  /** The *who cites this* answer, as rows. */
-  private citedBy(rows: Citing[]): HTMLElement {
+  /** The *who cites this* answer, as rows; `none` is {@link whoCitesSaid}'s. */
+  private citedBy(rows: Citing[], none: boolean): HTMLElement {
     const box = document.createElement("div");
     if (rows.length === 0) {
-      box.textContent = say("linksWhoCitesNone");
+      if (none) box.textContent = say("linksWhoCitesNone");
       return box;
     }
     for (const one of rows) {

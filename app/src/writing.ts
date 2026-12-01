@@ -109,15 +109,23 @@ export class WritingView {
   }
 
   async show(): Promise<void> {
+    let unlisted: unknown = null;
     if (!this.name) {
       // The last one you were writing, or a new one named for today. A buffer
       // called `היום` on three different days is three different documents,
       // which is not what anybody means by "the last one".
-      const existing = await api.buffers().catch(() => []);
+      const existing = await api.buffers().catch((e: unknown) => {
+        unlisted = e;
+        return [] as string[];
+      });
       this.name = existing[0] ?? today();
     }
     try {
       await this.load(this.name);
+      // A drawer that would not list is not a drawer with nothing in it: the
+      // document opened is today's and not the last one written, and the
+      // reader is told why. Said after the load, which clears the note.
+      if (unlisted !== null) sayTrouble(this.note, unlisted, "general");
     } catch (e) {
       // The one drawer whose job is *don't lose my words*, failing silently:
       // the read rejected, nothing opened, and the reader was left to conclude

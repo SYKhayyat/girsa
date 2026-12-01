@@ -36,7 +36,7 @@ use crate::{clipboard, hold, post, Copied, Shared, State};
 pub(crate) fn who_cites(
     shared: tauri::State<'_, Shared>,
     reference: String,
-) -> Result<Vec<girsa_desk::Citing>, String> {
+) -> Result<girsa_desk::Cited, String> {
     let place: girsa_ref::Ref = reference.parse().map_err(|e| format!("{e}"))?;
     let personal = {
         let state = shared.lock().map_err(|_| State::poisoned())?;
@@ -46,13 +46,16 @@ pub(crate) fn who_cites(
     // The registry, read and refreshed with nothing held. Fills the memo on the
     // first ask and is a no-op afterwards.
     read_documents(&shared, &personal)?;
-    // The drawer, which is the file-reading half. No guard.
-    let mut out = girsa_desk::in_your_drawer(&personal, &place);
+    // The drawer, which is the file-reading half. No guard. What it could
+    // not read rides in the answer beside what it could.
+    let mut cited = girsa_desk::in_your_drawer(&personal, &place);
     // And the registry rows, which are the cheap half.
     let mut state = shared.lock().map_err(|_| State::poisoned())?;
     let documents = state.documents(&personal);
-    out.extend(girsa_desk::in_your_documents(documents, &place));
-    Ok(out)
+    cited
+        .by
+        .extend(girsa_desk::in_your_documents(documents, &place));
+    Ok(cited)
 }
 
 /// Make sure the document registry has been read, **without holding the state
