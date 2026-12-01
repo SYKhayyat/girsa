@@ -34,6 +34,8 @@ next reader can tell *fixed* from *forgotten*.
 | F16 | A shem typed the way the page draws it is searched for the way it was typed | open — it wants a ruling |
 | F17 | A daf typed with its amud as a second numeral opens nothing | open — it wants a ruling |
 | F18 | An abbreviation typed without its gershayim is not a name the box knows | fixed in the box, `46ba751`; not made in the lexicon, and not run on a real shelf |
+| F19 | A link import stopped part of the way leaves the old caches standing over shards it has half rewritten | open, read and not run; the tool that runs the step says so, the shelf does not |
+| F20 | The tools archive a release ships cannot build a shelf by the documented steps | open, read in `ci.yml`; `girsa-companions` is not packed |
 
 ---
 
@@ -687,3 +689,75 @@ lexicon. Five rows of the mutation table, each broken by hand and seen red.
   and the spec's line is wider than what is built.
 - A geresh left off (`ברכו` for `ברכו'`). Only the double mark is read as
   missing.
+
+---
+
+## F19 — A link import stopped part of the way leaves the old caches standing over shards it has half rewritten
+
+**Claim.** `girsa-link-import` run over a shelf that already has a link graph
+rewrites each work's `edges.jsonl` as it goes, and takes down the caches that
+were derived from the old graph only after the last shard is written. A run
+stopped between the two leaves a shelf where some works hold the new graph's
+outgoing edges, some hold a short file, and the rest hold the old graph's,
+while `inbound.jsonl`, its landing index, `touching.bits` and
+`companions.jsonl` are all still the old graph's and `inbound.built` still
+says they are built. A chain or a panel then reads the old incoming half
+against a mixed outgoing half, and nothing on the shelf says so.
+
+**Evidence.** `crates/girsa-link/src/bin/girsa-link-import.rs`: the two
+importers flush whenever `writer.buffered_bytes() > FLUSH_AT_BYTES`, in the
+middle of the run; `girsa_link::invalidate_derived` is called once, after the
+final `writer.flush`. `crates/girsa-link/src/shards.rs`: a shard is opened with
+`truncate` the first time a run touches it and appended to after that, so the
+file under its own name is short until the run's last flush. The doc comment
+on `invalidate_derived` names this state, two graphs mixed silently, as the
+one the caches' absence exists to prevent.
+
+**How established.** Read, 2026-12-01, while checking what each step of a
+shelf build leaves when an update stops in it (#21). Not run: stopping the
+binary part of the way needs a graph large enough to flush more than once.
+
+**Why it was not fixed.** The half that is one line is moving the
+invalidation to before the first shard is touched: the incoming half is then
+*unknown* from the moment the old graph stops being whole, which every reader
+of those caches already knows how to say. The other half is the shards
+themselves, which would have to be written beside the tree and renamed in at
+the end, as the importer does for a work's files; that is a change to how
+five million edges are written in bounded memory, and it wants measuring on a
+real graph. Until then `tools/build-a-shelf.mjs` is what says it: a links step
+that began and did not finish is named by every run after it, and by
+`--dry-run`.
+
+**Resolving test.** In `girsa-link`: a link import over a built shelf, stopped
+after its first flush, leaves a shelf whose incoming half is unknown and whose
+outgoing half is the old graph or is said not to be whole; never a built
+marker over a graph it was not built from.
+
+---
+
+## F20 — The tools archive a release ships cannot build a shelf by the documented steps
+
+**Claim.** `girsa-tools-<platform>` holds `girsa-fetch`, `girsa-import`,
+`girsa-link-import`, `girsa-link-types` and `girsa-index`. It does not hold
+`girsa-companions`, the fifth of the six steps `docs/tools.md` lists and
+`tools/build-a-shelf.mjs` runs. Somebody who installed from a release and
+follows the list stops at that step, or skips it and has the shelf that step
+exists to prevent: one that looks built and offers only the commentaries a
+schema declares.
+
+**Evidence.** `.github/workflows/ci.yml`, the step that fills `tools-out/`:
+three `cargo build --release` lines and one `cp`, neither of which names
+`girsa-companions`. `docs/troubleshooting.md` already tells the story of this
+archive once, for the two link tools it used to lack.
+
+**How established.** Read, 2026-12-01, when `--tools <folder>` was written for
+the shelf build (#21) and its help was about to say *such as a release's
+girsa-tools*. No release was downloaded to look inside one.
+
+**Why it was not fixed.** It is a change to what a release contains, and CI
+was not run from here. `--tools` refuses such a folder before its first step
+and names the binary that is missing, so the gap is said and not walked into.
+
+**Resolving test.** The list of binaries CI packs is read out of `ci.yml` and
+held to the steps `tools/build-a-shelf.mjs` performs, the way
+`the_shelf_build_order_is_written_once.rs` holds the prose to them.

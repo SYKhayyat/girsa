@@ -111,6 +111,12 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   **F17, which wants a ruling:** a daf typed with its amud as a second
   numeral, the ordinary way, resolves to `2:2` and opens nothing; the schema
   could settle it, and it would change what a bare masechet name opens.
+  **F19, which wants measuring before it is changed:** a link import stopped
+  part of the way leaves the old graph's caches, still marked built, over
+  shards it has half rewritten. The shelf build says a links step did not
+  finish; the shelf itself does not.
+  **F20:** the tools archive a release ships has five of the six binaries a
+  shelf is built with; `girsa-companions` is not packed.
   (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F18
   an abbreviation typed with no gershayim at all was unresolved against
   Sefaria's own spellings; the box reads the bare letters as the name when
@@ -477,8 +483,57 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   resolver had to change. **Not verified**: the shipped lexicon, where a
   short name can belong to a second sefer and the line becomes a choice. The
   box on the issue is not ticked; `gh` was signed out.
+- [~] #21 hash-verified library updates: what is built is what makes an update
+  safe to stop, and nothing yet goes looking for one. The issue asks for three
+  things over a hash check: *delta, daily, offline*.
+  **The hash check** landed 30 November (`b5bdd4a`, `e452248`, `e58a061`): an
+  archive is unpacked only while it is the one whose sha256 was recorded when
+  it was downloaded, and an archive with no record, or a record with no
+  archive, is refused and not fetched over. Four mutation-table rows.
+  **An update that can be stopped** landed 1 December. Read first, and
+  `tools/build-a-shelf.mjs` had no update in it: a library was a folder with
+  something in it and a step was a file with a date in it, so with a newer
+  archive on the disk the run said *already unpacked*, said *already done*
+  five times and ended on *Done* over the shelf it had found. The same yes
+  was said of a third of a library left by an unpacking that stopped. Now the
+  archive is unpacked beside the library and renamed into its place when it is
+  whole, with a record of the archive it came from (`otzaria_latest.done`); a
+  tree with no record is unpacked again; an unpacking that fails leaves the
+  library that was there. Each step's marker names the library it was done
+  for, and a step done for another library runs again. Each step writes
+  `<step>.started` before it runs, so a run that stopped leaves a shelf that
+  the next run, and `--dry-run`, describes step by step: done for which
+  library, or begun and not finished. `--tools <folder>` runs binaries that
+  are already built, and refuses before the first step if one is missing.
+  `girsa-companions` was the one step that wrote its output in place, and
+  `Shelf` passes over a line of that table that will not parse, so a stop in
+  the write was a shelf with companions beside some seforim and none beside
+  the rest; it goes beside and renames now.
+  Held by `an_update_that_stopped_says_so_and_the_shelf_still_reads.rs`:
+  six tests over the real tool and one over the real `girsa-companions`, all
+  seven watched red first, and five
+  mutation-table rows, each broken by hand and seen red in the test that
+  names it. After a stop at each of the five steps the fixture shelf opens
+  with every segment it had.
+  **Left, of the three**: *delta*, nothing compares a release with what is
+  here short of fetching all 1.28 GB of it, because the release publishes no
+  hash; *daily*, nothing runs on a schedule, and a newer archive is asked for
+  by removing the old one and its unpacked library by hand; *offline*, an
+  archive carried in by hand has no recorded hash and is refused, on purpose,
+  since taking the hash of whatever is there is the check this issue removed.
+  **Not verified**: the five steps in that file are stand-ins that only say
+  they ran, except `girsa-companions`, so what each real step leaves when it
+  is stopped inside its own writing is that step's to hold. The importer
+  writes every file beside and renames it. The link importer does not, and a
+  stop inside it leaves the old graph's caches over half-rewritten shards
+  with nothing on the shelf to say so: that is F19, open. A library given by
+  `--otzaria <path>` and OtzarLib's clone have no recorded hash, so a change
+  to either is still not seen. The window does not say a shelf is between
+  two libraries. Nothing was downloaded, so the path that brings a newer
+  archive to the disk was not run, and none of it has run on a real library
+  or on Windows.
 - [ ] Features with code in the tree and no entry here saying what landed or what is
-  left: #45 live quoted refs, #47 parallels desk, #21 hash-verified updates. Not
+  left: #45 live quoted refs, #47 parallels desk. Not
   started: #49 mitzvot registry, #50 lanes, #18 plugins, #20 magiah. (Those with an
   entry of their own are not repeated on this line.)
 - [x] #14 the words of a chain are one request: the chain panel sent a
