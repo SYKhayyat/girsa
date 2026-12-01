@@ -40,18 +40,18 @@ runs.
 |---|---|---|
 | girsa-plain | plaintext reading and normalization | unit tests in the crate |
 | girsa-personal | the personal layer: append-only logs, tombstones, compaction, six stores | unit tests in the crate, including M2/M3 |
-| girsa-corpus | import, continuity, sections, taxonomy, work, redirects | **8**<!--=integration-girsa-corpus--> integration files, including the re-import invariants |
+| girsa-corpus | import, continuity, sections, taxonomy, work, redirects | **9**<!--=integration-girsa-corpus--> integration files, including the re-import invariants |
 | girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | **19**<!--=integration-girsa-search--> integration files |
 | girsa-link | the link graph, inbound caches, repair | **4**<!--=integration-girsa-link--> integration files |
 | girsa-fix | corrections and their application | unit tests and **3**<!--=integration-girsa-fix--> integration files |
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
 | girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |
 | girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate |
-| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **36**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
+| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **37**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
 | girsa-export | fixed seforim out to text and word files | **1**<!--=integration-girsa-export--> integration file |
 | girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate |
-| girsa-mcp | the MCP server and its tool surface | **4**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
+| girsa-mcp | the MCP server and its tool surface | **5**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
 | girsa-fixture | the test shelf every other crate stands on | unit tests in the crate |
 | app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | no test files; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
 | app/src (the window) | **39**<!--=window-modules--> TypeScript modules | **30**<!--=window-tests--> window test files; how many checks they make is the last line `npm test` prints |
@@ -114,6 +114,11 @@ that is known by running it and not by reading the tree.
 | A commentator on two seforim shows both places | `crates/girsa-corpus/src/commentator.rs` — `if !on.contains(base) {` | `one_name_on_two_seforim_is_one_entry_that_shows_both_places` |
 | One commentator spelled two ways is one entry | `crates/girsa-corpus/src/commentator.rs` — `.then(\|\| girsa_hebrew::normalize(written))` | `the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_comments` |
 | A name with no place recorded is named, and is not unknown | `crates/girsa-corpus/src/commentator.rs` — `.filter(\|(key, _)\| !index.contains_key(key))` | `a_name_with_no_place_recorded_is_named_and_is_given_no_place` |
+| The ledger does not call one issue finished and open | `PLAN.md` — the open line that names #16 | `an_issue_with_an_entry_of_its_own_is_not_also_on_an_open_line` |
+| An unfinished item is not left out of the ordered plan | `docs/PLAN-2026-12-01.md` — the heading of item 4 | `every_unfinished_issue_is_placed_in_the_ordered_plan` |
+| Two biographies under one name are refused, and neither is chosen | `crates/girsa-corpus/src/biography.rs` — `if let Some(already) = by_key.get(&key) {` | `two_lives_under_one_name_are_refused_and_neither_is_chosen` |
+| A biographies file that was refused is not an absent one | `crates/girsa-corpus/src/biography.rs` — `Ok(json) => Self::read(&json).map(Some),` | `no_file_a_refused_file_and_a_silent_file_are_three_answers` |
+| Words with no edition of their file are not answered from | `crates/girsa-corpus/src/biography.rs` — `stated(on_disk.version).ok_or(Refused::NoVersion)?` | `who_is_this_mefaresh_says_what_is_written_of_him_and_who_wrote_it` |
 | A link the corpus left untyped is not a parallel | `crates/girsa-link/src/lib.rs` — `_ => Self::References,` | `a_link_that_does_not_say_parallel_is_not_one_however_alike_the_words` |
 | The lens for parallels takes no weaker kind of link | `crates/girsa-app/src/lens.rs` — `&[EdgeType::Emends, EdgeType::ParallelTo],` | `the_lens_for_parallels_lets_no_weaker_link_through` |
 

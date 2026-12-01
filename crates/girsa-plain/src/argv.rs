@@ -322,14 +322,18 @@ impl Roots {
 /// One function, because `usage` was three functions with three return types:
 /// `-> ExitCode` returning `from(2)`, `-> ()` with the code written out at each
 /// call site, and an inline `eprintln!` in an `else` block.
-#[must_use]
+//
+// The attribute carries a reason because Rust 1.100 marks `ExitCode` itself,
+// and clippy's `double_must_use` then refuses a bare attribute on top of it.
+// One with a reason is accepted whether the type is marked or not.
+#[must_use = "this is the code the program exits with"]
 pub fn refuse(usage: &str) -> ExitCode {
     eprintln!("{}", usage.trim_end());
     ExitCode::from(WRONG_INVOCATION)
 }
 
 /// Print the usage because it was asked for, which is not a refusal.
-#[must_use]
+#[must_use = "this is the code the program exits with"]
 pub fn asked(usage: &str) -> ExitCode {
     println!("{}", usage.trim_end());
     ExitCode::SUCCESS

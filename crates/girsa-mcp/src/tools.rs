@@ -241,7 +241,13 @@ pub fn catalogue(writable: bool) -> Value {
     profile, and the refusal says which of two things is true: the corpus does \
     not name this person, or it names him as an author and records no sefer that \
     anything of his comments on. The second is not a statement that he comments \
-    on nothing, and no place is worked out for him.",
+    on nothing, and no place is worked out for him. `biography` is what the \
+    shelf's `biographies.json` says of him and its `state` is one of four: \
+    `told`, with the `text`, the `source` the words came from and the `version` \
+    of the file they were read out of; `silent`, the file says nothing under \
+    this name; `unread`, there is a file and it was refused, with `why`; or \
+    `no_file`. The text is somebody's prose and is not checked against the \
+    catalogue.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1194,6 +1200,10 @@ fn commentator(server: &Server, args: &Value) -> Result<Value, String> {
         "doubted": person.is_doubted(),
         "on": person.on,
         "works": person.works,
+        // Asked by the register's key, so the file and the catalogue mean the
+        // same man by it. Always present: a missing field would be a fourth
+        // way of saying nothing.
+        "biography": girsa_corpus::biography::answer(server.root(), &person.key),
     }))
 }
 

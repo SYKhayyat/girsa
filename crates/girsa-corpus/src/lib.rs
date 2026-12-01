@@ -93,6 +93,9 @@ pub mod anchors;
 // One whole-file write, beside and renamed, in the three places that rewrite
 // a reader's shelf: the importer's own output, the catalogue, and the fetch.
 pub mod beside;
+// Prose about an author is the one thing here the corpus cannot check against
+// itself, so it is never answered without its source and its edition (#52).
+pub mod biography;
 // Sixteen binaries, five conventions for reading a command line, and three
 // parsers that could not tell a switch from a value flag.
 pub mod commentator;

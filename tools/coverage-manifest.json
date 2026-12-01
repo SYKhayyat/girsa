@@ -781,6 +781,71 @@
       "why": "#46: an author on works that declare no base text has no entry, and without this table he is the same `None` as a name nobody wrote under. Every caller then says the corpus does not name a man it files four works under, which is the one sentence about him that is false."
     },
     {
+      "name": "The ledger does not call one issue finished and open",
+      "source": "PLAN.md",
+      "find": "- [ ] #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.",
+      "replace": "- [ ] #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane, #15 pane walks.",
+      "test": {
+        "file": "crates/girsa-app/tests/the_plan_says_each_thing_once.rs",
+        "fn": "an_issue_with_an_entry_of_its_own_is_not_also_on_an_open_line",
+        "keyword": "says two things about one issue"
+      },
+      "crate": "girsa-app",
+      "why": "#30: the guard is a line of PLAN.md. The ledger's rule is *top unchecked item only*, and on 1 December it listed six finished issues on lines with an open box. Nothing about such a line looks wrong: it is a list of numbers, and the entry that says the work is done is three hundred lines above it."
+    },
+    {
+      "name": "An unfinished item is not left out of the ordered plan",
+      "source": "docs/PLAN-2026-12-01.md",
+      "find": "**4. #61, closed on GitHub in September and never verified here.**",
+      "replace": "**4. An issue closed on GitHub in September and never verified here.**",
+      "test": {
+        "file": "crates/girsa-app/tests/the_plan_says_each_thing_once.rs",
+        "fn": "every_unfinished_issue_is_placed_in_the_ordered_plan",
+        "keyword": "unfinished and not in the ordered plan"
+      },
+      "crate": "girsa-app",
+      "why": "#30: the guard is a line of the ordered plan. An order that leaves an open item out reads exactly like an order that has none to leave out, and the item is then one nobody is going to reach. Held against the ledger and against the findings table, so the claim *every unfinished item* is checked and not remembered."
+    },
+    {
+      "name": "Two biographies under one name are refused, and neither is chosen",
+      "source": "crates/girsa-corpus/src/biography.rs",
+      "find": "            if let Some(already) = by_key.get(&key) {",
+      "replace": "            if let Some(already) = by_key.get(&key).filter(|_| false) {",
+      "test": {
+        "file": "crates/girsa-corpus/tests/a_biography_says_where_it_came_from.rs",
+        "fn": "two_lives_under_one_name_are_refused_and_neither_is_chosen",
+        "keyword": "two lives under one name were read as one"
+      },
+      "crate": "girsa-corpus",
+      "why": "#52: a biographies file that spells one man two ways holds two texts for one key. Kept by the last one written, the lookup is still one well-formed biography with a source and a version, and nothing about it says another life was claimed for the same name and dropped."
+    },
+    {
+      "name": "A biographies file that was refused is not an absent one",
+      "source": "crates/girsa-corpus/src/biography.rs",
+      "find": "            Ok(json) => Self::read(&json).map(Some),",
+      "replace": "            Ok(json) => Ok(Self::read(&json).ok()),",
+      "test": {
+        "file": "crates/girsa-corpus/tests/a_biography_says_where_it_came_from.rs",
+        "fn": "no_file_a_refused_file_and_a_silent_file_are_three_answers",
+        "keyword": "a refused file is not an absent one"
+      },
+      "crate": "girsa-corpus",
+      "why": "#52: a file with a mistake in it and no file at all both end in no biography. Said as one, the reader who put the file there is told the shelf has none, and the sentence naming the entry that was wrong is never shown to anyone."
+    },
+    {
+      "name": "Words with no edition of their file are not answered from",
+      "source": "crates/girsa-corpus/src/biography.rs",
+      "find": "        let version = stated(on_disk.version).ok_or(Refused::NoVersion)?;",
+      "replace": "        let version = stated(on_disk.version).unwrap_or_default();",
+      "test": {
+        "file": "crates/girsa-mcp/tests/a_biography_is_told_with_its_source.rs",
+        "fn": "who_is_this_mefaresh_says_what_is_written_of_him_and_who_wrote_it",
+        "keyword": "words with no edition were answered from"
+      },
+      "crate": "girsa-mcp",
+      "why": "#52: the version is what lets two answers about one man be told apart by the file each came from. A file without one, answered from with a blank where the edition goes, hands a program a biography that reads as sourced and cannot be traced. Held over the wire because a program is the caller that cannot ask."
+    },
+    {
       "name": "A link the corpus left untyped is not a parallel",
       "source": "crates/girsa-link/src/lib.rs",
       "find": "            _ => Self::References,",

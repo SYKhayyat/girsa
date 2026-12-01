@@ -1,6 +1,9 @@
 # PLAN — girsa (work top to bottom, one issue per worker session)
 
 Worker loop: top unchecked item only, fix + resolving test, commit, check off, stop.
+This file is the ledger, one entry per issue. The **order** of what is unfinished, what each
+item unblocks and the proof it needs is `docs/PLAN-2026-12-01.md`; a test holds the two to
+each other (`the_plan_says_each_thing_once.rs`).
 Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42, #61, #43, #55, #56
 (the Girsa half; the Source-Packet half is #64 and needs a sefer-crates semver break).
 
@@ -134,7 +137,8 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   said and never how much of it there was; `MOST_PATTERNS` (16) and
   `MOST_PATTERN_CHARS` (200) are refused rather than trimmed, and the automaton
   size limit that is tantivy's is named in the module docs so nobody hunts for it.
-- [ ] #61 (closed 2026-09-09 — verify), #53 (landed, above).
+- [ ] #61 (closed 2026-09-09 — verify). No commit names it and `triage.csv` does not
+  list it, so nothing in this tree says what it was or which test holds it.
 - [x] #77 correcting a typo on a corrected sefer cost 5x what it costs on an
   empty one, and half of that was work done twice. Landed 2026-11-18 in
   `1b59fbd`: `replay` asked every line whether it was a tombstone, parsing it
@@ -238,6 +242,24 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   the map, which needs places the corpus does not carry. **Not verified**: the
   size of an answer on a real catalogue, there being none on the machine it was
   written on.
+- [~] #52 what is written of an author, and who wrote it. **The lookup
+  landed** (`girsa_corpus::biography`, and a `biography` field on MCP
+  `commentator`): a `biographies.json` at the corpus root, joined to the
+  register by the register's own key, so the two spellings of one man find one
+  entry and a name one letter away finds none. Every answer carries the
+  **source** the words came from (the entry's own, else the file's) and the
+  **version** of the file they were read out of; a file that cannot give both
+  for every entry is refused whole rather than answered from in part, and so is
+  one with two entries under one name. *No file*, *a refused file* and *a file
+  silent about this name* are three answers and none of them is an empty text.
+  Three mutation-table rows. **Left, and why the box is not ticked**: no
+  biographies ship and nothing imports Otzaria's, so on every shelf today the
+  answer is `no_file`; the window does not show it; the author of a base text,
+  who has no register entry, cannot be asked about, because `commentator`
+  refuses him before the file is read; and the file is read on every call.
+  **Not verified**: the issue itself was not read (the list's one line and
+  `triage.csv` were), so *versioned lookup with provenance* is this entry's
+  reading of it, and the file's shape has met no real collection.
 - [x] #68 the command layer was one 6,914-line file with `api.ts` as its twin.
   **Landed** as twenty-two domain modules under `app/src-tauri/src/commands/` plus
   `state.rs`, one domain per commit, pure movement, `node tools/commands.mjs` green
@@ -346,7 +368,23 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   reader's own in it, after indexing everything else; F13 `docs/coverage.md`
   counted in words and a dozen of the words were stale; F14 the terminal said
   *1 results*.
-- [ ] #31 companions silently short, #30 doc-gate coverage, #29 shelf-step prose rot, #27 header (closed — landed with #70; the split it also asked for is #68), #26 mcp leaf trim, #32 audit volumes distill, #36/#37/#38 interop.
+- [x] #29 the order the shelf is built in is the program's — `45aaf0f`. Four venues
+  restate it and `the_shelf_build_order_is_written_once.rs` holds each to
+  `tools/build-a-shelf.mjs`, in sequence. Ticked 1 December on the commit and a green
+  run; the box had been left open when it landed.
+- [x] #31 the companions list could be short with nothing saying so — `053162c`.
+  `a_shelf_built_by_the_documented_step_offers_the_graph.rs` runs the documented step
+  on a fixture shelf and names a sefer no schema declares. Ticked 1 December, as above.
+- [x] #30 the document gate reached two documents — `6c3b8c1` added four coverage
+  rows, two of them guards that are lines of prose. **And the ledger itself**, 1
+  December: this file listed six finished issues as open and four partly finished ones
+  as untouched. `the_plan_says_each_thing_once.rs` refuses an issue that has an entry
+  of its own and also stands on an open line, and refuses an unfinished item that the
+  ordered plan leaves out. It does not know whether a ticked box is true: a commit that
+  closes an issue and ticks nothing still gets past it, which is how these three boxes
+  stayed open.
+- [ ] #36/#37/#38 interop: decisions about the seam with Ksav and about the product, and
+  the owner's. (#27 is closed; it landed with #70 and #68.)
 - [x] Features: #63 smart navigation — all four surfaces. `girsa_app::nav` reads
   the address; `girsa_app::meant` answers *which sefer is that name* when the
   lexicon has nothing (folded titles and slugs, the worst word deciding,
@@ -389,7 +427,10 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   resolver had to change. **Not verified**: the shipped lexicon, where a
   short name can belong to a second sefer and the line becomes a choice. The
   box on the issue is not ticked; `gh` was signed out.
-- [ ] Features: #44 Gedolah desk, #45 live quoted refs, #46 commentators register, #47 parallels desk, #48 concordance, #49 mitzvot registry, #50 lanes, #51 whole-word+scope, #52 biographies, #22 Otzaria grab-bag, #18 plugins, #20 magiah, #21 hash-verified updates.
+- [ ] Features with code in the tree and no entry here saying what landed or what is
+  left: #45 live quoted refs, #47 parallels desk, #21 hash-verified updates. Not
+  started: #49 mitzvot registry, #50 lanes, #18 plugins, #20 magiah. (Those with an
+  entry of their own are not repeated on this line.)
 - [x] #14 the words of a chain are one request: the chain panel sent a
   `link_words` request for each sefer its walk reached (already a list of
   places per sefer, never a request per hop); it sends one for the walk now,
@@ -408,8 +449,13 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   panels of the fixture shelf: 63 requests before, 38 after, 63 seforim asked
   about either way, the list's HTML identical for all 38. Held by
   `tools/eyes.mjs` and `links.test.mjs`. Same limit and the same cost.
-- [ ] Perf: #15 pane walks, #12 degraded-ocr dup, #11
-  (closed 2026-09-03 — verify).
+- [x] #12 the OCR harness kept its own copy of the normalizer — `e2862d0`. It cannot be
+  deleted, because the harness is node on a machine that may have no cargo, so
+  `the_ocr_harness_normalizes_like_the_crate.rs` pins the copy to the crate. Ticked 1
+  December on the commit and a green run.
+- [x] #11 a shelf that could not be read drew an empty scope tree — `a0aee5e`, closed
+  2026-09-03 and **verified 1 December**: `app/test/scope.test.mjs` is there and passes
+  with the rest of the window's tests.
 
 ## Routing rule for new issues
 Any AI opening an issue here MUST insert it into the phase above it belongs in. Data-model/boundary items (#43/#28-class) go in Phase 1 even if filed later; never append features above integrity fixes. See AI_ISSUE_ROUTING.md.
