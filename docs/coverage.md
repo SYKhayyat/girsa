@@ -47,11 +47,11 @@ runs.
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
 | girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |
 | girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate |
-| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **38**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
+| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **39**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
 | girsa-export | fixed seforim out to text and word files | **1**<!--=integration-girsa-export--> integration file |
 | girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate |
-| girsa-mcp | the MCP server and its tool surface | **5**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
+| girsa-mcp | the MCP server and its tool surface | **6**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
 | girsa-fixture | the test shelf every other crate stands on | unit tests in the crate |
 | app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | no test files; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
 | app/src (the window) | **39**<!--=window-modules--> TypeScript modules | **30**<!--=window-tests--> window test files; how many checks they make is the last line `npm test` prints |
@@ -134,6 +134,15 @@ that is known by running it and not by reading the tree.
 | A step done for another library is not done for this one | `tools/build-a-shelf.mjs` — `marker.library === library` | `a_step_done_for_another_library_is_run_again_for_this_one` |
 | A step that begins is written down before it runs | `tools/build-a-shelf.mjs` — `mark(begunAt(step))` | `an_update_stopped_at_any_step_says_where_and_the_shelf_still_reads` |
 | The companions table is the one before or the whole new one | `crates/girsa-app/src/bin/girsa-companions.rs` — `girsa_corpus::beside::write(&out, body)` | `the_companions_that_were_there_are_whole_until_the_new_ones_are` |
+| A mekor in a line's words is live only where a link of the line lands in it | `crates/girsa-app/src/quoted.rs` — `inside(stored.from.path(), &spelled)` | `a_mekor_no_link_stands_behind_stays_plain_text` |
+| A mekor is held against the name its link was written with | `crates/girsa-app/src/quoted.rs` — `stored_far_end(link)` | `a_quoted_seif_pushed_down_is_followed_and_said_to_have_moved` |
+| A place that left the address the words spell is said to have moved | `crates/girsa-app/src/quoted.rs` — `moved` | `a_quoted_seif_pushed_down_is_followed_and_said_to_have_moved` |
+| A mekor whose place the corpus deleted opens nothing | `crates/girsa-app/src/quoted.rs` — `Place::opens` | `a_quoted_seif_upstream_deleted_says_so_and_opens_nothing` |
+| A link the reader rejected is not put back on the words | `crates/girsa-app/src/quoted.rs` — `link.repaired.rejected` | `a_link_the_reader_rejected_holds_nothing` |
+| A chain hop is named where its place stands today | `crates/girsa-app/src/naming.rs` — `Names::of_stored` | `a_chain_hop_onto_a_place_that_moved_is_named_where_it_is` |
+| A chain hop onto a deleted place has no address | `crates/girsa-app/src/naming.rs` — the address of a place that is gone | `a_chain_hop_onto_a_place_that_was_deleted_says_so_and_has_no_address` |
+| A program is told a mekor's offsets in the text it was handed | `crates/girsa-mcp/src/tools.rs` — `drawn.text()` | `the_mekor_is_told_on_the_words_read_hands_out` |
+| A corpus with no lexicon says the words were not read | `crates/girsa-mcp/src/tools.rs` — `quoted_read` | `a_corpus_with_no_lexicon_says_the_words_were_not_read` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

@@ -312,7 +312,13 @@ pub fn catalogue(writable: bool) -> Value {
     corpus called it. Half of the graph says only `references` — that the two are \
     joined somehow — and those rows say so rather than being dressed as commentary. \
     A row with `gone` set is a link to a place the corpus has since deleted: its id \
-    is the name the place had, it has no address, and nothing can be opened there.",
+    is the name the place had, it has no address, and nothing can be opened there. \
+    `quoted` is the mekoros the line names in its own words, each with the places a \
+    link of this line holds inside the address it spells: `from` and `to` count \
+    characters of the `counting` text `read` gives. A mekor no link stands behind is \
+    not listed. A place with `moved` set is no longer at the address the words spell, \
+    and its row says where it is now. `quoted_read` is false where the corpus has no \
+    lexicon to read the words with.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -329,7 +335,9 @@ pub fn catalogue(writable: bool) -> Value {
     Walk from a segment along the axis of time — forward to how it became halacha, \
     back to where a ruling came from. Direction is when the seforim were written, \
     not which way the corpus happened to store the edge. Each chain says whether \
-    every hop on it is a real claim; what was not followed is counted and returned.",
+    every hop on it is a real claim; what was not followed is counted and returned. \
+    A hop is named where its place stands today. One with `gone` set is onto a place \
+    the corpus has since deleted: it has no address and nothing opens at its id.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -348,7 +356,8 @@ pub fn catalogue(writable: bool) -> Value {
     The shortest chain of links between two segments, regardless of when either was \
     written. Answers `not_within` when it ran out of budget, which is not the same \
     statement as there being no path, and `none` only when everything reachable \
-    from both ends was opened.",
+    from both ends was opened. A link with `gone` set is onto a place the corpus \
+    has since deleted: it has no address and nothing opens at its id.",
             "inputSchema": {
                 "type": "object",
                 "properties": {"from": {"type": "string"}, "to": {"type": "string"}},
@@ -361,7 +370,8 @@ pub fn catalogue(writable: bool) -> Value {
             "description": "\
     Pairs of later seforim that read the same line and are cited together by a \
     third. This is the shape a machlokes leaves behind, not a finding: the corpus \
-    has no `disputes` edge anywhere in it and nothing here claims the two disagree.",
+    has no `disputes` edge anywhere in it and nothing here claims the two disagree. \
+    A place with `gone` set has since been deleted from the corpus and has no address.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -824,6 +834,25 @@ fn named(server: &Server, id: &SegmentId) -> Value {
         "address": at.address,
         "written": at.written,
         "era": at.era,
+    })
+}
+
+/// A place out of the link graph, named where it stands today (#45).
+///
+/// [`named`] is for an id off the shelf. A row of the graph carries the name a
+/// place had when the row was written; this follows it, and says `gone` with
+/// no address for one the corpus deleted, as the `links` rows do.
+fn named_stored(server: &Server, stored: &SegmentId) -> Value {
+    let stood = server.names().of_stored(stored);
+    let at = stood.naming;
+    json!({
+        "id": at.id.to_string(),
+        "sefer": at.work,
+        "title": at.title,
+        "address": at.address,
+        "written": at.written,
+        "era": at.era,
+        "gone": stood.gone,
     })
 }
 
@@ -1340,6 +1369,41 @@ fn links(server: &Server, args: &Value) -> Result<Value, String> {
             row
         })
         .collect();
+    // The mekoros the line names in its own words, against every link on it
+    // and not only the ones `limit` let through: a citation is held or it is
+    // not, whatever the length of the list beside it.
+    let lexicon = server.running_text();
+    let quoted: Vec<Value> = lexicon.map_or_else(Vec::new, |lexicon| {
+        let text = sefer
+            .position_of(&id)
+            .and_then(|nth| sefer.segments.get(nth))
+            .map(|segment| segment.text.as_str())
+            .unwrap_or_default();
+        // The string `read` hands out as `counting`, so the offsets below
+        // count into something the caller has.
+        let drawn = girsa_app::display::Shown::of(text, girsa_app::session::Pointing::Full);
+        girsa_app::quoted::in_the_words(&server.shelf, lexicon, drawn.text(), &touching.links)
+            .iter()
+            .map(|cited| {
+                json!({
+                    "words": cited.words,
+                    "from": cited.from,
+                    "to": cited.to,
+                    "says": cited.says,
+                    "places": cited.places.iter().map(|place| {
+                        let mut row = named(server, &place.at);
+                        row["type"] = json!(place.kind.as_str());
+                        row["gone"] = json!(place.gone);
+                        row["moved"] = json!(place.moved);
+                        if place.gone {
+                            row["address"] = json!("");
+                        }
+                        row
+                    }).collect::<Vec<Value>>(),
+                })
+            })
+            .collect()
+    });
     Ok(json!({
         "at": named(server, &id),
         "total": touching.links.len(),
@@ -1349,6 +1413,9 @@ fn links(server: &Server, args: &Value) -> Result<Value, String> {
         // comments on. So does a tool result.
         "incoming_half_unknown": touching.incoming_unknown,
         "links": shown,
+        "quoted": quoted,
+        // No lexicon is not *this line names no mekor*.
+        "quoted_read": lexicon.is_some(),
     }))
 }
 
@@ -1416,7 +1483,7 @@ fn trace(server: &mut Server, args: &Value) -> Result<Value, String> {
                 .iter()
                 .filter_map(|i| walked.steps.get(*i))
                 .map(|step| {
-                    let mut row = named(server, &step.at.from);
+                    let mut row = named_stored(server, &step.at.from);
                     row["type"] = json!(step.edge_type.as_str());
                     row["the_corpus_said"] = json!(step.label);
                     // Whether the corpus said which way the arrow points, or
@@ -1461,7 +1528,7 @@ fn path(server: &mut Server, args: &Value) -> Result<Value, String> {
             json!({
                 "found": true,
                 "links": links.iter().map(|link| {
-                    let mut row = named(server, &link.at.from);
+                    let mut row = named_stored(server, &link.at.from);
                     row["type"] = json!(link.edge_type.as_str());
                     row["direction"] = json!(link.direction.as_str());
                     row
@@ -1505,15 +1572,15 @@ fn fork(server: &mut Server, args: &Value) -> Result<Value, String> {
         "at": named(server, &id),
         "note": "nothing here says these disagree — the corpus has no `disputes` edge anywhere in it",
         "pairs": shown.map(|pair| json!({
-            "a": named(server, &pair.a.from),
-            "b": named(server, &pair.b.from),
+            "a": named_stored(server, &pair.a.from),
+            "b": named_stored(server, &pair.b.from),
             // Nearest first, and each says how far it is: a witness that
             // quotes both sides itself and one that reaches them through three
             // other seforim are different claims about the same pair, and a
             // list that flattened them would be handing a program the stronger
             // reading of the weaker fact.
             "cited_together_by": pair.witnesses.iter().take(4)
-                .map(|w| json!({ "at": named(server, &w.at.from), "steps": w.steps }))
+                .map(|w| json!({ "at": named_stored(server, &w.at.from), "steps": w.steps }))
                 .collect::<Vec<Value>>(),
             "witnesses": pair.witnesses.len(),
             "nearest_witness_steps": pair.witnesses.first().map(|w| w.steps),

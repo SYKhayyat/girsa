@@ -406,6 +406,9 @@ export interface Hop {
   /** The weakest claim on the chain to here — what the whole chain is worth. */
   weakest?: string;
   end: boolean;
+  /** The corpus deleted this place (#45). `address` is empty and `at` is the
+   * name the place had, which opens nothing. Absent when it is still there. */
+  gone?: boolean;
 }
 
 /** What a walk would not follow. Part of the answer, not diagnostics. */
@@ -439,6 +442,8 @@ export interface Side {
   address: string;
   written?: string;
   era?: string;
+  /** The corpus deleted this place (#45): no address, and `at` opens nothing. */
+  gone?: boolean;
 }
 
 /** A witness to a fork, and how far down it is. */

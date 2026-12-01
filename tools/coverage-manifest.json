@@ -1039,6 +1039,123 @@
       },
       "crate": "girsa-app",
       "why": "#21, and the correctness audit's second conclusion: this was the one step of a shelf build that wrote its output with a truncating write. `Shelf` reads the table a line at a time and passes over a line that will not parse, so a run stopped in the write left companions beside some seforim and none beside the rest, with nothing unfinished to see. The pinning test watches the old file through a second name, which a write in place changes and a rename does not."
+    },
+    {
+      "name": "A mekor in a line's words is live only where a link of the line lands in it",
+      "source": "crates/girsa-app/src/quoted.rs",
+      "find": "            if stored.from.work() != slug || !inside(stored.from.path(), &spelled) {",
+      "replace": "            if stored.from.work() != slug {",
+      "test": {
+        "file": "crates/girsa-app/tests/a_quoted_source_in_the_words_is_a_live_reference.rs",
+        "fn": "a_mekor_no_link_stands_behind_stays_plain_text",
+        "keyword": "and it is not put on words that name another place"
+      },
+      "crate": "girsa-app",
+      "why": "#45: the corpus is never linkified by its words alone, because a link read off a string would lie beside the graph's with nothing to tell them apart. The citations a commentary writes are made live by putting the graph's own link on them, so the whole of the rule is this comparison: the place the link was written to lies inside the address the words spell. Without it any link into the same sefer is put on any mekor that names that sefer."
+    },
+    {
+      "name": "A mekor is held against the name its link was written with",
+      "source": "crates/girsa-app/src/quoted.rs",
+      "find": "            let stored = stored_far_end(link);",
+      "replace": "            let stored = &link.other;",
+      "test": {
+        "file": "crates/girsa-app/tests/a_quoted_source_in_the_words_is_a_live_reference.rs",
+        "fn": "a_quoted_seif_pushed_down_is_followed_and_said_to_have_moved",
+        "keyword": "it opens where the words are"
+      },
+      "crate": "girsa-app",
+      "why": "#45: the words of a commentary spell the address the quoted place had when the link was made. Upstream puts a se'if above it and the place is one further down, under the same name. Held against where the place is now, the words and the link no longer agree and the mekor goes dead; read by address instead, it opens the se'if that took the old address. The guard is which of a link's two names for its far end the words are compared with."
+    },
+    {
+      "name": "A place that left the address the words spell is said to have moved",
+      "source": "crates/girsa-app/src/quoted.rs",
+      "find": "                moved: !link.gone && !inside(link.other.from.path(), &spelled),",
+      "replace": "                moved: false,",
+      "test": {
+        "file": "crates/girsa-app/tests/a_quoted_source_in_the_words_is_a_live_reference.rs",
+        "fn": "a_quoted_seif_pushed_down_is_followed_and_said_to_have_moved",
+        "keyword": "the answer says the address is no longer its own"
+      },
+      "crate": "girsa-app",
+      "why": "#45: following the quoted place is a choice between what the words say and what the graph holds, and a surface that makes it silently has the reader open `1:4` from a line that says `1:3` with no word of why. The answer carries the disagreement, so it is the reader's to settle."
+    },
+    {
+      "name": "A mekor whose place the corpus deleted opens nothing",
+      "source": "crates/girsa-app/src/quoted.rs",
+      "find": "        (!self.gone).then_some(&self.at)",
+      "replace": "        Some(&self.at)",
+      "test": {
+        "file": "crates/girsa-app/tests/a_quoted_source_in_the_words_is_a_live_reference.rs",
+        "fn": "a_quoted_seif_upstream_deleted_says_so_and_opens_nothing",
+        "keyword": "and opens nothing"
+      },
+      "crate": "girsa-app",
+      "why": "#45: a deleted place keeps the name it had, and nothing answers to that name. Opened, the sefer shows wherever it was left, and the address the name spells is the next se'if's. `opens` is the one door a surface has to the place, so it is shut here."
+    },
+    {
+      "name": "A link the reader rejected is not put back on the words",
+      "source": "crates/girsa-app/src/quoted.rs",
+      "find": "            if link.repaired.rejected {",
+      "replace": "            if false {",
+      "test": {
+        "file": "crates/girsa-app/tests/a_quoted_source_in_the_words_is_a_live_reference.rs",
+        "fn": "a_link_the_reader_rejected_holds_nothing",
+        "keyword": "a link the reader struck"
+      },
+      "crate": "girsa-app",
+      "why": "#45: the panel still lists a rejected link, struck, so the reader can take the verdict back. On the words there is no struck state: the mekor is live or it is ink. A rejected link made live there is the one statement the reader's layer exists to withdraw."
+    },
+    {
+      "name": "A chain hop is named where its place stands today",
+      "source": "crates/girsa-app/src/naming.rs",
+      "find": "                naming: self.of(places.first().unwrap_or(stored)),",
+      "replace": "                naming: self.of(stored),",
+      "test": {
+        "file": "crates/girsa-app/tests/a_quoted_source_in_the_words_is_a_live_reference.rs",
+        "fn": "a_chain_hop_onto_a_place_that_moved_is_named_where_it_is",
+        "keyword": "the address it has today"
+      },
+      "crate": "girsa-app",
+      "why": "#45: the links panel followed a moved place and the chain did not. A hop printed the address its row was written with, so after upstream put a se'if above the quoted one the chain ran through `1:3`, which is other words now. `Names::of_stored` is the one place a surface outside the panel learns where a name out of the graph leads, and the chain panel, `girsa-chain` and the three MCP walks all read it."
+    },
+    {
+      "name": "A chain hop onto a deleted place has no address",
+      "source": "crates/girsa-app/src/naming.rs",
+      "find": "                naming.address = String::new();",
+      "replace": "                naming.address = naming.address.clone();",
+      "test": {
+        "file": "crates/girsa-app/tests/a_quoted_source_in_the_words_is_a_live_reference.rs",
+        "fn": "a_chain_hop_onto_a_place_that_was_deleted_says_so_and_has_no_address",
+        "keyword": "with no address to mistake for another's"
+      },
+      "crate": "girsa-app",
+      "why": "#45: deleting a se'if moves the next one up to its address. A hop onto the deleted one, printed as stored, is a chain running through the neighbour's words. The hop stays in the chain, because somebody did quote something there, and says the sefer alone."
+    },
+    {
+      "name": "A program is told a mekor's offsets in the text it was handed",
+      "source": "crates/girsa-mcp/src/tools.rs",
+      "find": "        girsa_app::quoted::in_the_words(&server.shelf, lexicon, drawn.text(), &touching.links)",
+      "replace": "        girsa_app::quoted::in_the_words(&server.shelf, lexicon, text, &touching.links)",
+      "test": {
+        "file": "crates/girsa-mcp/tests/a_mekor_in_the_words_is_told_with_where_it_leads.rs",
+        "fn": "the_mekor_is_told_on_the_words_read_hands_out",
+        "keyword": "The offsets count into `counting`"
+      },
+      "crate": "girsa-mcp",
+      "why": "#45: `read` hands a program two strings, the line as stored and the line with its markup out, and `correct` once counted into one while describing the other. The mekoros of a line are found in the second. Read in the first they are still found, a bold tag's length to the right of where the caller will look."
+    },
+    {
+      "name": "A corpus with no lexicon says the words were not read",
+      "source": "crates/girsa-mcp/src/tools.rs",
+      "find": "        \"quoted_read\": lexicon.is_some(),",
+      "replace": "        \"quoted_read\": true,",
+      "test": {
+        "file": "crates/girsa-mcp/tests/a_mekor_in_the_words_is_told_with_where_it_leads.rs",
+        "fn": "a_corpus_with_no_lexicon_says_the_words_were_not_read",
+        "keyword": "an empty list here is not a line that names no mekor"
+      },
+      "crate": "girsa-mcp",
+      "why": "#45: with no `lexicon.tsv` nothing can read a title, and the list of mekoros is empty for every line of the shelf. An empty list is also the true answer for a line that cites nothing, and a program cannot tell the two apart unless it is told."
     }
   ],
   "uncovered": [
