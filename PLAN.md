@@ -111,9 +111,12 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   **F17, which wants a ruling:** a daf typed with its amud as a second
   numeral, the ordinary way, resolves to `2:2` and opens nothing; the schema
   could settle it, and it would change what a bare masechet name opens.
-  **F18:** an abbreviation typed with no gershayim at all is unresolved
-  against Sefaria's own spellings.
-  (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F6
+  (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F18
+  an abbreviation typed with no gershayim at all was unresolved against
+  Sefaria's own spellings; the box reads the bare letters as the name when
+  numbers follow and the line opened nothing, and the lexicon is left as it
+  was (`46ba751`; not run on a real shelf, and the window does not say the
+  name was read that way); F6
   the find bar could not land on a shem under the default `Shemos`; F9
   the window's header for Regex, Citation and Instruments was the engine's
   English; F12 a rung that could not be priced never reached the window; F15

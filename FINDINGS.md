@@ -33,7 +33,7 @@ next reader can tell *fixed* from *forgotten*.
 | F15 | The engine's own refusals reach the window as *the action failed*, with the reason on a tooltip in English | fixed, `7f5cdd7` |
 | F16 | A shem typed the way the page draws it is searched for the way it was typed | open — it wants a ruling |
 | F17 | A daf typed with its amud as a second numeral opens nothing | open — it wants a ruling |
-| F18 | An abbreviation typed without its gershayim is not a name the box knows | open |
+| F18 | An abbreviation typed without its gershayim is not a name the box knows | fixed in the box, `46ba751`; not made in the lexicon, and not run on a real shelf |
 
 ---
 
@@ -633,3 +633,57 @@ be taken again with a corpus.
 **Resolving test.** In `a_place_typed_into_the_box_opens_there.rs`, the bare
 letters land on the siman; and `node tools/resolver.mjs`, run where there is a
 corpus, shows no fall in exact resolution.
+
+**Reproduced, and fixed, and not where this entry said.** The bare forms were
+typed first and every one came back unresolved, with and without the words
+for siman and se'if. Standing in a sefer it was worse than the claim: the
+unknown letters are read as a section of the sefer at hand, so `אוח רנג ב`
+resolved, to an address that sefer does not have.
+
+The spellings were not put into `READER` or anywhere else in the lexicon.
+The reason is the one this entry gives for not fixing it, tried and seen:
+with a bare spelling written by `from_schemas`, linkify turns *והיה חומ קצ ג
+ימים* into a link to Choshen Mishpat 190:3. So `Citations::open` makes the
+bare spellings out of the rows it has just read and holds them beside the
+lexicon, where the search box is the only reader, and `look_up` asks them
+under three conditions:
+
+- the line opened nothing as it stood, and left no candidate whose sefer is
+  not on the shelf, so no answer that existed before is changed;
+- numbers follow the letters in every candidate, so `חומ` alone, or before a
+  word, is still not a name;
+- the bare letters are not already a spelling in the lexicon, so a sefer
+  really called by them keeps them.
+
+With no mode chosen there is a fourth: the place is offered only over a
+search that found nothing, because the same letters are words, and where
+the search found them they are what was asked for. A name typed with its
+mark is offered whatever the search found, as before. The answer says the
+name was read this way (`Landing::bare`); the terminal prints it and the MCP
+`resolve` tool returns it as `read_without_its_marks`.
+
+Held by seven tests in that file and four in `citation.rs`, and by
+`letters_that_are_an_abbreviation_with_its_mark_left_off_are_not_a_link` in
+`girsa-app`, which is the one that goes red if the fix is ever made in the
+lexicon. Five rows of the mutation table, each broken by hand and seen red.
+
+**What it does not reach.**
+
+- `node tools/resolver.mjs` was not run on a corpus: there is none here. It
+  reads `corpus/lexicon.tsv` through `girsa_ref::resolve`, and this change
+  touches neither the function that writes that file nor the resolver, so
+  the figure it holds has nothing to move it. That is an argument and not a
+  measurement.
+- A real shelf. How many bare spellings the shipped lexicon makes, what
+  making them costs when the box is first used, and how often bare letters
+  followed by a numeral open a sefer nobody meant are all unmeasured. `טז א`
+  typed in Citation mode with nowhere to stand is now the Taz and was
+  nothing; it is said to be a bare reading, and it is still a guess.
+- The window. The row it draws names the place in full, and nothing on it
+  says the name was read without its mark: `bare` does not cross to
+  `api.ts`. The shell was not compiled here.
+- Running text. spec.md §4.3 gives `שוע אוח` as a form the resolver reads
+  *everywhere*. In the box it now does; in prose it does not, on purpose,
+  and the spec's line is wider than what is built.
+- A geresh left off (`ברכו` for `ברכו'`). Only the double mark is read as
+  missing.
