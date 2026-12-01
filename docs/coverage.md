@@ -77,6 +77,8 @@ that is known by running it and not by reading the tree.
 | The writes are one list, and the catalogue is built from it | `crates/girsa-mcp/src/tools.rs` — `list.extend(writing());` | `the_catalogue_adds_exactly_the_tools_the_door_refuses` |
 | The words as typed are an answer, and the ladder is not climbed | `crates/girsa-search/src/mekoros.rs` — `if whole_word {` | `the_words_as_typed_are_an_answer_and_the_ladder_is_not_climbed` |
 | A phrase search answers inside the scope it was given | `crates/girsa-search/src/mekoros.rs` — `let mut scope = scope.unwrap_or_else(Scope::everything);` | `a_scope_answers_in_the_sefer_it_names_and_nowhere_else` |
+| A phrase is searched as words, not as query-bar syntax | `crates/girsa-search/src/mekoros.rs` — `match bar.ask_as_written(` | `whole_words_are_not_found_inside_a_longer_word` |
+| A scope that names no sefer is refused, not searched as the whole shelf | `crates/girsa-search/src/mekoros.rs` — `if scope.as_ref().is_some_and(Scope::is_everything) {` | `a_scope_that_names_no_sefer_is_refused_and_not_the_whole_shelf` |
 | A name nobody on the shelf is called is not matched to the nearest one | `crates/girsa-app/src/meant.rs` — `const AS_CLOSE_AS: f32 = 0.4;` | `a_name_that_is_on_no_sefer_comes_back_as_none_and_not_as_the_nearest` |
 | The worst word decides whether two names are one name | `crates/girsa-app/src/meant.rs` — `.fold(0.0_f32, f32::max)` | `two_masechtot_that_share_a_word_are_never_confused_for_each_other` |
 | A sefer is not renamed by what follows its name | `crates/girsa-app/src/meant.rs` — `.zip(&name[..take])` | `two_seforim_called_berakhot_is_a_question_and_not_a_choice` |

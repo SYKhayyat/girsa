@@ -391,16 +391,35 @@ impl Bar {
     #[must_use]
     pub fn ask(&self, typed: &str, chips: &Chips, paging: Paging, context: &Context) -> Answer {
         let (chips, text) = chips.read(typed);
+        self.ask_as_written(&text, &chips, paging, context)
+    }
+
+    /// Ask for these words under exactly these chips, reading no sigils out of
+    /// them.
+    ///
+    /// For text that was never typed into the query bar. A phrase lifted out
+    /// of a document can carry a `*`, a `~` or a leading `/` of its own, and
+    /// [`Chips::read`] would take each as the reader choosing a looser match:
+    /// inside a word, letters in order, a pattern. The caller's chips are the
+    /// whole of what is asked.
+    #[must_use]
+    pub fn ask_as_written(
+        &self,
+        text: &str,
+        chips: &Chips,
+        paging: Paging,
+        context: &Context,
+    ) -> Answer {
         if text.trim().is_empty() {
             return Answer::Refused(Refusal::new(Why::NothingAsked, "nothing to search for"));
         }
         let result = match chips.mode {
-            Mode::ToratEmet => self.literally(&text, &chips, paging),
-            Mode::Smart => self.smartly(&text, &chips, paging),
-            Mode::Mistyped => self.forgivingly(&text, &chips, paging),
-            Mode::Regex => self.by_pattern(&text, &chips, paging),
-            Mode::Citation => return self.cited(&text, context),
-            Mode::Instruments => self.by_instrument(&text, &chips, paging),
+            Mode::ToratEmet => self.literally(text, chips, paging),
+            Mode::Smart => self.smartly(text, chips, paging),
+            Mode::Mistyped => self.forgivingly(text, chips, paging),
+            Mode::Regex => self.by_pattern(text, chips, paging),
+            Mode::Citation => return self.cited(text, context),
+            Mode::Instruments => self.by_instrument(text, chips, paging),
         };
         match result {
             Ok(Answer::Segments {
@@ -417,7 +436,7 @@ impl Bar {
                 // an **offer** — see the field's note. `Regex` is left out
                 // because a pattern is not a mareh makom in any reading of it.
                 landing: (chips.mode != Mode::Regex)
-                    .then(|| self.also_a_place(&text, context))
+                    .then(|| self.also_a_place(text, context))
                     .flatten(),
             },
             Ok(answer) => answer,

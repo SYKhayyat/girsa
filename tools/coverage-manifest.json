@@ -456,6 +456,32 @@
       "why": "a scope that is dropped on the way to the index is a *nothing in that sefer* answer to a question that was only asked about one sefer, and the count is the whole of the answer's honesty (#51)."
     },
     {
+      "name": "A phrase is searched as words, not as query-bar syntax",
+      "source": "crates/girsa-search/src/mekoros.rs",
+      "find": "    match bar.ask_as_written(",
+      "replace": "    match bar.ask(",
+      "test": {
+        "file": "crates/girsa-search/tests/where_is_this_from.rs",
+        "fn": "whole_words_are_not_found_inside_a_longer_word",
+        "keyword": "whole_word"
+      },
+      "crate": "girsa-search",
+      "why": "a quotation that carries a `*` or a `~` of its own was read as the asker choosing to match inside a word, so a whole-word search for `ארי` answered `כארי` and called it exact (#51)."
+    },
+    {
+      "name": "A scope that names no sefer is refused, not searched as the whole shelf",
+      "source": "crates/girsa-search/src/mekoros.rs",
+      "find": "    if scope.as_ref().is_some_and(Scope::is_everything) {",
+      "replace": "    if false && scope.as_ref().is_some_and(Scope::is_everything) {",
+      "test": {
+        "file": "crates/girsa-search/tests/where_is_this_from.rs",
+        "fn": "a_scope_that_names_no_sefer_is_refused_and_not_the_whole_shelf",
+        "keyword": "scope"
+      },
+      "crate": "girsa-search",
+      "why": "`Scope` drops a step that names nothing, so *only in these* with none named was answered from every sefer with nothing in the answer to say the bound had gone (#51)."
+    },
+    {
       "name": "A name nobody on the shelf is called is not matched to the nearest one",
       "source": "crates/girsa-app/src/meant.rs",
       "find": "const AS_CLOSE_AS: f32 = 0.4;",

@@ -404,3 +404,134 @@ fn an_empty_phrase_is_refused_rather_than_matching_everything() {
     )
     .is_err());
 }
+
+#[test]
+fn whole_words_are_not_found_inside_a_longer_word() {
+    // The shelf says `כארי` twice and never `ארי` by itself, so `ארי` is a term
+    // a longer word contains. The ladder reaches it and says it widened; an
+    // asker of whole words is owed a zero.
+    let shelf = Shelf::new("girsa-w18-inside-a-word");
+    let bar = shelf.bar();
+    let whole = || Asking {
+        whole_word: true,
+        limit: 10,
+        ..Asking::default()
+    };
+
+    let near = where_from(
+        &bar,
+        "ארי",
+        Asking {
+            limit: 10,
+            ..Asking::default()
+        },
+    )
+    .expect("looks it up");
+    assert_eq!(near.total, 2, "the longer word is on the shelf");
+    assert!(matches!(near.how, How::Widened { .. }), "{:?}", near.how);
+
+    let found = where_from(&bar, "ארי", whole()).expect("looks it up");
+    assert_eq!(found.total, 0);
+    assert!(found.as_typed);
+
+    // A phrase out of a document is words, not search-box syntax. Each of these
+    // marks means *match more loosely* to the query bar — inside a word, letters
+    // in order, a pattern, words apart — and a quotation that happens to carry
+    // one (an emphasis star, a tilde) used to be searched that way and answered
+    // `Exactly` with the longer word.
+    for carried in [
+        "*ארי*",
+        "~ארי",
+        "/.*ארי/",
+        "יתגבר *ארי* לעמוד",
+        "יתגבר ~ארי לעמוד",
+        "יתגבר ~3 בבוקר",
+    ] {
+        let found = where_from(&bar, carried, whole()).expect("looks it up");
+        assert_eq!(
+            found.total,
+            0,
+            "{carried} found {:?}",
+            found
+                .candidates
+                .iter()
+                .map(|c| c.shown.as_str())
+                .collect::<Vec<_>>()
+        );
+        assert!(found.as_typed, "{carried}");
+    }
+
+    // And without the switch the same phrase may reach the longer word, but only
+    // by the ladder and only saying so.
+    let starred = where_from(
+        &bar,
+        "*ארי*",
+        Asking {
+            limit: 10,
+            ..Asking::default()
+        },
+    )
+    .expect("looks it up");
+    assert_eq!(starred.total, 2);
+    assert!(
+        matches!(starred.how, How::Widened { .. }),
+        "an exact answer must really have been exact: {:?}",
+        starred.how
+    );
+
+    // The whole word itself is still found, marks around it or not.
+    for written in ["כארי", "יתגבר כארי", "\"יתגבר כארי\"", "*כארי*"] {
+        let found = where_from(&bar, written, whole()).expect("looks it up");
+        assert_eq!(found.total, 2, "{written}");
+        assert_eq!(found.how, How::Exactly, "{written}");
+    }
+}
+
+#[test]
+fn a_scope_that_names_no_sefer_is_refused_and_not_the_whole_shelf() {
+    // `Scope` drops a step that names nothing, which is right for a chip a
+    // reader can see go back to *the whole shelf*. Here nobody sees it: an
+    // asker that said *only in these* and named none was answered from every
+    // sefer, with nothing in the answer to say the bound had gone.
+    let shelf = Shelf::new("girsa-w18-empty-scope");
+    let bar = shelf.bar();
+    let nothing = girsa_search::scope::Scope::everything().only(Vec::new(), "an empty shelf");
+
+    let asked = where_from(
+        &bar,
+        "אמר רבי יוחנן",
+        Asking {
+            scope: Some(nothing),
+            limit: 10,
+            ..Asking::default()
+        },
+    );
+    let why = asked.expect_err("a bound that bounds nothing is not searched");
+    assert!(why.contains("scope"), "{why}");
+}
+
+#[test]
+fn a_scope_bounds_the_ladder_as_well_as_the_literal_search() {
+    // The near forms are looked for in the same place the words were: three
+    // seforim hold `שהכהנים נכנסים`, and scoped to one of them the widened
+    // answer is that one.
+    let shelf = Shelf::new("girsa-w18-scoped-ladder");
+    let found = where_from(
+        &shelf.bar(),
+        "כהנים נכנסים",
+        Asking {
+            scope: Some(girsa_search::scope::Scope::everything().only(
+                ["shulchan-arukh/orach-chayim".to_string()],
+                "shulchan arukh",
+            )),
+            limit: 10,
+            ..Asking::default()
+        },
+    )
+    .expect("looks it up");
+    assert!(matches!(found.how, How::Widened { .. }), "{:?}", found.how);
+    assert_eq!(found.total, 1);
+    for candidate in &found.candidates {
+        assert_eq!(candidate.work, "shulchan-arukh/orach-chayim");
+    }
+}

@@ -71,7 +71,8 @@ pub struct Asking<'a> {
     pub except: Option<&'a str>,
     /// Where to look, when it is not the whole shelf: the work slugs a scope
     /// has resolved to. `None` is everything, which is what every caller that
-    /// has no scope chip said before this field existed.
+    /// has no scope chip said before this field existed. A scope that names no
+    /// sefer is refused, not searched as the whole shelf.
     pub scope: Option<Scope>,
     /// **Match these words and nothing else.**
     ///
@@ -249,6 +250,12 @@ impl Found {
 /// If the index refuses the query, with the engine's own words.
 pub fn where_from(bar: &Bar, phrase: &str, asking: Asking<'_>) -> Result<Found, String> {
     let phrase = phrase.trim();
+    // Quotation marks around the whole phrase are the document's punctuation.
+    // Inside a word the same mark is a gershayim, and the index keeps it.
+    let phrase = phrase
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+        .map_or(phrase, str::trim);
     if phrase.is_empty() {
         return Err("nothing to look for".to_string());
     }
@@ -263,6 +270,13 @@ pub fn where_from(bar: &Bar, phrase: &str, asking: Asking<'_>) -> Result<Found, 
     // sefer the phrase came from is taken back out of it. Order matters: an
     // asker that scoped to a shelf *and* stood in one of its seforim means both,
     // and `without` on top of `only` is the intersection.
+    //
+    // `Scope` drops a step that names no sefer, so a scope that was asked for
+    // and admits everything is a bound that resolved to nothing. Searching the
+    // whole shelf under it would answer a question the asker ruled out.
+    if scope.as_ref().is_some_and(Scope::is_everything) {
+        return Err("that scope names no sefer".to_string());
+    }
     let mut scope = scope.unwrap_or_else(Scope::everything);
     if let Some(slug) = except {
         scope = scope.without([slug.to_string()], slug);
@@ -318,7 +332,9 @@ fn gather(
     how: How,
     except: Option<&str>,
 ) -> Result<Found, String> {
-    match bar.ask(
+    // As written, not as typed into the query bar: a quotation's own `*` or
+    // `~` is not the asker choosing to match inside a word.
+    match bar.ask_as_written(
         phrase,
         chips,
         paging,
