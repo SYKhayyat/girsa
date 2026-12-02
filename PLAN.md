@@ -518,6 +518,15 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   mutation-table rows, each broken by hand and seen red in the test that
   names it. After a stop at each of the five steps the fixture shelf opens
   with every segment it had.
+  Two more tests in that file hold the fetch, which the seven put on the disk
+  by hand: the tool's one request is answered from a checked-in file,
+  `crates/girsa-app/tests/stand-in/otzaria-release.response.json`. An archive
+  that arrives whole is on the disk byte for byte with a record of its length
+  and hash that the next run holds it to, and one that arrives a byte short
+  of its `content-length` leaves no archive, no record and no library. Each
+  was watched red with its guard broken by hand; neither has a mutation-table
+  row. What answers is not a server, so no connection, redirect or TLS is
+  under them, and nothing yet fetches a newer archive over an older one.
   **Left, of the three**: *delta*, nothing compares a release with what is
   here short of fetching all 1.28 GB of it, because the release publishes no
   hash; *daily*, nothing runs on a schedule, and a newer archive is asked for

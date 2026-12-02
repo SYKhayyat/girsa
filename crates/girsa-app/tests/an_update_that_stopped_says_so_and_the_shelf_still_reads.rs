@@ -24,6 +24,12 @@
 //!    that `--dry-run` prints, which changes nothing.
 //! 4. **The shelf that was there is still read.** After a stop at each of the
 //!    five steps every sefer of the shelf opens with the segments it had.
+//! 5. **An archive that is fetched is recorded as what arrived, or it is not
+//!    kept.** The tool's one request is answered from a file,
+//!    `tests/stand-in/otzaria-release.response.json`. What arrives whole is
+//!    on the disk byte for byte, with a record of its length and its hash that
+//!    the next run holds it to; what arrives short of the length the server
+//!    gave leaves no archive, no record and no library.
 //!
 //! # What this does not cover
 //!
@@ -36,9 +42,18 @@
 //! written; neither is run here, and none of them has been stopped on a real
 //! library.
 //!
-//! Nothing here downloads anything. An archive is put where a download would
-//! have left it, with the record a download writes, so what brings a newer
-//! archive to the disk is not under test.
+//! Nothing here reaches a network. In the first four claims an archive is put
+//! where a download would have left it, with a record written by the test. In
+//! the fifth the tool does its own fetching, and what answers is
+//! `tests/stand-in/a-download-that-answers-from-a-file.mjs`, which is not a
+//! server: no name is resolved, no connection is opened or dropped, no
+//! redirect is followed, and the release answers with one first. The answer's
+//! status and three of its headers were recorded from the release; its body is
+//! 318 bytes where the release holds 1.28 GB. So that the tool asks the right
+//! place, that the place still answers so, and what a real connection does
+//! when it ends early, are not under test. Nor is the day a newer archive
+//! replaces one: the tool fetches only when no archive and no record of one is
+//! there.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -70,6 +85,73 @@ fn repo() -> PathBuf {
 
 /// The stand-in for a step: `tests/stand-in/a-step-that-only-says-it-ran.rs`.
 const STAND_IN: &str = env!("CARGO_BIN_EXE_a-step-that-only-says-it-ran");
+
+/// The stand-in for the server, as node is told to load it from the
+/// repository root: `fetch` answers one request, from a file.
+const ANSWERS_FROM_A_FILE: &str =
+    "./crates/girsa-app/tests/stand-in/a-download-that-answers-from-a-file.mjs";
+
+/// What the release answered, cut down to a body a repository can carry.
+struct Canned {
+    path: PathBuf,
+    /// The whole file, to write a different answer from.
+    json: serde_json::Value,
+    /// The request it is the answer to.
+    url: String,
+    /// What its `content-length` says is coming.
+    promised: usize,
+    body: Vec<u8>,
+}
+
+fn the_canned_response() -> Canned {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/stand-in/otzaria-release.response.json");
+    let json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).expect("the canned response is there"))
+            .expect("the canned response is JSON");
+    let response = &json["response"];
+    let hex: String = response["body"]["lines"]
+        .as_array()
+        .expect("the body is lines")
+        .iter()
+        .map(|line| line.as_str().expect("a line of the body is text"))
+        .collect();
+    let body = (0..hex.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("the body is hex"))
+        .collect();
+    Canned {
+        url: json["request"]["url"]
+            .as_str()
+            .expect("it names its request")
+            .to_string(),
+        promised: response["headers"]["content-length"]
+            .as_str()
+            .and_then(|length| length.parse().ok())
+            .expect("it gives a length"),
+        body,
+        json,
+        path,
+    }
+}
+
+/// The sha256 of a file, as node counts it.
+fn sha256_of(path: &Path) -> String {
+    let hashed = Command::new("node")
+        .arg("-e")
+        .arg(
+            "const { createHash } = require('node:crypto');\
+             const { readFileSync } = require('node:fs');\
+             process.stdout.write(createHash('sha256')\
+             .update(readFileSync(process.argv[1])).digest('hex'));",
+        )
+        .arg(path)
+        .output()
+        .expect("node hashes the archive");
+    let sha256 = String::from_utf8(hashed.stdout).unwrap();
+    assert_eq!(sha256.len(), 64, "node did not hash the archive");
+    sha256
+}
 
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFF_u32;
@@ -257,19 +339,7 @@ impl Place {
     fn arrives(&self, archive: &[u8]) -> String {
         let zip = self.libraries().join("otzaria_latest.zip");
         fs::write(&zip, archive).unwrap();
-        let hashed = Command::new("node")
-            .arg("-e")
-            .arg(
-                "const { createHash } = require('node:crypto');\
-                 const { readFileSync } = require('node:fs');\
-                 process.stdout.write(createHash('sha256')\
-                 .update(readFileSync(process.argv[1])).digest('hex'));",
-            )
-            .arg(&zip)
-            .output()
-            .expect("node hashes the archive");
-        let sha256 = String::from_utf8(hashed.stdout).unwrap();
-        assert_eq!(sha256.len(), 64, "node did not hash the archive");
+        let sha256 = sha256_of(&zip);
         fs::write(
             self.libraries().join("otzaria_latest.zip.done"),
             format!(
@@ -282,8 +352,23 @@ impl Place {
     }
 
     fn build(&self, extra: &[&str]) -> Output {
-        Command::new("node")
-            .arg("tools/build-a-shelf.mjs")
+        self.run(None, extra)
+    }
+
+    /// The same run, where the one request the tool makes is answered from
+    /// this file and every other request fails.
+    fn build_answered_from(&self, canned: &Path, extra: &[&str]) -> Output {
+        self.run(Some(canned), extra)
+    }
+
+    fn run(&self, canned: Option<&Path>, extra: &[&str]) -> Output {
+        let mut node = Command::new("node");
+        if let Some(canned) = canned {
+            node.arg("--import")
+                .arg(ANSWERS_FROM_A_FILE)
+                .env("GIRSA_CANNED_RESPONSE", canned);
+        }
+        node.arg("tools/build-a-shelf.mjs")
             .arg(self.dir.join("corpus"))
             .arg("--download-otzaria")
             .arg("--libraries")
@@ -729,5 +814,142 @@ fn a_folder_of_tools_with_one_missing_is_refused_before_anything_is_done() {
     assert!(
         place.ran().is_empty() && !place.tree().exists(),
         "something was done before the run was refused:\n{said}"
+    );
+}
+
+/// The half of an update the cases above put on the disk by hand. Here the
+/// tool has no archive and no record of one, so it asks for the library, and
+/// the answer is the checked-in one: what the release answered, with a body of
+/// two seforim.
+#[test]
+fn an_archive_that_is_fetched_is_recorded_as_what_arrived_and_held_to_it_after() {
+    let canned = the_canned_response();
+    // The file is not taken at its word about what it holds.
+    assert_eq!(
+        canned.body,
+        the_older_archive(),
+        "the canned response no longer carries the archive this file builds as the older one"
+    );
+    assert_eq!(
+        canned.promised,
+        canned.body.len(),
+        "the canned response is meant to be a whole one"
+    );
+
+    let place = Place::new("fetched");
+    let zip = place.libraries().join("otzaria_latest.zip");
+    let out = place.build_answered_from(&canned.path, &[]);
+    let said = said(&out);
+    assert!(out.status.success(), "the run did not finish:\n{said}");
+
+    assert!(
+        said.contains(&format!("GET {}", canned.url)),
+        "the tool did not ask for the request the file holds the answer to:\n{said}"
+    );
+    assert_eq!(
+        fs::read(&zip).ok(),
+        Some(canned.body.clone()),
+        "what is on the disk is not, byte for byte, what was sent:\n{said}"
+    );
+    assert!(
+        !place.libraries().join("otzaria_latest.zip.part").exists(),
+        "the name the archive arrived under was left beside it:\n{said}"
+    );
+    let record = fs::read_to_string(place.libraries().join("otzaria_latest.zip.done"))
+        .unwrap_or_else(|e| panic!("nothing records the archive that arrived ({e}):\n{said}"));
+    let recorded: serde_json::Value = serde_json::from_str(&record).expect("the record is JSON");
+    let arrived = sha256_of(&zip);
+    assert_eq!(
+        (
+            recorded["bytes"].as_u64(),
+            recorded["sha256"].as_str(),
+            recorded["from"].as_str()
+        ),
+        (
+            u64::try_from(canned.body.len()).ok(),
+            Some(arrived.as_str()),
+            Some(canned.url.as_str())
+        ),
+        "the record is not of the archive that arrived:\n{record}"
+    );
+
+    // What was fetched is the library, and the steps were run for it.
+    assert_eq!(
+        place.sefer("first.txt").as_deref(),
+        Some("as it was"),
+        "{said}"
+    );
+    assert_eq!(
+        place.sefer("only-in-the-older-one.txt").as_deref(),
+        Some("taken out since"),
+        "{said}"
+    );
+    let tree = fs::read_to_string(place.libraries().join("otzaria_latest.done")).unwrap();
+    assert!(
+        tree.contains(&arrived),
+        "the library is not recorded as that archive's:\n{tree}"
+    );
+    assert_eq!(place.ran(), all_five(), "{said}");
+
+    // The next run has nothing to answer it and asks for nothing.
+    let again = place.built();
+    assert!(
+        !again.contains("GET ") && place.ran().is_empty(),
+        "a library that is here and recorded was asked for again:\n{again}"
+    );
+
+    // And the record a download writes is one the archive is held to: with the
+    // library gone, the archive is measured against it and unpacked, not
+    // fetched.
+    fs::remove_dir_all(place.tree()).unwrap();
+    fs::remove_file(place.libraries().join("otzaria_latest.done")).unwrap();
+    let held = place.built();
+    assert!(
+        held.contains("is the one that was verified") && !held.contains("GET "),
+        "the archive was not held to the record its own download wrote:\n{held}"
+    );
+    assert_eq!(
+        place.sefer("first.txt").as_deref(),
+        Some("as it was"),
+        "{held}"
+    );
+}
+
+/// The same answer from a server that says one byte more is coming than
+/// comes. Every byte that did arrive is a whole archive that would unpack,
+/// which is how a download that ended early was taken for the library: the
+/// length was read for the progress line and never held against what arrived.
+#[test]
+fn an_archive_that_arrives_short_of_what_was_promised_is_not_kept() {
+    let canned = the_canned_response();
+    let place = Place::new("short");
+    let mut answer = canned.json.clone();
+    answer["response"]["headers"]["content-length"] = (canned.promised + 1).to_string().into();
+    let short = place.dir.join("an-answer-that-ends-a-byte-short.json");
+    fs::write(&short, serde_json::to_string(&answer).unwrap()).unwrap();
+
+    let out = place.build_answered_from(&short, &[]);
+    let said = said(&out);
+
+    assert!(
+        !out.status.success(),
+        "an archive a byte short of what the server said was coming was taken:\n{said}"
+    );
+    assert!(
+        said.contains("the partial file was deleted"),
+        "it does not say what became of what did arrive:\n{said}"
+    );
+    let left: Vec<String> = everything_in(&place.libraries())
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(
+        left,
+        Vec::<String>::new(),
+        "something of a download that ended short was left where an archive is looked for:\n{said}"
+    );
+    assert!(
+        place.ran().is_empty(),
+        "a step was run for a library that never arrived:\n{said}"
     );
 }
