@@ -477,8 +477,50 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   resolver had to change. **Not verified**: the shipped lexicon, where a
   short name can belong to a second sefer and the line becomes a choice. The
   box on the issue is not ticked; `gh` was signed out.
+- [~] #47 two places somebody called parallel, side by side. **The relation
+  was in the tree and nothing produces it**: `parallel-to` is an edge kind with
+  provenance, the repair layer corrects it like any other link, both ends are
+  re-resolved, and the shipped `girsa` lens shows it. No importer makes one
+  (`EdgeType::from_sefaria` types a row as commentary, quotation, paraphrase
+  or `references`), and nothing here reads two texts and decides they echo
+  each other, so a parallel today is a link the reader drew or retyped.
+  **The comparison landed** (`girsa_app::parallels`, MCP `parallels` and
+  `compare`): given two refs it answers both places as they stand today, with
+  their words and whose claim joins them, only when the graph holds a
+  `parallel-to` link between the two that the reader has not rejected.
+  Otherwise it refuses and says which it was: nothing joins them, links join
+  them and none says parallel (naming what they do say), the claim is
+  rejected, a place is gone, or both refs are one place now.
+  **Never on the words**: the first line of Berakhot and the first mishnah
+  share four words in a row and an untyped link, and are refused; the same two
+  places open once somebody says parallel, and are refused again when that is
+  taken back.
+  **A comparison is its pair of refs**: asked again after upstream folded one
+  place into its neighbour and pushed the other down a se'if, it opens where
+  the words are and says each ref has moved. A place upstream deleted is
+  refused by name, and the se'if now standing at its address is not compared
+  in its place. The graph is asked from both places, so the answer is the same
+  on a shelf whose landing index was never built.
+  On the window's model a comparison is a tab of two columns, neither
+  following the other (`Compared::seat`).
+  Held by `shared_words_are_not_a_parallel.rs`, fifteen tests, where the shelf
+  that changes under a claim is imported twice by the test; over the wire by
+  `two_places_are_compared_over_the_wire_only_once_somebody_says_parallel`;
+  and by nine mutation-table rows, the seven new ones each broken by hand and
+  seen red.
+  **Left, and why the box is not ticked**: no parallel is generated. The issue
+  asks for our own echo detection, which needs a corpus and a judged sample to
+  measure false parallels against, and its acceptance pair, Shemot 20:1 and
+  Devarim 5:4, is not a verbal echo, so it needs an editorial claim or a
+  ruling; `Method` has no value for a claim an algorithm made. The window
+  cannot ask for a comparison: `seat` has no shell command and no button,
+  which waits on #38. The pair in the Source Packet is a field on a
+  cross-repository contract, STOP AND ASK (BUILDER.md §0.1). A link the reader
+  drew cannot be rejected, only undrawn (read in `Repairs::drawn`, not run).
+  **Not verified**: a real shelf, where one place can carry many claims and a
+  claim can be a run of segments; the Tauri window.
 - [ ] Features with code in the tree and no entry here saying what landed or what is
-  left: #45 live quoted refs, #47 parallels desk, #21 hash-verified updates. Not
+  left: #45 live quoted refs, #21 hash-verified updates. Not
   started: #49 mitzvot registry, #50 lanes, #18 plugins, #20 magiah. (Those with an
   entry of their own are not repeated on this line.)
 - [x] #14 the words of a chain are one request: the chain panel sent a

@@ -323,6 +323,46 @@ pub fn catalogue(writable: bool) -> Value {
             }
         },
         {
+            "name": "parallels",
+            "title": "What somebody said is parallel to this line",
+            "description": "\
+    The places claimed parallel to a segment: links of type `parallel-to`, each with \
+    who made the claim. A claim is somebody's word, the corpus under a label that says \
+    so or you by hand, and never a finding that two places share words; nothing here \
+    reads the words to decide. A claim you rejected is not listed. A row with `gone` \
+    set is a claim about a place the corpus has since deleted: it has no address and \
+    `compare` will not open it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": max_limit()}
+                },
+                "required": ["id"]
+            }
+        },
+        {
+            "name": "compare",
+            "title": "Two places side by side, if somebody said they are parallel",
+            "description": "\
+    Both places as they stand today, with their words and the claim that joins them. \
+    Answers only when the graph holds a `parallel-to` link between the two that you \
+    have not rejected; otherwise it refuses and says which it was: nothing joins them, \
+    links join them and none says parallel (naming what they do say), the claim is \
+    rejected in your own layer, or one of the places is gone. Two places that share \
+    words are not compared on that account. Each ref is followed to where its words \
+    are now, `moved` says when that is not the name you gave, and the pair of ids in \
+    the answer is the comparison: send those two and ask again.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "left": {"type": "string", "description": "A segment id or girsa: ref."},
+                    "right": {"type": "string", "description": "The other one."}
+                },
+                "required": ["left", "right"]
+            }
+        },
+        {
             "name": "trace",
             "title": "Trace the transmission chain",
             "description": "\
@@ -742,6 +782,8 @@ pub fn call(server: &mut Server, params: &Value) -> Response {
         "commentators" => commentators(server, &args),
         "on_line" => on_line(server, &args),
         "links" => links(server, &args),
+        "parallels" => parallels(server, &args),
+        "compare" => compare(server, &args),
         "trace" => trace(server, &args),
         "path" => path(server, &args),
         "fork" => fork(server, &args),
@@ -1349,6 +1391,78 @@ fn links(server: &Server, args: &Value) -> Result<Value, String> {
         // comments on. So does a tool result.
         "incoming_half_unknown": touching.incoming_unknown,
         "links": shown,
+    }))
+}
+
+/// Who made a claim and how, in the shape both tools below say it.
+fn said_by(claim: &girsa_link::repair::Repaired) -> Value {
+    json!({
+        "method": claim.edge.method.as_str(),
+        "the_corpus_said": claim.edge.source_label,
+        "yours": claim.mine,
+        "confirmed": claim.confirmed,
+        // What the row was before you said otherwise, where you did.
+        "shipped_as": claim.shipped.as_ref().map(|edge| edge.edge_type.as_str()),
+    })
+}
+
+/// The lane (#47): what is claimed parallel to a place.
+fn parallels(server: &Server, args: &Value) -> Result<Value, String> {
+    let id = id_arg(args, "id")?;
+    let limit = limit_of(args);
+    let sefer = server
+        .sefer(id.work())
+        .map_err(|e| format!("{} will not open: {e}", id.work()))?;
+    let lane = girsa_app::parallels::at(&server.shelf, &sefer.standing(&id));
+    let shown: Vec<Value> = lane
+        .parallels
+        .iter()
+        .take(limit)
+        .map(|link| {
+            let mut row = named(server, &link.other.from);
+            row["gone"] = json!(link.gone);
+            if link.gone {
+                row["address"] = json!("");
+            }
+            row["said_by"] = said_by(&link.repaired);
+            row
+        })
+        .collect();
+    Ok(json!({
+        "at": named(server, &id),
+        "total": lane.parallels.len(),
+        "showing": shown.len(),
+        "not_shown": lane.parallels.len().saturating_sub(shown.len()),
+        "incoming_half_unknown": lane.incoming_unknown,
+        "parallels": shown,
+    }))
+}
+
+/// Two places side by side (#47), or the reason they are not.
+///
+/// The refusal is `girsa_app::parallels::Refused` in its own words, so a
+/// program is told the same thing the engine decided and not a summary of it.
+fn compare(server: &Server, args: &Value) -> Result<Value, String> {
+    let left = id_arg(args, "left")?;
+    let right = id_arg(args, "right")?;
+    let compared = girsa_app::parallels::compare(&server.shelf, &left, &right)
+        .map_err(|why| why.to_string())?;
+    let side = |side: &girsa_app::parallels::Side| {
+        let mut row = named(server, &side.at);
+        row["asked"] = json!(side.asked.to_string());
+        row["moved"] = json!(side.moved());
+        row["text"] = json!(side.text);
+        row["counting"] = json!(girsa_app::display::Shown::of(
+            &side.text,
+            girsa_app::session::Pointing::Full
+        )
+        .text());
+        row
+    };
+    Ok(json!({
+        "left": side(&compared.left),
+        "right": side(&compared.right),
+        "said_by": said_by(&compared.claim),
     }))
 }
 

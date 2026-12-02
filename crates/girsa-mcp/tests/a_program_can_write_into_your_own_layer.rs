@@ -1028,3 +1028,77 @@ fn who_cites_does_not_call_a_drawer_it_could_not_open_an_empty_one() {
     );
     assert_eq!(unread[0]["what"], json!(drawer.display().to_string()));
 }
+
+#[test]
+fn two_places_are_compared_over_the_wire_only_once_somebody_says_parallel() {
+    // #47. The first line of the Gemara and the first mishnah open with the
+    // same words and are joined by a link the corpus left untyped. A program
+    // is the caller most likely to take that for a parallel, so the refusal
+    // and the claim are both held here, over the wire.
+    // Both tools are reads: a server that may not write still offers them.
+    let (mut reader, _) = server("compare-read-only", false);
+    handshake(&mut reader);
+    let names = tool_names(&mut reader);
+    for read in ["parallels", "compare"] {
+        assert!(names.contains(&read.to_string()), "{read} is listed");
+    }
+
+    let (mut server, _) = server("compare", true);
+    handshake(&mut server);
+    let gemara = at("bavli/berakhot", &["2a", "1"]);
+    let mishnah = at(MISHNAH, &["1", "1"]);
+
+    let refused = call(
+        &mut server,
+        "compare",
+        json!({"left": gemara, "right": mishnah}),
+    );
+    assert_eq!(
+        refused["isError"],
+        json!(true),
+        "an untyped link put two places side by side: {refused}"
+    );
+    let said = refused["structuredContent"]["refused"]
+        .as_str()
+        .expect("a reason");
+    assert!(
+        said.contains("references") && said.contains("nobody has said they are parallel"),
+        "the refusal names what the link does say: {said}"
+    );
+    let lane = answered(&mut server, "parallels", json!({"id": gemara}));
+    assert_eq!(lane["total"], json!(0), "and the lane is empty: {lane}");
+
+    answered(
+        &mut server,
+        "draw_link",
+        json!({"from": gemara, "to": mishnah, "type": "parallel-to"}),
+    );
+
+    for (left, right) in [(&gemara, &mishnah), (&mishnah, &gemara)] {
+        let compared = answered(
+            &mut server,
+            "compare",
+            json!({"left": left, "right": right}),
+        );
+        for (side, id) in [("left", left), ("right", right)] {
+            assert_eq!(compared[side]["id"], json!(id), "{compared}");
+            assert_eq!(compared[side]["asked"], json!(id));
+            assert_eq!(compared[side]["moved"], json!(false));
+            assert!(
+                compared[side]["counting"]
+                    .as_str()
+                    .is_some_and(|words| !words.is_empty()),
+                "each side comes with its words: {compared}"
+            );
+        }
+        assert_ne!(compared["left"]["text"], compared["right"]["text"]);
+        // Whose word it is travels with the answer.
+        assert_eq!(compared["said_by"]["method"], json!("by-hand"));
+        assert_eq!(compared["said_by"]["yours"], json!(true));
+
+        let lane = answered(&mut server, "parallels", json!({"id": left}));
+        assert_eq!(lane["total"], json!(1), "{lane}");
+        assert_eq!(lane["parallels"][0]["id"], json!(right));
+        assert_eq!(lane["parallels"][0]["said_by"]["yours"], json!(true));
+    }
+}

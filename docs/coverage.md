@@ -129,6 +129,13 @@ that is known by running it and not by reading the tree.
 | The lens for parallels takes no weaker kind of link | `crates/girsa-app/src/lens.rs` — `&[EdgeType::Emends, EdgeType::ParallelTo],` | `the_lens_for_parallels_lets_no_weaker_link_through` |
 | A drawer that will not open is not an empty drawer | `crates/girsa-desk/src/buffer.rs` — `Err(source) => return Err(unlisted(source)),` | `a_drawer_that_will_not_open_is_not_an_empty_drawer` |
 | A document that would not read is said, and is not left out | `crates/girsa-desk/src/citing.rs` — `cited.unread.push(Unread::of(name, &why));` | `who_cites_says_which_of_your_documents_it_could_not_read` |
+| A link that does not say parallel puts nothing side by side | `crates/girsa-app/src/parallels.rs` — `link.repaired.edge.edge_type == EdgeType::ParallelTo && …` | `an_untyped_link_does_not_put_two_places_side_by_side` |
+| A claim the reader rejected puts nothing side by side | `crates/girsa-app/src/parallels.rs` — `… && !link.repaired.rejected` | `a_claim_the_reader_rejected_puts_nothing_side_by_side` |
+| A claim stored once is found from either place | `crates/girsa-app/src/parallels.rs` — `joining.extend(joined(shelf, &right_stands, &left_stands));` | `a_claim_written_from_the_other_place_is_found_with_no_landing_index` |
+| A place upstream deleted is said to be gone | `crates/girsa-app/src/parallels.rs` — `if shelf.moves(slug).of(asked) == Moved::Gone {` | `a_comparison_with_a_place_upstream_deleted_says_so_and_opens_nothing` |
+| Two refs that are one place now are not compared | `crates/girsa-app/src/parallels.rs` — `if left.at == right.at {` | `two_places_upstream_folded_into_one_are_not_compared_with_themselves` |
+| Neither column of a comparison follows the other | `crates/girsa-app/src/parallels.rs` — `workspace.split(left, Axis::Vertical, self.right.at.work(), false)?` | `a_parallel_somebody_claimed_puts_the_two_places_side_by_side` |
+| A comparison opens where its places are today | `crates/girsa-app/src/parallels.rs` — `.position_of(asked)` | `a_comparison_follows_both_places_through_a_resegmentation` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

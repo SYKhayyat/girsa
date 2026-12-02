@@ -974,6 +974,97 @@
       },
       "crate": "girsa-mcp",
       "why": "#61: `let Ok(buffer) = … else { continue }` left a document the drawer holds and cannot read out of the answer, which is then the answer a drawer without that document gives: *nothing of yours cites this place*, said of a document nobody opened. A Hebrew file saved by an editor that does not write UTF-8 is such a document. Held over the wire because a program is the caller that cannot look in the folder."
+    },
+    {
+      "name": "A link that does not say parallel puts nothing side by side",
+      "source": "crates/girsa-app/src/parallels.rs",
+      "find": "    link.repaired.edge.edge_type == EdgeType::ParallelTo && !link.repaired.rejected",
+      "replace": "    !link.repaired.rejected",
+      "test": {
+        "file": "crates/girsa-app/tests/shared_words_are_not_a_parallel.rs",
+        "fn": "an_untyped_link_does_not_put_two_places_side_by_side",
+        "keyword": "a link that does not say parallel put two places side by side"
+      },
+      "crate": "girsa-app",
+      "why": "#47: the comparison is the one surface that puts two places beside each other and says they are parallel. Half the graph is links with no kind, and many of them join places that share words; opened on any link, the first line of the Gemara and the mishnah it quotes are shown as two seforim saying one thing, on nobody's word."
+    },
+    {
+      "name": "A claim the reader rejected puts nothing side by side",
+      "source": "crates/girsa-app/src/parallels.rs",
+      "find": "EdgeType::ParallelTo && !link.repaired.rejected",
+      "replace": "EdgeType::ParallelTo",
+      "test": {
+        "file": "crates/girsa-app/tests/shared_words_are_not_a_parallel.rs",
+        "fn": "a_claim_the_reader_rejected_puts_nothing_side_by_side",
+        "keyword": "a claim the reader rejected opened side by side"
+      },
+      "crate": "girsa-app",
+      "why": "#47: a parallel is a claim, and the issue asks that it can be corrected through the repair layer like any other link. A rejection that the comparison does not read is a correction the reader made and then sees undone the next time the two places are opened."
+    },
+    {
+      "name": "A claim stored once is found from either place",
+      "source": "crates/girsa-app/src/parallels.rs",
+      "find": "    joining.extend(joined(shelf, &right_stands, &left_stands));",
+      "replace": "    joining.extend(Vec::new());",
+      "test": {
+        "file": "crates/girsa-app/tests/shared_words_are_not_a_parallel.rs",
+        "fn": "a_claim_written_from_the_other_place_is_found_with_no_landing_index",
+        "keyword": "a claim stored once is a claim from either place"
+      },
+      "crate": "girsa-app",
+      "why": "#47: an edge is in the shard of the work it points from, and from the other end it is read out of the landing index. On a shelf where that index was never built the comparison would open in one order and say *nothing joins them* in the other, which is a statement about a cache made in the words of a statement about the graph."
+    },
+    {
+      "name": "A place upstream deleted is said to be gone",
+      "source": "crates/girsa-app/src/parallels.rs",
+      "find": "        return Err(if shelf.moves(slug).of(asked) == Moved::Gone {",
+      "replace": "        return Err(if shelf.moves(slug).of(asked) != Moved::Gone {",
+      "test": {
+        "file": "crates/girsa-app/tests/shared_words_are_not_a_parallel.rs",
+        "fn": "a_comparison_with_a_place_upstream_deleted_says_so_and_opens_nothing",
+        "keyword": "the refusal names the place that is gone"
+      },
+      "crate": "girsa-app",
+      "why": "#47: a comparison is a pair of refs kept and asked again, and one of them can be a se'if upstream has since deleted. *This names no place* is what a mistyped ref is told; said of a place that was real, it sends the reader to look for a typing error in a ref that was right when it was written."
+    },
+    {
+      "name": "Two refs that are one place now are not compared",
+      "source": "crates/girsa-app/src/parallels.rs",
+      "find": "    if left.at == right.at {",
+      "replace": "    if false {",
+      "test": {
+        "file": "crates/girsa-app/tests/shared_words_are_not_a_parallel.rs",
+        "fn": "two_places_upstream_folded_into_one_are_not_compared_with_themselves",
+        "keyword": "one place was put beside itself"
+      },
+      "crate": "girsa-app",
+      "why": "#47: upstream can fold two se'ifim somebody called parallel into one. Both refs then lead to the same words, and without this the comparison opens a place beside itself and says the graph calls the two columns parallel."
+    },
+    {
+      "name": "Neither column of a comparison follows the other",
+      "source": "crates/girsa-app/src/parallels.rs",
+      "find": "        let right = workspace.split(left, Axis::Vertical, self.right.at.work(), false)?;",
+      "replace": "        let right = workspace.split(left, Axis::Vertical, self.right.at.work(), true)?;",
+      "test": {
+        "file": "crates/girsa-app/tests/shared_words_are_not_a_parallel.rs",
+        "fn": "a_parallel_somebody_claimed_puts_the_two_places_side_by_side",
+        "keyword": "neither column follows the other"
+      },
+      "crate": "girsa-app",
+      "why": "#47: a split follows by default, because that is what putting Rashi beside the Gemara means. A parallel is a claim about two places and nothing after them; a second column that scrolled with the first would show line after line as corresponding when one pair was ever claimed."
+    },
+    {
+      "name": "A comparison opens where its places are today",
+      "source": "crates/girsa-app/src/parallels.rs",
+      "find": "        .position_of(asked)",
+      "replace": "        .segments.iter().position(|s| s.id == *asked)",
+      "test": {
+        "file": "crates/girsa-app/tests/shared_words_are_not_a_parallel.rs",
+        "fn": "a_comparison_follows_both_places_through_a_resegmentation",
+        "keyword": "a comparison follows its two places"
+      },
+      "crate": "girsa-app",
+      "why": "#47: the issue's acceptance is that a comparison follows both anchors through a re-segmentation. Looked up by the name it was written under, a place upstream folded into its neighbour is not found at all, and one pushed down a se'if is refused though its words have not changed."
     }
   ],
   "uncovered": [
