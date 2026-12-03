@@ -57,6 +57,8 @@ pub mod printing;
 // language, the address and the date.
 pub mod naming;
 pub mod newer;
+// The sources a line names in its own words, where a link already holds them.
+pub mod quoted;
 pub mod reading;
 pub mod scanning;
 pub mod sending;
@@ -89,7 +91,7 @@ pub use girsa_personal::who;
 // label and the citation a reader copies off the same line have to agree — and
 // two crates that build a `Names` do not otherwise depend on `girsa-cite`.
 pub use girsa_cite::CiteStyle;
-pub use naming::{Names, Naming};
+pub use naming::{Names, Naming, Stood};
 pub use notes::{collect, note_here, yours, Marked, Wrote, Yours};
 pub use reading::{gap, gap_over, readings, Gap, Scanned};
 pub use scanning::{is_scan, mareh_makom, scan_of};

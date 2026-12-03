@@ -50,6 +50,15 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 # tests that need this sefer stayed one fixture instead of two.
 pretend = []
 
+# A step of the shelf build that only says it ran, for the test of what
+# `tools/build-a-shelf.mjs` does around its steps. Behind `pretend`, which this
+# crate's own tests turn on, so no other build compiles it; and under `tests/`,
+# so that `src/bin/` stays the list of what is shipped.
+[[bin]]
+name = "a-step-that-only-says-it-ran"
+path = "tests/stand-in/a-step-that-only-says-it-ran.rs"
+required-features = ["pretend"]
+
 [dev-dependencies]
 # This crate, on itself, for `pretend` alone. An integration test in `tests/` is
 # its own crate, so the `cfg(test)` half of `#[cfg(any(test, feature =

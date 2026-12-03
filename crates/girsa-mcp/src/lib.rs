@@ -178,6 +178,14 @@ pub struct Server {
     /// an empty cache — the cost of that is one parse, and refusing a reader
     /// their sefer over a lock is not an answer this end is allowed to give.
     open: std::sync::Mutex<girsa_app::held::Held<std::sync::Arc<girsa_app::shelf::Open>>>,
+    /// The lexicon running text is read with, once something asks for it.
+    ///
+    /// `links` reads the mekoros a line names in its own words (#45). The
+    /// search bar reads its own copy lazily because the rows are megabytes
+    /// worth not holding, and this is held back for the same reason: a server
+    /// nobody asks `links` of never reads it. `None` inside is a corpus with
+    /// no `lexicon.tsv`, which is said in the answer and not retried.
+    running_text: std::sync::OnceLock<Option<girsa_ref::Lexicon>>,
 }
 
 impl Server {
@@ -234,7 +242,25 @@ impl Server {
             writable: false,
             walked: girsa_link::chain::Cache::default(),
             open: std::sync::Mutex::new(girsa_app::held::Held::default()),
+            running_text: std::sync::OnceLock::new(),
         })
+    }
+
+    /// The lexicon a commentary's own words are read with, or `None` where
+    /// the corpus has none.
+    ///
+    /// The corpus's titles and not the reader's as well: nobody typed these
+    /// words, and a sefer of the reader's that shares a name with one of the
+    /// corpus's would turn a mekor that reads into one that names two.
+    #[must_use]
+    pub fn running_text(&self) -> Option<&girsa_ref::Lexicon> {
+        self.running_text
+            .get_or_init(|| {
+                girsa_corpus::lexicon::Titles::of(&self.root)
+                    .ok()
+                    .map(|titles| titles.lexicon())
+            })
+            .as_ref()
     }
 
     /// One sefer, parsed once.

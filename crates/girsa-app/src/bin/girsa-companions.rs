@@ -285,8 +285,13 @@ fn main() -> std::process::ExitCode {
         body.push('\n');
     }
 
+    // Beside and renamed, like everything the importer writes. `Shelf` reads
+    // this a line at a time and passes over a line that will not parse, so the
+    // front of a table left by a run that stopped in the write is a shelf with
+    // companions beside some seforim and none beside the rest, and nothing
+    // about it looks unfinished.
     let out = links.join("companions.jsonl");
-    if let Err(e) = std::fs::write(&out, body) {
+    if let Err(e) = girsa_corpus::beside::write(&out, body) {
         eprintln!("could not write {}: {e}", out.display());
         return std::process::ExitCode::FAILURE;
     }

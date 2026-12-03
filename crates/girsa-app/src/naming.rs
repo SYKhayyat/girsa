@@ -48,6 +48,7 @@
 
 use girsa_corpus::era::{Timeline, When};
 use girsa_corpus::segment::SegmentId;
+use girsa_corpus::standing::Moved;
 
 use crate::session::Language;
 use crate::shelf::Shelf;
@@ -140,6 +141,18 @@ impl Naming {
     }
 }
 
+/// A place the graph names, described where it stands today (#45).
+///
+/// See [`Names::of_stored`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stood {
+    /// The place as it is now: its id, its address and its sefer. For a place
+    /// that is gone, the id is the name it had and the address is empty.
+    pub naming: Naming,
+    /// The corpus deleted the place. Nothing can be opened at its id.
+    pub gone: bool,
+}
+
 /// What it takes to name a place: the shelf's titles, the corpus's dates, and
 /// which of a sefer's two names the reader is reading in.
 ///
@@ -226,6 +239,40 @@ impl<'a> Names<'a> {
                 )
             }),
         )
+    }
+
+    /// Name a place the link graph holds, **where it is now** (#45).
+    ///
+    /// [`Names::of`] is for an id that came off the shelf: a search hit, a
+    /// line that is open. An id out of the graph is the name a place had when
+    /// its row was written, and the corpus may have moved on since: a se'if
+    /// put above it and it is the same words under the next address, folded
+    /// into its neighbour and it is not a place at all, or deleted. Named as
+    /// stored, the first prints an address that is now somebody else's, and
+    /// the last prints the address of whatever moved up into the gap.
+    ///
+    /// The links panel settles this for its own rows ([`crate::links`]). This
+    /// is the same answer for every other surface that prints a place out of
+    /// the graph, the chain first among them. A place that went to several is
+    /// named at the first, as the panel names it, which is where the sefer
+    /// opens when it is opened there.
+    #[must_use]
+    pub fn of_stored(&self, stored: &SegmentId) -> Stood {
+        match self.shelf.moves(stored.work()).of(stored) {
+            Moved::Still => Stood {
+                naming: self.of(stored),
+                gone: false,
+            },
+            Moved::To(places) => Stood {
+                naming: self.of(places.first().unwrap_or(stored)),
+                gone: false,
+            },
+            Moved::Gone => {
+                let mut naming = self.of(stored);
+                naming.address = String::new();
+                Stood { naming, gone: true }
+            }
+        }
     }
 }
 

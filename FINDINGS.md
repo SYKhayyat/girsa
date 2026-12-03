@@ -34,6 +34,10 @@ next reader can tell *fixed* from *forgotten*.
 | F16 | A shem typed the way the page draws it is searched for the way it was typed | open — it wants a ruling |
 | F17 | A daf typed with its amud as a second numeral opens nothing | open — it wants a ruling |
 | F18 | An abbreviation typed without its gershayim is not a name the box knows | fixed in the box, `46ba751`; not made in the lexicon, and not run on a real shelf |
+| F19 | A link import stopped part of the way leaves the old caches standing over shards it has half rewritten | open, read and not run; the tool that runs the step says so, the shelf does not |
+| F20 | The tools archive a release ships cannot build a shelf by the documented steps | open, read in `ci.yml`; `girsa-companions` is not packed |
+| F21 | A mekor that ends a sentence is not read | open, run; a full stop after the last number of a citation is read into it |
+| F22 | A pin on a link the reader drew is recorded and never read | open, read and not run |
 
 ---
 
@@ -687,3 +691,130 @@ lexicon. Five rows of the mutation table, each broken by hand and seen red.
   and the spec's line is wider than what is built.
 - A geresh left off (`ברכו` for `ברכו'`). Only the double mark is read as
   missing.
+
+---
+
+## F19 — A link import stopped part of the way leaves the old caches standing over shards it has half rewritten
+
+**Claim.** `girsa-link-import` run over a shelf that already has a link graph
+rewrites each work's `edges.jsonl` as it goes, and takes down the caches that
+were derived from the old graph only after the last shard is written. A run
+stopped between the two leaves a shelf where some works hold the new graph's
+outgoing edges, some hold a short file, and the rest hold the old graph's,
+while `inbound.jsonl`, its landing index, `touching.bits` and
+`companions.jsonl` are all still the old graph's and `inbound.built` still
+says they are built. A chain or a panel then reads the old incoming half
+against a mixed outgoing half, and nothing on the shelf says so.
+
+**Evidence.** `crates/girsa-link/src/bin/girsa-link-import.rs`: the two
+importers flush whenever `writer.buffered_bytes() > FLUSH_AT_BYTES`, in the
+middle of the run; `girsa_link::invalidate_derived` is called once, after the
+final `writer.flush`. `crates/girsa-link/src/shards.rs`: a shard is opened with
+`truncate` the first time a run touches it and appended to after that, so the
+file under its own name is short until the run's last flush. The doc comment
+on `invalidate_derived` names this state, two graphs mixed silently, as the
+one the caches' absence exists to prevent.
+
+**How established.** Read, 2026-12-01, while checking what each step of a
+shelf build leaves when an update stops in it (#21). Not run: stopping the
+binary part of the way needs a graph large enough to flush more than once.
+
+**Why it was not fixed.** The half that is one line is moving the
+invalidation to before the first shard is touched: the incoming half is then
+*unknown* from the moment the old graph stops being whole, which every reader
+of those caches already knows how to say. The other half is the shards
+themselves, which would have to be written beside the tree and renamed in at
+the end, as the importer does for a work's files; that is a change to how
+five million edges are written in bounded memory, and it wants measuring on a
+real graph. Until then `tools/build-a-shelf.mjs` is what says it: a links step
+that began and did not finish is named by every run after it, and by
+`--dry-run`.
+
+**Resolving test.** In `girsa-link`: a link import over a built shelf, stopped
+after its first flush, leaves a shelf whose incoming half is unknown and whose
+outgoing half is the old graph or is said not to be whole; never a built
+marker over a graph it was not built from.
+
+---
+
+## F20 — The tools archive a release ships cannot build a shelf by the documented steps
+
+**Claim.** `girsa-tools-<platform>` holds `girsa-fetch`, `girsa-import`,
+`girsa-link-import`, `girsa-link-types` and `girsa-index`. It does not hold
+`girsa-companions`, the fifth of the six steps `docs/tools.md` lists and
+`tools/build-a-shelf.mjs` runs. Somebody who installed from a release and
+follows the list stops at that step, or skips it and has the shelf that step
+exists to prevent: one that looks built and offers only the commentaries a
+schema declares.
+
+**Evidence.** `.github/workflows/ci.yml`, the step that fills `tools-out/`:
+three `cargo build --release` lines and one `cp`, neither of which names
+`girsa-companions`. `docs/troubleshooting.md` already tells the story of this
+archive once, for the two link tools it used to lack.
+
+**How established.** Read, 2026-12-01, when `--tools <folder>` was written for
+the shelf build (#21) and its help was about to say *such as a release's
+girsa-tools*. No release was downloaded to look inside one.
+
+**Why it was not fixed.** It is a change to what a release contains, and CI
+was not run from here. `--tools` refuses such a folder before its first step
+and names the binary that is missing, so the gap is said and not walked into.
+
+**Resolving test.** The list of binaries CI packs is read out of `ci.yml` and
+held to the steps `tools/build-a-shelf.mjs` performs, the way
+`the_shelf_build_order_is_written_once.rs` holds the prose to them.
+
+## F21 — A mekor that ends a sentence is not read
+
+**Claim.** `girsa_app::linkify` reads `Orach Chayim 1:3,` and reads nothing in
+`Orach Chayim 1:3.`, `Orach Chayim 1:3;` or `Orach Chayim 1:3:`. A full stop,
+a semicolon or a colon after the last number of a citation is taken into the
+address, the address is no longer numbers, and the citation is dropped. So a
+mekor at the end of a sentence in a note of the reader's is not a link (W19),
+and since #45 a mekor at the end of a sentence in a commentary is not put on
+the link that holds it.
+
+**Evidence.** `crates/girsa-app/src/citing.rs`, `word_positions`: a word ends
+at white space and nowhere else. Nine lines were given to `linkify` with a
+lexicon of one title. The three that ended the citation with `.`, `;` and `:`
+came back empty. The one that ended it with a comma came back with the comma
+inside the range.
+
+**How established.** Run, 2026-12-01, in a scratch test that was not kept.
+Only in Latin letters and digits. Not run: the same in the letters a sefer is
+printed in, where the last number is a letter with a geresh after it. Not
+measured: how often a mekor ends a sentence on a real shelf.
+
+**Why it was not fixed.** A dot or a colon after a daf's number is the amud,
+so the mark cannot be cut off wherever it is found, and which marks belong to
+the sentence is a change to what linkify accepts. `quoted::in_the_words`
+takes a trailing comma off the range and does nothing else about it.
+
+**Resolving test.** In `citing.rs`: a title and numbers followed by a full
+stop is one citation and its range ends before the stop; a daf written with a
+dot for its amud still reads as that amud; a citation followed by a semicolon
+reads.
+
+## F22 — A pin on a link the reader drew is recorded and never read
+
+**Claim.** Pinning a row the reader drew writes a `Pinned` record under the
+edge's name and succeeds. `Repairs::drawn` builds every drawn link with
+`Repaired::of(edge)`, whose `pinned` is `None`, and does not look for records
+under that name. The one path that puts a pin on a link, `Repairs::over`, is
+walked only for edges read out of a shard. So the pin never comes back: the
+row says nothing about words, and selecting the pinned words does not narrow
+the panel to it.
+
+**Evidence.** `crates/girsa-link/src/repair.rs`: the end of `drawn`, and the
+`Pinned` arm of `over`.
+
+**How established.** Read, 2026-11-30 and again 2026-12-01. Not run: no test
+draws a link and then pins it. Whether a verdict or a retype on a drawn link
+is lost the same way was not read.
+
+**Why it was not fixed.** It is in the repair layer, which the work it was
+found beside (#45) did not otherwise change.
+
+**Resolving test.** In `the_links_on_this_line.rs`: draw a link, pin it on
+words of the line, open the shelf again. The row's span is those words, and
+`touching_words` asked about other words drops it.

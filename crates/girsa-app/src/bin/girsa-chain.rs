@@ -244,14 +244,20 @@ impl<'a> Printer<'a> {
     /// as *earlier than the row above*. That argument won, and it is now in
     /// `girsa_app::Naming::dated`, which every surface can reach.
     fn said(&self, at: &Anchor) -> String {
-        Names::new(
+        // Where the place is now, and not the name the row has it under: see
+        // `Names::of_stored`.
+        let stood = Names::new(
             self.shelf,
             Some(self.timeline),
             Language::Hebrew,
             girsa_cite::CiteStyle::HebrewFull,
         )
-        .of(&at.from)
-        .dated()
+        .of_stored(&at.from);
+        if stood.gone {
+            format!("{}  [not in the sefer any more]", stood.naming.dated())
+        } else {
+            stood.naming.dated()
+        }
     }
 
     /// The first words of a segment, so a row can be recognised.

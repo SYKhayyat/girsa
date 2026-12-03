@@ -51,7 +51,8 @@ pub struct Hop {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent: Option<usize>,
     pub depth: usize,
-    /// The segment id, for opening it.
+    /// The segment id, for opening it: where the place is **now**, which is
+    /// not always the name the graph has it under. See [`Names::of_stored`].
     pub at: String,
     /// The whole anchor as text, which is what a run link needs when the hop is
     /// onto a span of words rather than a whole segment.
@@ -82,6 +83,10 @@ pub struct Hop {
     pub weakest: Option<&'static str>,
     /// Nothing was reached from this hop: it is the far end of a chain.
     pub end: bool,
+    /// The corpus deleted this place. The hop is still part of the chain, with
+    /// no address, and `at` is the name it had, which opens nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gone: bool,
 }
 
 /// What a walk would not follow, in numbers a reader can read.
@@ -169,6 +174,9 @@ pub struct Side {
     pub written: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub era: Option<String>,
+    /// The corpus deleted this place: no address, and `at` opens nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gone: bool,
 }
 
 /// The forks below a place, and what the walk refused.
@@ -183,14 +191,16 @@ pub struct Forked {
 }
 
 fn side(names: &Names<'_>, at: &Anchor) -> Side {
-    let named = names.of(&at.from);
+    let stood = names.of_stored(&at.from);
+    let named = stood.naming;
     Side {
-        at: at.from.to_string(),
+        at: named.id.to_string(),
         work: named.work,
         title: named.title,
         address: named.address,
         written: named.written,
         era: named.era,
+        gone: stood.gone,
     }
 }
 
@@ -239,11 +249,15 @@ fn hops(trace: &Trace, names: &Names<'_>) -> Vec<Hop> {
         .iter()
         .enumerate()
         .map(|(i, step)| {
-            let named = names.of(&step.at.from);
+            // The walk is in the names the rows were written with, which is
+            // right for a walk: the rows agree with each other. A reader is
+            // shown where each place is today.
+            let stood = names.of_stored(&step.at.from);
+            let named = stood.naming;
             Hop {
                 parent: step.parent,
                 depth: step.depth,
-                at: step.at.from.to_string(),
+                at: named.id.to_string(),
                 anchor: step.at.to_string(),
                 work: named.work,
                 title: named.title,
@@ -257,6 +271,7 @@ fn hops(trace: &Trace, names: &Names<'_>) -> Vec<Hop> {
                 transmission: trace.is_transmission(i),
                 weakest: trace.weakest(i).map(girsa_link::EdgeType::as_str),
                 end: ends.contains(&i),
+                gone: stood.gone,
             }
         })
         .collect()

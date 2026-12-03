@@ -111,6 +111,15 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   **F17, which wants a ruling:** a daf typed with its amud as a second
   numeral, the ordinary way, resolves to `2:2` and opens nothing; the schema
   could settle it, and it would change what a bare masechet name opens.
+  **F19, which wants measuring before it is changed:** a link import stopped
+  part of the way leaves the old graph's caches, still marked built, over
+  shards it has half rewritten. The shelf build says a links step did not
+  finish; the shelf itself does not.
+  **F20:** the tools archive a release ships has five of the six binaries a
+  shelf is built with; `girsa-companions` is not packed.
+  **F21:** a mekor that ends a sentence is not read: a full stop, a
+  semicolon or a colon after its last number is taken into the address.
+  **F22:** a pin on a link the reader drew is recorded and never read.
   (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F18
   an abbreviation typed with no gershayim at all was unresolved against
   Sefaria's own spellings; the box reads the bare letters as the name when
@@ -519,10 +528,131 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   drew cannot be rejected, only undrawn (read in `Repairs::drawn`, not run).
   **Not verified**: a real shelf, where one place can carry many claims and a
   claim can be a run of segments; the Tauri window.
+
+- [~] #21 hash-verified library updates: what is built is what makes an update
+  safe to stop, and nothing yet goes looking for one. The issue asks for three
+  things over a hash check: *delta, daily, offline*.
+  **The hash check** landed 30 November (`b5bdd4a`, `e452248`, `e58a061`): an
+  archive is unpacked only while it is the one whose sha256 was recorded when
+  it was downloaded, and an archive with no record, or a record with no
+  archive, is refused and not fetched over. Four mutation-table rows.
+  **An update that can be stopped** landed 1 December. Read first, and
+  `tools/build-a-shelf.mjs` had no update in it: a library was a folder with
+  something in it and a step was a file with a date in it, so with a newer
+  archive on the disk the run said *already unpacked*, said *already done*
+  five times and ended on *Done* over the shelf it had found. The same yes
+  was said of a third of a library left by an unpacking that stopped. Now the
+  archive is unpacked beside the library and renamed into its place when it is
+  whole, with a record of the archive it came from (`otzaria_latest.done`); a
+  tree with no record is unpacked again; an unpacking that fails leaves the
+  library that was there. Each step's marker names the library it was done
+  for, and a step done for another library runs again. Each step writes
+  `<step>.started` before it runs, so a run that stopped leaves a shelf that
+  the next run, and `--dry-run`, describes step by step: done for which
+  library, or begun and not finished. `--tools <folder>` runs binaries that
+  are already built, and refuses before the first step if one is missing.
+  `girsa-companions` was the one step that wrote its output in place, and
+  `Shelf` passes over a line of that table that will not parse, so a stop in
+  the write was a shelf with companions beside some seforim and none beside
+  the rest; it goes beside and renames now.
+  Held by `an_update_that_stopped_says_so_and_the_shelf_still_reads.rs`:
+  six tests over the real tool and one over the real `girsa-companions`, all
+  seven watched red first, and five
+  mutation-table rows, each broken by hand and seen red in the test that
+  names it. After a stop at each of the five steps the fixture shelf opens
+  with every segment it had.
+  Two more tests in that file hold the fetch, which the seven put on the disk
+  by hand: the tool's one request is answered from a checked-in file,
+  `crates/girsa-app/tests/stand-in/otzaria-release.response.json`. An archive
+  that arrives whole is on the disk byte for byte with a record of its length
+  and hash that the next run holds it to, and one that arrives a byte short
+  of its `content-length` leaves no archive, no record and no library. Each
+  was watched red with its guard broken by hand; neither has a mutation-table
+  row. What answers is not a server, so no connection, redirect or TLS is
+  under them, and nothing yet fetches a newer archive over an older one.
+  **Left, of the three**: *delta*, nothing compares a release with what is
+  here short of fetching all 1.28 GB of it, because the release publishes no
+  hash; *daily*, nothing runs on a schedule, and a newer archive is asked for
+  by removing the old one and its unpacked library by hand; *offline*, an
+  archive carried in by hand has no recorded hash and is refused, on purpose,
+  since taking the hash of whatever is there is the check this issue removed.
+  **Not verified**: the five steps in that file are stand-ins that only say
+  they ran, except `girsa-companions`, so what each real step leaves when it
+  is stopped inside its own writing is that step's to hold. The importer
+  writes every file beside and renames it. The link importer does not, and a
+  stop inside it leaves the old graph's caches over half-rewritten shards
+  with nothing on the shelf to say so: that is F19, open. A library given by
+  `--otzaria <path>` and OtzarLib's clone have no recorded hash, so a change
+  to either is still not seen. The window does not say a shelf is between
+  two libraries. Nothing was downloaded, so the path that brings a newer
+  archive to the disk was not run, and none of it has run on a real library
+  or on Windows.
+- [~] #45 the sources a commentary quotes, as live references. The issue is
+  five things: the quoted references of a unit kept as a property of it, the
+  linkifier promoted from the reader's own writing to the corpus, an index
+  from a source back to who quotes it, a reference that follows its source
+  when the source moves, and the reference riding in the Source Packet.
+  **The far end follows** landed 30 November (`dae88e9`, `463fb89`,
+  `e2fa2ab`): a row of the links panel names the place at its other end where
+  that place is now, after upstream folded it into its neighbour, cut it up
+  or put a se'if above it, and a place upstream deleted is listed under its
+  sefer alone, says so, and cannot be opened. `Shelf::moves` answers it
+  without opening the far sefer.
+  **The words of the line** landed 1 December. A mekor a commentary writes
+  in its own text was ink: the graph knew the same thing as one row among
+  forty, and nothing joined the two. `girsa_app::quoted::in_the_words` reads
+  the line by linkify's three rules, with its brackets opened, and keeps a
+  citation only where a link of the same line already lands inside the
+  address it spells; what it answers is that link, on those words. So the
+  rule that the corpus is never linkified by its words alone stands, and
+  `Line::of` and its test are untouched: a mekor no link stands behind stays
+  ink, and so does one whose only link the reader rejected. The words are
+  held against the name the link was written with and answered with where
+  the place is today. Pushed one down, it is followed, and the answer says it
+  `moved`, because the address in the words is another se'if's now. Deleted,
+  it is listed, says `gone`, and opens nothing. A citation of a whole siman
+  or daf lists every place held inside it and chooses none. MCP `links`
+  carries it as `quoted`, counted in the text `read` hands out, and says
+  `quoted_read: false` on a corpus with no lexicon.
+  **The chain follows as well.** Read as a sibling of the panel and found
+  not to: a hop printed the address its row was written with, so a chain ran
+  through `1:3` after `1:3` had become other words, and through the
+  neighbour of a deleted se'if. `Names::of_stored` names a place out of the
+  graph where it stands, and the chain panel's rows, `girsa-chain` and MCP
+  `trace`, `path` and `fork` read it. A hop onto a deleted place stays in the
+  chain with no address; in the window its button is disabled and it is not
+  asked for its words.
+  Held by `a_quoted_source_in_the_words_is_a_live_reference.rs`, fourteen
+  tests, and `a_mekor_in_the_words_is_told_with_where_it_leads.rs`, four;
+  nine mutation-table rows; and four checks in the window's chain test. Every
+  guard was broken by hand and seen red in the test that names it, and the
+  chain was watched printing the stale address before it was changed.
+  **Left, and why the box is not ticked**: the window does not draw a quoted
+  mekor in the text. `Line::of` draws a page with no links in hand, reading
+  a commentary's whole shard to draw one is a cost nobody has measured on a
+  real shelf, and a new window surface waits on the ruling about the window
+  like the others (item 8 of the ordered plan). The quoted references are
+  not a stored property of a unit: they are worked out from the line and its
+  links on each ask. The index from a source to who quotes it is
+  `inbound.jsonl`, as it was, and nothing was added to it. The packet field
+  is a Source Packet change, which is STOP AND ASK. A mekor that names two
+  seforim stays ink even where the line's links would settle which, and a
+  mekor at the end of a sentence is not read at all (F21). A pin on a link
+  the reader drew is still not read (F22). The walk of a chain past a moved
+  place runs in the names the rows were written with and was not changed;
+  the two sides of a fork go through the same function as a hop and have no
+  test of their own.
+  **Not verified**: none of it has met a real corpus, so how many of a
+  commentary's written mekoros a link stands behind is unmeasured, and so is
+  the cost of asking every far sefer of a long chain where its places are
+  now. The window's change was type-checked and its two decisions checked
+  under node; `eyes`, which would press the disabled button, was not run.
+  The issue itself was not read: its five items are from the notes of the
+  session that read it on 30 November.
 - [ ] Features with code in the tree and no entry here saying what landed or what is
-  left: #45 live quoted refs, #21 hash-verified updates. Not
-  started: #49 mitzvot registry, #50 lanes, #18 plugins, #20 magiah. (Those with an
-  entry of their own are not repeated on this line.)
+  left: none; every one of #47, #45 and #21 has an entry above. Not started: #49
+  mitzvot registry, #50 lanes, #18 plugins, #20 magiah. (Those with an entry of
+  their own are not repeated on this line.)
 - [x] #14 the words of a chain are one request: the chain panel sent a
   `link_words` request for each sefer its walk reached (already a list of
   places per sefer, never a request per hop); it sends one for the walk now,

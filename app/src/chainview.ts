@@ -49,11 +49,36 @@ const A_SHRUG = "references";
 export function byWork(hops: Hop[]): [string, string[]][] {
   const by = new Map<string, string[]>();
   for (const hop of hops) {
+    // A place the corpus deleted has no words to read (#45).
+    if (hop.gone) continue;
     const ats = by.get(hop.work) ?? [];
     ats.push(hop.at);
     by.set(hop.work, ats);
   }
   return [...by];
+}
+
+/**
+ * What a row says about where it leads: its address, or that the place is not
+ * in the sefer any more (#45).
+ *
+ * A deleted place has no address. The one its id still spells may belong to
+ * the se'if that moved up into the gap, so the shell sends none, and a row
+ * with a blank there would read as the whole sefer.
+ */
+export function whereSaid(place: { address: string; gone?: boolean }): string {
+  return place.gone ? say("concordanceNoneHere") : place.address;
+}
+
+/**
+ * A row's button, which a deleted place does not get to press: `at` is the
+ * name the place had, nothing answers to it, and the sefer would open wherever
+ * it was left. The links panel's rule (`linksview.ts`), kept here for a hop.
+ */
+function leadsTo(place: { title: string; address: string; gone?: boolean }, go: () => void): HTMLButtonElement {
+  const open = button(place.title, whereSaid(place), go);
+  open.disabled = place.gone === true;
+  return open;
 }
 
 export class ChainView {
@@ -249,7 +274,7 @@ export class ChainView {
     row.classList.toggle("is-transmission", hop.transmission);
     row.classList.toggle("is-shrug", hop.edge_type === A_SHRUG);
 
-    const open = button(hop.title, hop.address, () => {
+    const open = leadsTo(hop, () => {
       void this.goTo?.(hop.work, hop.at);
     });
     open.classList.add("chain-where");
@@ -360,7 +385,7 @@ export class ChainView {
   private sideRow(side: Side | Seen): HTMLElement {
     const row = document.createElement("div");
     row.className = "chain-side";
-    const open = button(side.title, side.address, () => {
+    const open = leadsTo(side, () => {
       void this.goTo?.(side.work, side.at);
     });
     open.classList.add("chain-where");

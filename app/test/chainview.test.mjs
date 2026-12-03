@@ -14,7 +14,8 @@
 // `tools/eyes.mjs`.
 
 import { check } from "./harness.mjs";
-import { byWork } from "../.tmp-test/chainview.mjs";
+import { byWork, whereSaid } from "../.tmp-test/chainview.mjs";
+import { say } from "../.tmp-test/say.mjs";
 
 /** A hop, with only the fields the grouping reads. */
 const hop = (work, at, depth = 0) => ({ work, at, depth });
@@ -59,4 +60,18 @@ export function run() {
   // gets the words.
   const twice = byWork([hop("bavli/berakhot", "5"), hop("bavli/berakhot", "5", 2)]);
   check("a place reached twice is asked for twice, in one request", twice, [["bavli/berakhot", ["5", "5"]]]);
+
+  // --- a hop onto a place the corpus deleted (#45) ---------------------------
+  //
+  // The hop is still part of the chain. It has no address, because the one its
+  // id spells may be the next se'if's now, and there are no words to ask for.
+  const gone = { ...hop("bavli/berakhot", "7"), address: "", gone: true };
+  check(
+    "a deleted place is not asked for its words",
+    byWork([hop("bavli/berakhot", "5"), gone]),
+    [["bavli/berakhot", ["5"]]],
+  );
+  check("a chain of deleted places asks nothing", byWork([gone]), []);
+  check("a row says the address of the place it leads to", whereSaid({ address: "2a:5" }), "2a:5");
+  check("a row onto a deleted place says the place is not in the sefer", whereSaid(gone), say("concordanceNoneHere"));
 }

@@ -76,8 +76,12 @@ is obviously not built, so the first failure ends the run — and `girsa-link-ty
 in particular fails *usefully silently*: skip it and every daf simply has no
 mefarshim, which reads exactly like a sefer nobody wrote on.
 
-**Run it again.** Every step checks whether its output is already there and
-skips it, so a re-run resumes rather than restarting. A download that was
+**Run it again.** Every step checks whether it is done for the library that is
+there and skips itself if so, so a re-run resumes rather than restarting. A step
+that stopped is written down (`corpus/.shelf-build/<step>.started`), and the
+next run says which one it was before it runs it again. The library is unpacked
+beside its place and renamed into it when it is whole, so a half-unpacked one
+is never taken for a library. A download that was
 interrupted resumes too — `girsa-fetch` is resumable by design, and the zip
 arrives as `otzaria_latest.zip.part` and takes its own name only once its hash
 is recorded, so a half-arrived one is simply fetched over. The zip is only
@@ -93,6 +97,9 @@ Common stops, in the order you will meet them:
 | `… has no recorded hash to be held to` | there is an `otzaria_latest.zip` and nothing that says what it was when it was verified: no `otzaria_latest.zip.done` beside it at all, or one with no sha256 in it — written by a run from before hashes were kept, which recorded only a length, or edited since. The `expected:` line says which. A length is not a check of content, so the archive is not unpacked, and it is not deleted either: it may be one you put there. Delete the zip (and its `.done`, if there is one) and run again; the fresh download records its hash |
 | `… has disappeared` | `otzaria_latest.zip.done` records an archive, by its sha256, and the archive is not there. Nothing is fetched in its place, because the next download need not be the same library and would be recorded as though it were. Put the archive back, or delete the `.done` to say a new one is wanted |
 | `could not unpack …` | no `tar`, `unzip` or PowerShell that reads a zip. Unpack by hand, then `--otzaria <path>` |
+| `... has no record of the archive it was unpacked from` | there is an unpacked `otzaria_latest` with no `otzaria_latest.done` beside it and no archive to unpack again: a library from before the record was kept, or one unpacked by hand. Nothing says it is whole. Pass `--otzaria <that folder>` to use it as it stands, or delete it and run again to fetch the library afresh |
+| `This shelf is between two libraries` | not a stop. A run for a newer library began and has not reached the end, or the library was changed since the shelf was built. The lines under it say, step by step, which library each step was done for and which one began and did not finish; run to the end and they agree |
+| `<folder> does not hold girsa-...` | `--tools` was given a folder with a binary missing. Nothing was started. `--tools` never compiles; leave it off to build from source |
 | `no library` | pass `--otzaria <path>` or `--download-otzaria`; see [`the-libraries.md`](the-libraries.md) |
 | `<path> has no אוצריא/ in it` | you pointed at the folder above or below the library. It is the one holding `אוצריא/` |
 | a `girsa-*` step exited non-zero | its own output says why, above the summary line. The sections below cover each |
