@@ -186,7 +186,7 @@ impl Buffer {
         };
         let mut found: Vec<(std::time::SystemTime, String)> = Vec::new();
         for entry in entries {
-            let entry = entry.map_err(&unlisted)?;
+            let entry = entry.map_err(unlisted)?;
             let path = entry.path();
             if path.extension().is_none_or(|e| e != EXTENSION) {
                 continue;
