@@ -650,9 +650,10 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   The issue itself was not read: its five items are from the notes of the
   session that read it on 30 November.
 - [ ] Features with code in the tree and no entry here saying what landed or what is
-  left: none; every one of #47, #45 and #21 has an entry above. Not started: #49
-  mitzvot registry, #50 lanes, #18 plugins, #20 magiah. (Those with an entry of
-  their own are not repeated on this line.)
+  left: none; the three that had code standing before this merge each have an
+  entry of their own above. Not started: #49 mitzvot registry, #50 lanes, #18
+  plugins, #20 magiah. (Those with an entry of their own are not repeated on
+  this line.)
 - [x] #14 the words of a chain are one request: the chain panel sent a
   `link_words` request for each sefer its walk reached (already a list of
   places per sefer, never a request per hop); it sends one for the walk now,
