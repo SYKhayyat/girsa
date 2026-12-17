@@ -161,6 +161,40 @@ const GATE = [
     say: "mutation self-test",
     run: ["node", "tools/mutation.mjs", "--self-test"],
   },
+  // spec.md §14, measured instead of argued: which crates can open a socket and
+  // which sentence sanctions each one, every Rust and TypeScript site that
+  // reaches for the network, the window's `connect-src`, and every binary
+  // started under `strace` with no `connect()` to another host.
+  //
+  // The runtime half is why this is a step and not a hand-run tool. Offline is
+  // a promise about the program as it is installed, and nothing in this
+  // repository measured it before: `newer.rs` argues at length that it is a
+  // button and not a background check, and the argument is right, but an
+  // argument is not a guard. Its own self-test runs beside it, for the same
+  // reason the command check's does.
+  { lane: "window", at: ".", say: "offline", run: ["node", "tools/offline.mjs"] },
+  {
+    lane: "window",
+    at: ".",
+    say: "offline self-test",
+    run: ["node", "tools/offline.mjs", "--self-test"],
+  },
+  // The tree's shape: every crate reached from a binary, and every binary either
+  // named by a page or declared as deliberately not a tool. The other direction
+  // is a Rust test (`the_documentation_names_things_that_exist`); this is the
+  // one nobody wrote down, where a binary is *added* and no page mentions it.
+  { lane: "window", at: ".", say: "shape", run: ["node", "tools/shape.mjs"] },
+  { lane: "window", at: ".", say: "shape self-test", run: ["node", "tools/shape.mjs", "--self-test"] },
+  // What ships against what the notices say ships. `vite build` bundles every
+  // dependency in `app/package.json` into every installer, and until this step
+  // nothing compared that list with THIRD-PARTY-NOTICES.md in either direction.
+  { lane: "window", at: ".", say: "notices", run: ["node", "tools/notices.mjs"] },
+  {
+    lane: "window",
+    at: ".",
+    say: "notices self-test",
+    run: ["node", "tools/notices.mjs", "--self-test"],
+  },
   // The number BUILDER.md W3 promises, measured rather than remembered (#73).
   //
   // It needs `corpus/`, which is generated and gitignored, so on a machine

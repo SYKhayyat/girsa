@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "next_id": 2,
+  "tasks": [
+    {
+      "id": 1,
+      "title": "drive the four read-only shell commands through a mock app (State::from_opened extraction)",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "app/src-tauri/src/state.rs",
+        "line": 21
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-17T11:52:28.218260225Z",
+      "updated": "2026-12-17T15:57:16.822167593Z"
+    }
+  ]
+}

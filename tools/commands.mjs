@@ -45,6 +45,27 @@
 // the value comes from TypeScript's own types and from `girsa_app`'s serde types,
 // which are tested in `girsa_app`.
 //
+// # The fence behind each command, which is a different question
+//
+// The three lists above say every command is *reachable*. They say nothing about
+// whether anything would notice one breaking: at the time of writing 104 of the
+// 145 commands are named in no test at all, so a handler that returns the wrong
+// shelf, drops an argument or panics on an empty sefer is caught by a person
+// clicking, and by nothing else (#82).
+//
+// That cannot be fixed here — a fence behind a command is a test per command, and
+// writing them is work, not instrumentation. What can be done is a **ratchet**:
+// `tools/commands-manifest.json` carries the exact list of commands that have no
+// test behind them, and this check keeps the two in step in both directions. A
+// command added tomorrow is red until somebody either writes a test or writes it
+// into the register on purpose; a command that gains a test is red until its row
+// comes out. The debt can only shrink, and it cannot shrink silently.
+//
+// Names are searched as whole words over every Rust file under `crates/` that is
+// a test (a path with `/tests/`, or a `#[test]`/`#[tokio::test]` inside), plus
+// every `app/test/*.test.mjs`. Whole word because `scan` must not be satisfied
+// by `scan_mark`.
+//
 // # The self-test
 //
 // A check whose failure has never been observed is a check nobody knows works.
@@ -433,6 +454,203 @@ function drift({ declared, registered, called, devCased }) {
   return problems;
 }
 
+/** Every file a command could be fenced in. */
+async function testFiles() {
+  const found = [];
+  const walk = async (dir) => {
+    let entries;
+    try {
+      entries = await readdir(path.join(ROOT, dir), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules" || entry.name === "target") continue;
+        await walk(rel);
+      } else if (entry.name.endsWith(".rs") || entry.name.endsWith(".test.mjs")) {
+        found.push(rel);
+      }
+    }
+  };
+  await walk("crates");
+  await walk("app/test");
+  // And the shell's own crate: `app/src-tauri/src/adapter_tests.rs` drives the
+  // commands through the state a window holds, which is the adapter half of the
+  // contract. It is a `.rs` file with `#[test]` inside, so the same filter keeps
+  // it, and a command it drives leaves the debt register on the next run.
+  await walk("app/src-tauri/src");
+  const kept = [];
+  for (const rel of found.sort()) {
+    const text = await readFile(path.join(ROOT, rel), "utf8");
+    const isTest =
+      rel.includes("/tests/") ||
+      rel.endsWith(".test.mjs") ||
+      text.includes("#[test]") ||
+      text.includes("#[tokio::test]");
+    if (isTest) kept.push({ rel, text });
+  }
+  return kept;
+}
+
+/** The commands no test names, computed from the tree. */
+function unfencedIn(declared, tests) {
+  const names = [...new Set(declared)];
+  return names.filter((name) => {
+    const word = new RegExp(`\\b${name}\\b`);
+    return !tests.some(({ text }) => word.test(text));
+  });
+}
+
+/**
+ * The debt register against the tree, in both directions.
+ *
+ * One direction alone rots: a check that only asked *"is every unfenced command
+ * in the register"* would let a row for a command that has a test now sit there
+ * for years, claiming debt that has been paid, and the count would never fall.
+ */
+function debtDrift(declared, tests, register) {
+  const problems = [];
+  const declaredSet = new Set(declared);
+  const listed = new Set(register);
+  const loose = new Set(unfencedIn(declared, tests));
+  for (const name of loose) {
+    if (!listed.has(name)) {
+      problems.push(
+        `${name}: no test names it, and it is not in tools/commands-manifest.json — ` +
+          `a command with no fence behind it is how a broken button ships`,
+      );
+    }
+  }
+  for (const name of listed) {
+    if (!declaredSet.has(name)) {
+      problems.push(
+        `${name}: the debt register names a command that does not exist any more — the row has rotted`,
+      );
+    } else if (!loose.has(name)) {
+      problems.push(
+        `${name}: a test names it now, so the debt is paid — take the row out of ` +
+          `tools/commands-manifest.json and let the register shrink`,
+      );
+    }
+  }
+  return problems;
+}
+
+/** The register, read from disk. */
+async function register() {
+  const manifest = JSON.parse(
+    await readFile(path.join(ROOT, "tools/commands-manifest.json"), "utf8"),
+  );
+  return manifest;
+}
+
+// ---------------------------------------------------------------------------
+// The adapter half: does the shell decide anything, and is what it forwards
+// named in a test?
+// ---------------------------------------------------------------------------
+
+/**
+ * Each command's body, by name.
+ *
+ * `lib.rs` says *"Everything here is adapter: it holds the open seforim, forwards
+ * a question to `girsa_app`, and hands back JSON. Nothing is decided in this
+ * crate"* — because none of it can be tested in a webview and all of it can be
+ * tested one directory up. That claim is the whole argument for the 145
+ * commands being whitelisted by shape rather than driven by tests, so it is
+ * measured rather than believed: a body that names no `girsa_*` function is a
+ * body that kept a decision.
+ */
+function bodiesIn(shell) {
+  const bodies = new Map();
+  const declarations =
+    /#\[tauri::command[^\]]*\]\s*(?:pub(?:\s*\([^)]*\))?\s+)?(?:async\s+)?fn\s+([a-z0-9_]+)/g;
+  for (const m of shell.matchAll(declarations)) {
+    const open = shell.indexOf("{", m.index + m[0].length);
+    if (open < 0) continue;
+    let depth = 0;
+    for (let at = open; at < shell.length; at++) {
+      if (shell[at] === "{") depth++;
+      else if (shell[at] === "}") {
+        depth--;
+        if (depth === 0) {
+          bodies.set(m[1], shell.slice(open, at + 1));
+          break;
+        }
+      }
+    }
+  }
+  return bodies;
+}
+
+/** What a body forwards to, as `girsa_*::path` names. */
+function forwardedBy(body) {
+  return [...new Set([...body.matchAll(/\bgirsa_[a-z_]+::[A-Za-z0-9_:]+/g)].map((m) => m[0]))].sort();
+}
+
+/**
+ * The adapter rules, in both directions.
+ *
+ * - a command that forwards to nothing is deciding something in the shell, and
+ *   unless it is declared plumbing (`copy`, a print sheet, a window event) it is
+ *   red;
+ * - a plumbing row whose command forwards now is red, so the register shrinks;
+ * - a forwarded function that no test names is red unless it is in `unwatched`,
+ *   because that is exactly the case where the shell and the crate are both
+ *   unwatched;
+ * - an `unwatched` row whose function has gained a test is red.
+ */
+function adapterDrift(shell, tests, manifest) {
+  const problems = [];
+  const declared = declaredIn(shell);
+  const bodies = bodiesIn(shell);
+  const plumbing = new Set(manifest.plumbing ?? []);
+  const unwatched = new Set(manifest.unwatched ?? []);
+  const forwarded = new Map();
+  for (const name of new Set(declared)) {
+    const body = bodies.get(name);
+    if (body === undefined) {
+      problems.push(`${name}: declared and not parsed — the body could not be read`);
+      continue;
+    }
+    const calls = forwardedBy(body);
+    if (calls.length === 0 && !plumbing.has(name)) {
+      problems.push(
+        `${name}: forwards to no girsa_* function, so it decides something in the shell — ` +
+          `register it as plumbing in tools/commands-manifest.json or move the decision down`,
+      );
+    }
+    if (calls.length > 0 && plumbing.has(name)) {
+      problems.push(
+        `${name}: is registered as plumbing and forwards to ${calls[0]} — take the row out`,
+      );
+    }
+    for (const call of calls) {
+      if (!forwarded.has(call)) forwarded.set(call, []);
+      forwarded.get(call).push(name);
+    }
+  }
+  for (const [call, callers] of forwarded) {
+    const leaf = call.split("::").pop();
+    const named = tests.some(({ text }) => new RegExp(`\\b${leaf}\\b`).test(text));
+    if (!named && !unwatched.has(call)) {
+      problems.push(
+        `${call}: ${callers.length} command(s) forward to it (${callers.join(", ")}) and no test ` +
+          `names it — the one case where the shell and the crate are both unwatched`,
+      );
+    } else if (named && unwatched.has(call)) {
+      problems.push(`${call}: a test names it now — take the row out of the register`);
+    }
+  }
+  for (const call of unwatched) {
+    if (!forwarded.has(call)) {
+      problems.push(`${call}: the register names a function no command forwards to any more`);
+    }
+  }
+  return { problems, forwarded, plumbing, plumbingCount: [...plumbing].length };
+}
+
 /** The names, then the argument names — one report, one exit code. */
 function everything(shell, window, declaredText = shell) {
   return [
@@ -457,7 +675,13 @@ function say(s, shapes) {
       row("called", s.called) +
       row("dev cases", s.devCased) +
       `  ${"arg shapes".padEnd(11)} ${String(shapes.seen).padStart(4)}  ${WINDOW}, ${SHELL_DIR}/**/*.rs` +
-      `${shapes.unread ? ` (${shapes.unread} unreadable)` : ""}\n`,
+      `${shapes.unread ? ` (${shapes.unread} unreadable)` : ""}\n` +
+      `  ${"no test".padEnd(11)} ${String(shapes.unfenced).padStart(4)}  ` +
+      `tools/commands-manifest.json — commands no test names\n` +
+      `  ${"plumbing".padEnd(11)} ${String(shapes.plumbing).padStart(4)}  ` +
+      `commands that forward to nothing, declared as window work\n` +
+      `  ${"forwards".padEnd(11)} ${String(shapes.forwarded).padStart(4)}  ` +
+      `distinct girsa_* functions the shell hands its questions to\n`,
   );
 }
 
@@ -487,7 +711,10 @@ async function where(name) {
 
 /** Break each list in turn and demand the check report it. */
 async function selfTest(shell, window) {
-  const clean = everything(shell, window);
+  const clean = [
+    ...everything(shell, window),
+    ...adapterDrift(shell, await testFiles(), await register()).problems,
+  ];
   // Each case names a real command and breaks one list in one direction, so a
   // failure here is the check being wrong about the tree it is standing in.
   const cases = [
@@ -550,6 +777,90 @@ async function selfTest(shell, window) {
       "!ghost_optional: the shell needs",
     ],
   ];
+  // The debt register, which is a different rule over different inputs and so is
+  // broken on its own faked tree rather than through `everything`.
+  const debtCases = [
+    [
+      "a command with no test behind it that nobody registered",
+      ["scan", "note_edit"],
+      [{ rel: "crates/x/tests/a_test.rs", text: "fn scan_the_shelf() {}" }],
+      [],
+      "note_edit: no test names it",
+    ],
+    [
+      "a register row for a command that is gone",
+      ["scan"],
+      [{ rel: "crates/x/tests/a_test.rs", text: "scan()" }],
+      ["gone"],
+      "gone: the debt register names a command",
+    ],
+    [
+      "a register row whose debt has been paid",
+      ["scan"],
+      [{ rel: "crates/x/tests/a_test.rs", text: "scan()" }],
+      ["scan"],
+      "scan: a test names it now",
+    ],
+    // The other direction of the same mistake: a name that is only *part* of a
+    // longer identifier is not a fence. `scan` must not be satisfied by
+    // `scan_the_shelf`, or a rename quietly pays a debt nobody paid.
+    [
+      "a longer name that merely contains it is not a fence",
+      ["scan"],
+      [{ rel: "crates/x/tests/a_test.rs", text: "fn scan_the_shelf() {}" }],
+      [],
+      "scan: no test names it",
+    ],
+    [
+      "a tree whose debt register is exactly right",
+      ["scan"],
+      [{ rel: "crates/x/tests/a_test.rs", text: "scan()" }],
+      [],
+      "!",
+    ],
+  ];
+
+  // The adapter half, which reads the shell's *bodies* rather than its lists.
+  const shellWith = (declaration, body) =>
+    `#[tauri::command]\nfn ${declaration}() -> Result<(), String> ${body}\n`;
+  const adapterCases = [
+    [
+      "a command that decides something in the shell",
+      shellWith("ghost", "{ let at = 1 + 1; Ok(()) }"),
+      [],
+      { plumbing: [], unwatched: [] },
+      "ghost: forwards to no girsa_* function",
+    ],
+    [
+      "a command that forwards, which is what the shell is for",
+      shellWith("ghost", "{ girsa_app::shelf::answer(); Ok(()) }"),
+      [{ rel: "crates/x/tests/a_test.rs", text: "fn answer() {}" }],
+      { plumbing: [], unwatched: [] },
+      "!",
+    ],
+    [
+      "a plumbing row whose command forwards now",
+      shellWith("ghost", "{ girsa_app::shelf::answer(); Ok(()) }"),
+      [{ rel: "crates/x/tests/a_test.rs", text: "fn answer() {}" }],
+      { plumbing: ["ghost"], unwatched: [] },
+      "ghost: is registered as plumbing and forwards to",
+    ],
+    [
+      "a forwarded function no test names",
+      shellWith("ghost", "{ girsa_app::shelf::answer(); Ok(()) }"),
+      [{ rel: "crates/x/tests/a_test.rs", text: "fn something_else() {}" }],
+      { plumbing: [], unwatched: [] },
+      "girsa_app::shelf::answer: 1 command(s) forward to it",
+    ],
+    [
+      "an unwatched row whose function has a test now",
+      shellWith("ghost", "{ girsa_app::shelf::answer(); Ok(()) }"),
+      [{ rel: "crates/x/tests/a_test.rs", text: "fn answer() {}" }],
+      { plumbing: [], unwatched: ["girsa_app::shelf::answer"] },
+      "girsa_app::shelf::answer: a test names it now",
+    ],
+  ];
+
   let escaped = 0;
   for (const [what, rs, ts, expected] of cases) {
     const got = everything(rs, ts);
@@ -563,8 +874,33 @@ async function selfTest(shell, window) {
       }\n`,
     );
   }
+  for (const [what, one, tests, register, expected] of adapterCases) {
+    const got = adapterDrift(one, tests, register).problems;
+    const caught = expected.startsWith("!")
+      ? !got.some((line) => line.startsWith(expected.slice(1)))
+      : got.some((line) => line.startsWith(expected));
+    if (!caught) escaped++;
+    process.stdout.write(
+      `${caught ? "caught " : "ESCAPED"}  ${what}\n   wanted: ${expected}\n   got:    ${
+        got.length ? got.join(" | ") : "(nothing)"
+      }\n`,
+    );
+  }
+  for (const [what, declared, tests, listed, expected] of debtCases) {
+    const got = debtDrift(declared, tests, listed);
+    const caught = expected.startsWith("!")
+      ? !got.some((line) => line.startsWith(expected.slice(1)))
+      : got.some((line) => line.startsWith(expected));
+    if (!caught) escaped++;
+    process.stdout.write(
+      `${caught ? "caught " : "ESCAPED"}  ${what}\n   wanted: ${expected}\n   got:    ${
+        got.length ? got.join(" | ") : "(nothing)"
+      }\n`,
+    );
+  }
+  const all = cases.length + debtCases.length + adapterCases.length;
   process.stdout.write(
-    `\nself-test: ${cases.length - escaped}/${cases.length} caught; the unbroken tree reports ${
+    `\nself-test: ${all - escaped}/${all} caught; the unbroken tree reports ${
       clean.length ? `${clean.length} problem(s)` : "no drift"
     }\n`,
   );
@@ -581,6 +917,52 @@ if (process.argv.includes("--self-test")) {
   process.exit((await selfTest(shell, window)) ? 0 : 1);
 }
 
+// The register, printed rather than written: the tool owns the rule, the file is
+// the decision, and a check that can rewrite its own baseline is a check that
+// can be silenced by a command line rather than by a test.
+if (process.argv.includes("--register")) {
+  const tests = await testFiles();
+  const declared = surface(shell, window).declared;
+  const unfenced = unfencedIn(declared, tests);
+  const bodies = bodiesIn(shell);
+  const plumbing = [...new Set(declared)]
+    .filter((name) => forwardedBy(bodies.get(name) ?? "").length === 0)
+    .sort();
+  const forwarded = new Map();
+  for (const name of new Set(declared)) {
+    for (const call of forwardedBy(bodies.get(name) ?? "")) {
+      if (!forwarded.has(call)) forwarded.set(call, []);
+      forwarded.get(call).push(name);
+    }
+  }
+  const unwatched = [...forwarded.keys()]
+    .filter(
+      (call) =>
+        !tests.some(({ text }) =>
+          new RegExp(`\\b${call.split("::").pop()}\\b`).test(text),
+        ),
+    )
+    .sort();
+  process.stdout.write(
+    `${JSON.stringify(
+      {
+        $why:
+          "Three registers, kept in step with the tree by `node tools/commands.mjs`. " +
+          "`unfenced`: commands no test names (#82). `plumbing`: commands that forward to no " +
+          "girsa_* function because they are window work — clipboard, a print sheet, an event. " +
+          "`unwatched`: girsa_* functions the shell forwards to that no test names. Every one of " +
+          "the three is checked in both directions, so a row leaves when its debt is paid.",
+        unfenced,
+        plumbing,
+        unwatched,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  process.exit(0);
+}
+
 const at = process.argv.indexOf("--where");
 if (at >= 0) {
   if (!process.argv[at + 1]) throw new Error("--where needs a command name");
@@ -588,8 +970,16 @@ if (at >= 0) {
 }
 
 const s = surface(shell, window);
-const problems = everything(shell, window);
-say(s, shapesSeen(paramsIn(shell), argsIn(window)));
+const tests = await testFiles();
+const manifest = await register();
+const debt = debtDrift(s.declared, tests, manifest.unfenced ?? []);
+const adapter = adapterDrift(shell, tests, manifest);
+const problems = [...everything(shell, window), ...debt, ...adapter.problems];
+const shapes = shapesSeen(paramsIn(shell), argsIn(window));
+shapes.unfenced = unfencedIn(s.declared, tests).length;
+shapes.plumbing = adapter.plumbingCount;
+shapes.forwarded = adapter.forwarded.size;
+say(s, shapes);
 if (problems.length === 0) process.exit(0);
 
 process.stdout.write(`\n${problems.length} disagreement(s):\n`);

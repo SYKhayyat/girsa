@@ -54,9 +54,13 @@
         "crates/girsa-search/tests/the_other_three_modes.rs",
         "crates/girsa-search/tests/what_tesseract_got_wrong_is_in_the_queue.rs",
         "crates/girsa-search/tests/what_you_typed_is_what_was_searched_for.rs",
-        "crates/girsa-search/tests/where_is_this_from.rs"
+        "crates/girsa-search/tests/where_is_this_from.rs",
+        "crates/girsa-search/tests/every_mode_agrees_with_a_scan_of_the_same_words.rs",
+        "crates/girsa-search/tests/every_daf_in_the_corpus_is_reached_by_the_citation_that_names_it.rs",
+        "crates/girsa-search/tests/every_seif_in_the_corpus_is_reached_by_the_citation_that_names_it.rs",
+        "crates/girsa-search/tests/the_score_of_a_row_is_the_arithmetic_it_claims.rs"
       ],
-      "note": "scoring and facets were 'read for shape only' by the 23-Aug audit; the per-gap proximity contract is new in this pass"
+      "note": "scoring and facets were 'read for shape only' by the 23-Aug audit; the per-gap proximity contract is new in this pass; and every mode is compared against an independent scan of the same words, so a missing or an extra row is a failure rather than an opinion; and a page is checked to be a slice of the whole answer at every page size, which is what the window scrolls"
     },
     {
       "name": "girsa-link",
@@ -65,9 +69,10 @@
         "crates/girsa-link/tests/how_it_became_halacha.rs",
         "crates/girsa-link/tests/known_good_lookup.rs",
         "crates/girsa-link/tests/the_data_is_wrong_and_you_can_say_so.rs",
-        "crates/girsa-link/tests/the_meforshim_are_on_the_daf.rs"
+        "crates/girsa-link/tests/the_meforshim_are_on_the_daf.rs",
+        "crates/girsa-link/tests/every_reference_named_before_an_edit_still_names_its_words.rs"
       ],
-      "note": "the repair layer the audit said was 'sampled, not swept' is pinned here, including attribution after a restart"
+      "note": "the repair layer the audit said was 'sampled, not swept' is pinned here, including attribution after a restart; and the reference promise is a property over a generated population of every stored reference, asserted after each upstream edit kind"
     },
     {
       "name": "girsa-fix",
@@ -110,9 +115,10 @@
         "crates/girsa-lane/src/lane.rs",
         "crates/girsa-lane/src/model.rs",
         "crates/girsa-lane/src/signature.rs",
-        "crates/girsa-lane/src/vectors.rs"
+        "crates/girsa-lane/src/vectors.rs",
+        "crates/girsa-lane/tests/every_neighbour_is_the_one_a_cosine_says_is_nearest.rs"
       ],
-      "note": "the vectors themselves, which the audit said nothing was checked about"
+      "note": "the vectors themselves, which the audit said nothing was checked about; and the ranking is now compared with a dot product recomputed in the test, which the crate had never done"
     },
     {
       "name": "girsa-app",
@@ -126,9 +132,10 @@
       "name": "girsa-export",
       "what": "fixed seforim out to text and word files",
       "tests": [
-        "crates/girsa-export/tests/a_fixed_sefer_comes_out.rs"
+        "crates/girsa-export/tests/a_fixed_sefer_comes_out.rs",
+        "crates/girsa-export/tests/every_format_the_importer_reads_carries_every_shape.rs"
       ],
-      "note": "the word-file round-trip is the interop half"
+      "note": "the word-file round-trip is the interop half, and it is now every format the importer reads against every shape of sefer rather than one fixture"
     },
     {
       "name": "girsa-nearby",
@@ -143,7 +150,8 @@
       "name": "girsa-desk",
       "what": "the desk: sessions, refreshing, citing, documents",
       "tests": [
-        "crates/girsa-desk/src"
+        "crates/girsa-desk/src",
+        "crates/girsa-desk/tests/the_desk_remembers_what_it_was_told.rs"
       ],
       "note": "unit-tested inside the crate; no integration file"
     },
@@ -1247,6 +1255,123 @@
       },
       "crate": "girsa-mcp",
       "why": "#45: with no `lexicon.tsv` nothing can read a title, and the list of mekoros is empty for every line of the shelf. An empty list is also the true answer for a line that cites nothing, and a program cannot tell the two apart unless it is told."
+    },
+    {
+      "name": "A stored reference still reaches the words it named after an upstream edit",
+      "source": "crates/girsa-corpus/src/import/continuity.rs",
+      "find": "    let old_once = once_by_text(previous.iter().map(|p| p.text.as_str()));",
+      "replace": "    let old_once: HashMap<String, usize> = HashMap::new(); // mutation: names are never matched on their text",
+      "test": {
+        "file": "crates/girsa-link/tests/every_reference_named_before_an_edit_still_names_its_words.rs",
+        "fn": "each_edit_kind_on_its_own_leaves_every_reference_reaching_its_words",
+        "keyword": "references"
+      },
+      "crate": "girsa-corpus",
+      "why": "spec.md §3 and the README's first line: what is stored is the reference. The matching that keeps a name across a re-import is by text; a mutation that matches nothing must cost every reference its words, and the test must say which reference broke."
+    },
+    {
+      "name": "A phrase is adjacent and a pattern is a whole term, against a scan of the same words",
+      "source": "crates/girsa-search/src/index.rs",
+      "find": "            Together::Phrase => self.exactly(\n                wide.matching,\n                &positions.iter().collect::<Vec<_>>(),\n                0,",
+      "replace": "            Together::Phrase => self.exactly(\n                wide.matching,\n                &positions.iter().collect::<Vec<_>>(),\n                1,",
+      "test": {
+        "file": "crates/girsa-search/tests/every_mode_agrees_with_a_scan_of_the_same_words.rs",
+        "fn": "a_phrase_is_found_where_it_is_adjacent_and_nowhere_it_is_merely_present",
+        "keyword": "Phrase"
+      },
+      "crate": "girsa-search",
+      "why": "The modes are checked against a scan written in the test file rather than against another expectation: a phrase one word apart is a proximity search wearing the phrase chip, and an oracle over the same words sees it."
+    },
+    {
+      "name": "Every format the importer reads carries every shape of sefer and gives its words back",
+      "source": "crates/girsa-export/src/lib.rs",
+      "find": "        document.push_str(&paragraph(&line.words, line.heading, false));",
+      "replace": "        document.push_str(&paragraph(&line.words, false, false));",
+      "test": {
+        "file": "crates/girsa-export/tests/every_format_the_importer_reads_carries_every_shape.rs",
+        "fn": "every_format_the_importer_reads_carries_every_shape_and_gives_back_its_words",
+        "keyword": "docx"
+      },
+      "crate": "girsa-export",
+      "why": "The formats are computed from `Format::named` over the importer's own `ACCEPTS`, so the population is the intersection of two tables rather than a list; a heading written as ordinary text is invisible to a fixture that only reads words back, and plain to a fence that reads structure."
+    },
+    {
+      "name": "A page is a slice of the whole answer and no boundary repeats or drops a row",
+      "source": "crates/girsa-search/src/index.rs",
+      "find": "                        .and_offset(paging.from)",
+      "replace": "                        .and_offset(paging.from.saturating_sub(1))",
+      "test": {
+        "file": "crates/girsa-search/tests/every_mode_agrees_with_a_scan_of_the_same_words.rs",
+        "fn": "the_rows_come_back_ranked_and_no_page_repeats_or_drops_one",
+        "keyword": "page"
+      },
+      "crate": "girsa-search",
+      "why": "Every page size down to one row visits every boundary the window can land on; an offset that is off by one only at `from > 0` is invisible to a first-page test and plain here. The tie order that is still unstable is asserted separately, with a test that goes red when it is fixed."
+    },
+    {
+      "name": "Every daf in the corpus is reached by the citation that names it",
+      "source": "crates/girsa-search/src/citation.rs",
+      "find": "                        Some(run) => places.push(Place { reference, run }),",
+      "replace": "                        Some(_run) => {}",
+      "test": {
+        "file": "crates/girsa-search/tests/every_daf_in_the_corpus_is_reached_by_the_citation_that_names_it.rs",
+        "fn": "every_daf_in_the_corpus_is_reached_by_the_citation_that_names_it",
+        "keyword": "daf"
+      },
+      "crate": "girsa-search",
+      "why": "The citation half of the mode had only cases somebody typed. Here the daf is spelled from the corpus by `girsa_ref::daf::to_hebrew` and the expected place is read off the generated segments, so a daf the resolver cannot reach is a failure rather than a case nobody wrote — and a landing that silently stops offering a place is red for every daf in one run."
+    },
+    {
+      "name": "Every se'if in the corpus is reached by the citation that names it, two levels and all",
+      "source": "crates/girsa-corpus/src/index.rs",
+      "find": "        let (first, first_last) = work.at(reference.from())?;",
+      "replace": "        let only_first = girsa_ref::Address::new(\n            reference.from().levels().iter().take(1).cloned().collect(),\n        );\n        let (first, first_last) = work.at(&only_first)?;",
+      "test": {
+        "file": "crates/girsa-search/tests/every_seif_in_the_corpus_is_reached_by_the_citation_that_names_it.rs",
+        "fn": "every_seif_in_the_corpus_is_reached_by_the_citation_that_names_it",
+        "keyword": "se'if"
+      },
+      "crate": "girsa-search",
+      "why": "Both levels are numerals spelled by the resolver's own `to_hebrew`, so the asking and the answering share one spelling and nothing is copied from a test. Resolving only the first level is exactly the failure the reader would feel — every se'if opening at the start of its siman — and it is a single-line change."
+    },
+    {
+      "name": "The nearest neighbours are the ones an exact dot product puts first",
+      "source": "crates/girsa-lane/src/vectors.rs",
+      "find": "            let at = best.partition_point(|(_, held)| *held >= near);",
+      "replace": "            let at = best.partition_point(|(_, held)| *held <= near);",
+      "test": {
+        "file": "crates/girsa-lane/tests/every_neighbour_is_the_one_a_cosine_says_is_nearest.rs",
+        "fn": "the_neighbours_are_the_ones_a_cosine_puts_first",
+        "keyword": "dot product"
+      },
+      "crate": "girsa-lane",
+      "why": "The crate had no integration file at all and the ranking was only asserted through the store's own unit tests. The population is unit vectors, so the documented exact dot product is comparable with a number recomputed in the test; an ascending insertion point is the smallest possible change to the ranking and the fence sees it on the first query."
+    },
+    {
+      "name": "A row's score rises with the word count and falls with the length",
+      "source": "crates/girsa-search/src/index.rs",
+      "find": "        Some(Hit {\n            id,\n            kind,\n            text,\n            score,",
+      "replace": "        Some(Hit {\n            id,\n            kind,\n            text,\n            score: -score,",
+      "test": {
+        "file": "crates/girsa-search/tests/the_score_of_a_row_is_the_arithmetic_it_claims.rs",
+        "fn": "more_of_the_word_ranks_higher_and_a_shorter_line_ranks_higher",
+        "keyword": "score"
+      },
+      "crate": "girsa-search",
+      "why": "Two properties the formula's shape forces — same length, more of the word, higher; same count, shorter, higher — compared over every pair inside a generated population of twenty-four segments, and a negative score is a number a list cannot show. A negation is the cheapest possible break of both."
+    },
+    {
+      "name": "The desk remembers what it was told, and says when a document has gone",
+      "source": "crates/girsa-desk/src/documents.rs",
+      "find": "        if let Err(e) = self.log.append(&row) {",
+      "replace": "        if let Err(e) = Ok::<(), LogError>(()) {",
+      "test": {
+        "file": "crates/girsa-desk/tests/the_desk_remembers_what_it_was_told.rs",
+        "fn": "every_document_the_desk_was_told_about_is_there_after_a_restart",
+        "keyword": "restart"
+      },
+      "crate": "girsa-desk",
+      "why": "The registry is the reader's list rather than a cache of the disk: a row written down is there after a restart, a row whose file has gone still says so, and forgetting one forgets one. Dropping the append leaves the in-memory answer right and the restart empty, which is the shape no unit test of `Log` alone can see."
     }
   ],
   "uncovered": [
@@ -1279,6 +1404,16 @@
       "surface": "app/src-tauri",
       "what": "every line of the shell's commands",
       "status": "no shell test files; held by clippy, fmt, the wire tests and the girsa-app gates — not by tests that drive the commands"
+    },
+    {
+      "surface": "the runtime half of the offline promise",
+      "what": "every binary started under strace, and no connect() to another host",
+      "status": "measured, with a printed skip for a binary that is not built and for a machine with no strace — never a silent green"
+    },
+    {
+      "surface": "the Tauri command surface's behaviour",
+      "what": "what each of the 145 commands does when it is called",
+      "status": "87 of the 145 are named in no test at all (#82). The three lists are agreed on every run, and the debt register in tools/commands-manifest.json cannot grow and cannot rot (node tools/commands.mjs); a fence behind a command is a test per command, which is work rather than instrumentation"
     }
   ],
   "platform_gated": [

@@ -1,0 +1,45 @@
+{
+  "what": "Every sanctioned use of the network in this tree, and the sentence of spec.md §14 it satisfies, and the gesture that runs it. tools/offline.mjs measures the tree and demands this table agree with it in both directions: a crate that can dial and has no row here is red, and a row whose crate no longer dials is red.",
+  "sites": [
+    {
+      "crate": "girsa-corpus",
+      "file": "crates/girsa-corpus/src/fetch.rs",
+      "use": "a corpus update — downloading a library's archive",
+      "why": "spec.md §14 names it first: \"a corpus update\", and both are a button somebody presses. The button is the `girsa-fetch` binary, and inside the window it is a corpus update the reader asked for.",
+      "button": "girsa-fetch",
+      "kind": "rust"
+    },
+    {
+      "crate": "girsa-lane",
+      "file": "crates/girsa-lane/src/bring.rs",
+      "use": "bringing in a semantic-lane model",
+      "why": "spec.md §14 names it second and §9.9 spells it out: pointed at a model by the reader, behind a setting that is off in a fresh install. Nothing embeds unless the reader turns fetching on and presses the button.",
+      "button": "lane_allow_fetch",
+      "kind": "rust"
+    },
+    {
+      "crate": "girsa-app",
+      "file": "crates/girsa-app/src/newer.rs",
+      "use": "asking GitHub whether there is a newer release",
+      "why": "Not one of §14's two, and no traffic a reader did not ask for: the module is written around the promise that nothing runs unless somebody presses a button — no background timer, no check on start, no setting to turn off. The button is the `check_for_update` command.",
+      "button": "check_for_update",
+      "kind": "rust"
+    },
+    {
+      "kind": "window",
+      "crate": "girsa-app",
+      "file": "app/src/api.ts",
+      "use": "the browser fallback reads a fixture out of the application's own bundle",
+      "why": "`npm run dev` in a browser has no shell to ask, so `api.ts` answers a command from `public/dev/*.json` with `fetch(path)`. The path is a file in the bundle, the bundle is served from the machine, and `WINDOW_NAMES_A_HOST` in tools/offline.mjs makes any absolute address in the window red however it is declared — so this row can only ever describe a local read.",
+      "button": "npm run dev"
+    },
+    {
+      "kind": "window",
+      "crate": "girsa-app",
+      "file": "app/tools/eyes.mjs",
+      "use": "the eyes harness asks a browser on this machine for its page list",
+      "why": "A developer tool, not the application: `tools/eyes.mjs` starts Edge/Chrome with a debugging port and asks it over loopback what tabs it has. It ships in nothing, and §14 is a claim about the application — but it is the one place in the tree that opens a socket to something that could answer, so it is written down rather than exempted.",
+      "button": "node tools/eyes.mjs"
+    }
+  ]
+}

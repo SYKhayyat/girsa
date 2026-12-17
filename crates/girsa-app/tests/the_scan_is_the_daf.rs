@@ -23,6 +23,7 @@ use girsa_app::scanning::{self, mareh_makom, scan_of};
 use girsa_app::shelf::Shelf;
 use girsa_cite::CiteStyle;
 use girsa_corpus::import;
+use girsa_corpus::segment::{Ordinal, SegmentId};
 use girsa_corpus::work::{Source, Work};
 use girsa_scan::{Anchor, Paging, Placed, Scheme};
 use lopdf::dictionary;
@@ -516,4 +517,44 @@ fn a_scan_reads_back_off_the_shelf_as_the_sefer_that_was_written() {
     let back = import::read_back(shelf.personal(), &slug).expect("it reads back");
     assert_eq!(back.segments.len(), PAGES);
     assert!(back.segments.iter().all(|s| s.id.is_well_formed()));
+}
+
+#[test]
+fn every_page_is_the_page_its_id_names_and_a_id_that_is_no_page_is_none() {
+    // `page_id` was pinned; its inverse was not, and two commands forward to it
+    // (`scans.rs` asks which page to open, `queue.rs` asks it while placing a
+    // candidate from the queue). The doc comment beside it makes a claim that is
+    // arithmetic rather than an ordinal — *a count through the pages, not
+    // arithmetic on `#47`* — so the population is every page of the file and the
+    // question is asked of each one.
+    let dir = scratch("page-of-id");
+    let (shelf, slug) = shelf_with_a_scan(&dir);
+    let sefer = shelf.read(&slug).expect("it opens");
+
+    let pages: Vec<(usize, SegmentId)> = (1..)
+        .map_while(|page| scanning::page_id(&sefer, page).map(|id| (page, id)))
+        .collect();
+    assert_eq!(
+        pages.len(),
+        PAGES,
+        "the scan holds {} pages and the file has {PAGES}",
+        pages.len()
+    );
+
+    for (page, id) in &pages {
+        assert_eq!(
+            scanning::page_of_id(&sefer, id),
+            Some(*page),
+            "the id of page {page} does not answer with page {page}"
+        );
+    }
+
+    // An id that is not a page of this sefer is not page zero and not a
+    // neighbour: a caller that gets an answer here opens the wrong photograph.
+    let elsewhere = SegmentId::new(
+        slug.clone(),
+        vec!["nowhere".to_string()],
+        Ordinal::root(9999),
+    );
+    assert_eq!(scanning::page_of_id(&sefer, &elsewhere), None);
 }

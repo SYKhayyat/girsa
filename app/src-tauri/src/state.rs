@@ -230,6 +230,70 @@ pub(crate) struct State {
 const SAVE_SCROLL_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl State {
+    /// The one place a `State` is built — and therefore the one place a test can
+    /// build one.
+    ///
+    /// # Why this is a function and not a literal in the setup closure
+    ///
+    /// It *was* a literal in `lib.rs`'s `.setup(…)`, twenty-eight fields long,
+    /// and that made a command undrivable: `tauri::test::mock_builder` needs a
+    /// `State` to `manage`, and the only copy of one lived where no test could
+    /// reach it. The choice was to duplicate the literal in a test — a fence
+    /// measuring its own copy, broken by the next field added here — or to move
+    /// it where both callers can use it. This is the move.
+    ///
+    /// **Nothing else changes**: the closure still computes every input (the
+    /// session, the kept mefarshim, the personal root, the trouble sentence, and
+    /// everything [`Opened`] holds), and this does nothing but put them in the
+    /// struct. Which is why the extraction is provably behaviour-preserving
+    /// rather than hopefully so.
+    pub(crate) fn from_opened(
+        opened: crate::commands::search::Opened,
+        personal: PathBuf,
+        session: Session,
+        session_path: PathBuf,
+        kept: girsa_app::gedolah::Profiles,
+        trouble: Option<String>,
+    ) -> Self {
+        let crate::commands::search::Opened {
+            shelf,
+            trouble: _,
+            timeline,
+            bar,
+            no_search,
+            lexicon,
+            lane,
+        } = opened;
+        Self {
+            shelf: shelf.map(|shelf| Arc::new(std::sync::RwLock::new(shelf))),
+            documents: None,
+            timeline,
+            chains: girsa_link::chain::Cache::default(),
+            bar,
+            no_search,
+            chips: Chips::default(),
+            here_chips: Chips::default(),
+            trouble,
+            personal,
+            session,
+            session_path,
+            kept,
+            desk: None,
+            no_post: None,
+            lexicon,
+            queue: None,
+            lane: lane.map(|lane| Arc::new(std::sync::RwLock::new(lane))),
+            stop_embedding: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            working: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            open: girsa_app::held::Held::default(),
+            marks: HashMap::new(),
+            pointed: HashMap::new(),
+            joined: HashMap::new(),
+            words: HashMap::new(),
+            saved_at: std::time::Instant::now(),
+        }
+    }
+
     /// The shelf, read-locked.
     ///
     /// # Errors

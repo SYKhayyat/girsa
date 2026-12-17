@@ -1,0 +1,9 @@
+{
+  "what": "The binaries that are deliberately not a tool a reader runs. tools/shape.mjs measures every binary in the workspace and demands that each one is either named by a page or declared here, in both directions — a row whose binary is gone is red, and a row for a binary the documentation names is red.",
+  "bins": [
+    {
+      "bin": "a-step-that-only-says-it-ran",
+      "why": "A fixture, not a tool. `tools/build-a-shelf.mjs` is tested against tools it is told about, and the test that a step which begins is written down before it runs needs a step whose whole body is *I ran* — so that the test fails on the recording rather than on a real download. It ships beside the real tools because cargo has no other way to hand a test a binary, and it is named in no reader's page on purpose: `docs/tools.md` is what a person runs, and this is what a test runs."
+    }
+  ]
+}

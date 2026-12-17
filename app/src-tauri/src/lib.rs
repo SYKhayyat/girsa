@@ -62,6 +62,11 @@ use serde::Serialize;
 
 pub(crate) type Shared = Mutex<State>;
 
+/// The commands, driven through the real IPC path. In `src/` because a command
+/// and its state are `pub(crate)` — see the module.
+#[cfg(test)]
+mod adapter_tests;
+
 use commands::search::{open_corpus, Opened};
 use commands::shelf::{
     add_mine, companions, recent, search, shelf_make, shelf_pin, shelf_put_shelf, shelf_put_work,
@@ -334,49 +339,24 @@ pub fn run() {
                 &personal,
                 session.showing,
             );
-            let Opened {
-                shelf,
-                trouble: shelf_trouble,
-                timeline,
-                bar,
-                no_search,
-                lexicon,
-                lane,
-            } = opened;
+            // One slot for *what the window has to say before you ask it
+            // anything*, and the shelf's absence comes first when there are two
+            // things to say: a reader with no seforim needs that sentence, not
+            // the one about their tabs.
+            let trouble = opened.trouble.clone().or(session_noted).or(kept_noted);
+            // The state itself is built by `State::from_opened` rather than here,
+            // so that a test can build the same one and drive a command through
+            // the real IPC path (see `adapter_tests`).
             tauri::Manager::manage(
                 app,
-                Mutex::new(State {
-                    shelf: shelf.map(|shelf| Arc::new(std::sync::RwLock::new(shelf))),
-                    documents: None,
-                    timeline,
-                    chains: girsa_link::chain::Cache::default(),
-                    bar,
-                    no_search,
-                    chips: Chips::default(),
-                    here_chips: Chips::default(),
-                    // One slot for *what the window has to say before you ask
-                    // it anything*, and the shelf's absence comes first when
-                    // there are two things to say: a reader with no seforim
-                    // needs that sentence, not the one about their tabs.
-                    trouble: shelf_trouble.or(session_noted).or(kept_noted),
+                Mutex::new(State::from_opened(
+                    opened,
                     personal,
                     session,
                     session_path,
                     kept,
-                    desk: None,
-                    no_post: None,
-                    lexicon,
-                    queue: None,
-                    lane: lane.map(|lane| Arc::new(std::sync::RwLock::new(lane))),
-                    stop_embedding: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
-                    working: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
-                    open: girsa_app::held::Held::default(),
-                    marks: HashMap::new(),
-                    pointed: HashMap::new(),
-                    joined: HashMap::new(),
-                    words: HashMap::new(),
-                    saved_at: std::time::Instant::now(),
-                }),
+                    trouble,
+                )),
             );
 
             // The loopback, after the state it answers out of exists. A

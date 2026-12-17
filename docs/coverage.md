@@ -18,6 +18,26 @@ tools beside it are the answer to the second.
   the manifest's mutation no longer applies to — any of those is a red step.
   It also prints the uncovered and platform-gated rows **every run**, so a
   green gate is a gate that has said out loud what it did not reach.
+* **`node tools/offline.mjs`** — spec.md §14, measured: which crates can open a
+  socket and which sentence sanctions each one, every Rust and TypeScript site
+  that reaches for the network, the window's `connect-src`, the plugins that
+  own network paths, and every binary started under `strace` with no `connect()`
+  to another host. Its `--self-test` breaks all twelve of its rules in memory
+  and demands each one go red, because a check that has never failed is a check
+  nobody knows works.
+* **`node tools/shape.mjs`** — the tree's shape, measured: every workspace crate
+  reached from a binary, and every binary either named by a page a reader opens
+  or declared in `tools/shape-manifest.json` as deliberately not a tool. The
+  direction the docs already had (`the_documentation_names_things_that_exist`
+  reads every `-p … --bin …` and demands the binary exists) is the other half.
+* **`node tools/notices.mjs`** — what ships against what the notices say ships:
+  every dependency in `app/package.json` is bundled into every installer by
+  `vite build`, so every one has to be named in `THIRD-PARTY-NOTICES.md` or
+  covered by a declared section; every licence file named exists and every
+  licence file present is named; no `corpus/` path is committed. Its `--self-test`
+  breaks all seven rules. The dependency graph's own licences — the page's *"no
+  AGPL or GPL code"* claim — print as a skip on this machine, with the command
+  that would settle it.
 * **`node tools/mutation.mjs`** — the negative-control half. It breaks each
   guard and demands the pinning test fail. A mutation the test does not catch
   is a red row. Not in the gate — each mutation recompiles — but the record
@@ -41,16 +61,16 @@ runs.
 | girsa-plain | plaintext reading and normalization | unit tests in the crate |
 | girsa-personal | the personal layer: append-only logs, tombstones, compaction, six stores | unit tests in the crate, including M2/M3 |
 | girsa-corpus | import, continuity, sections, taxonomy, work, redirects | **9**<!--=integration-girsa-corpus--> integration files, including the re-import invariants |
-| girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | **19**<!--=integration-girsa-search--> integration files |
-| girsa-link | the link graph, inbound caches, repair | **4**<!--=integration-girsa-link--> integration files |
+| girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | **23**<!--=integration-girsa-search--> integration files |
+| girsa-link | the link graph, inbound caches, repair | **5**<!--=integration-girsa-link--> integration files |
 | girsa-fix | corrections and their application | unit tests and **3**<!--=integration-girsa-fix--> integration files |
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
 | girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |
-| girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate |
+| girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate, plus **1**<!--=integration-girsa-lane--> integration file |
 | girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **39**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
-| girsa-export | fixed seforim out to text and word files | **1**<!--=integration-girsa-export--> integration file |
+| girsa-export | fixed seforim out to text and word files | **2**<!--=integration-girsa-export--> integration files |
 | girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
-| girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate |
+| girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate, plus **1**<!--=integration-girsa-desk--> integration file |
 | girsa-mcp | the MCP server and its tool surface | **6**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
 | girsa-fixture | the test shelf every other crate stands on | unit tests in the crate |
 | app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | no test files; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
@@ -149,6 +169,16 @@ that is known by running it and not by reading the tree.
 | A chain hop is named where its place stands today | `crates/girsa-app/src/naming.rs` — `Names::of_stored` | `a_chain_hop_onto_a_place_that_moved_is_named_where_it_is` |
 | A chain hop onto a deleted place has no address | `crates/girsa-app/src/naming.rs` — the address of a place that is gone | `a_chain_hop_onto_a_place_that_was_deleted_says_so_and_has_no_address` |
 | A program is told a mekor's offsets in the text it was handed | `crates/girsa-mcp/src/tools.rs` — `drawn.text()` | `the_mekor_is_told_on_the_words_read_hands_out` |
+| Every se'if in the corpus is reached by the citation that names it, two levels and all | `crates/girsa-corpus/src/index.rs` — `work.at(reference.from())` | `every_seif_in_the_corpus_is_reached_by_the_citation_that_names_it` |
+| The nearest neighbours are the ones an exact dot product puts first | `crates/girsa-lane/src/vectors.rs` — `partition_point(|(_, held)| *held >= near)` | `the_neighbours_are_the_ones_a_cosine_puts_first` |
+| A row's score rises with the word count and falls with the length | `crates/girsa-search/src/index.rs` — `Hit { …, score, … }` | `more_of_the_word_ranks_higher_and_a_shorter_line_ranks_higher` |
+| The desk remembers what it was told, and says when a document has gone | `crates/girsa-desk/src/documents.rs` — `self.log.append(&row)` | `every_document_the_desk_was_told_about_is_there_after_a_restart` |
+| Four read-only commands answer with the state the window manages | `app/src-tauri/src/state.rs` — `State::from_opened` | `four_read_only_commands_answer_the_window_without_a_shelf` |
+| Every daf in the corpus is reached by the citation that names it | `crates/girsa-search/src/citation.rs` — `places.push(Place { reference, run })` | `every_daf_in_the_corpus_is_reached_by_the_citation_that_names_it` |
+| A page is a slice of the whole answer and no boundary repeats or drops a row | `crates/girsa-search/src/index.rs` — `.and_offset(paging.from)` | `the_rows_come_back_ranked_and_no_page_repeats_or_drops_one` |
+| Every format the importer reads carries every shape of sefer and gives its words back | `crates/girsa-export/src/lib.rs` — `paragraph(&line.words, line.heading, false)` | `every_format_the_importer_reads_carries_every_shape_and_gives_back_its_words` |
+| A phrase is adjacent and a pattern is a whole term, against a scan of the same words | `crates/girsa-search/src/index.rs` — `Together::Phrase => self.exactly(` … `0,` | `a_phrase_is_found_where_it_is_adjacent_and_nowhere_it_is_merely_present` |
+| A stored reference still reaches the words it named after an upstream edit | `crates/girsa-corpus/src/import/continuity.rs` — `let old_once = once_by_text(previous.iter().map(|p| p.text.as_str()));` | `each_edit_kind_on_its_own_leaves_every_reference_reaching_its_words` |
 | A corpus with no lexicon says the words were not read | `crates/girsa-mcp/src/tools.rs` — `quoted_read` | `a_corpus_with_no_lexicon_says_the_words_were_not_read` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
@@ -173,25 +203,73 @@ first ones written that way rather than the last.
 
 * **girsa-corpus fetch** — the downloader's path handling is pinned by the
   finding-12 fixes; the network half cannot be exercised without the libraries.
-* **girsa-search scoring** — order is pinned by `offered_not_applied.rs` and
-  the typo-queue ranking; the score formula itself is asserted only through
-  those orders.
-* **girsa-lane nearest-neighbour arithmetic** — `vectors.rs` pins persistence,
-  signatures and restarts; the distance formula is asserted through ranked
-  outcomes only.
 * **girsa-nearby** — the smallest crate in the tree and the least swept:
   **1**<!--=integration-girsa-nearby--> integration file and the unseen unit tests.
-* **girsa-desk** — unit-tested inside the crate; no integration file exercises
-  it against a real shelf.
-* **app/src-tauri** — **8,619**<!--=shell-lines--> lines of shell commands held by
+* **app/src-tauri** — **8,848**<!--=shell-lines--> lines of shell commands held by
   clippy, fmt, the wire tests and the **27**<!--=rules--> source-reading checks,
-  not by tests that drive the commands.
+  not by tests that drive the commands. Measured on every run by
+  `node tools/commands.mjs`, in three registers that are each checked in both
+  directions:
+
+  - **87 of the 145** commands are named in no test at all;
+  - **94** of the 145 bodies forward to a `girsa_*` crate and between them name
+    **182** functions, **every one of which a test names** — which is `lib.rs`'s
+    *"nothing is decided in this crate"* measured rather than believed;
+  - **51** forward to nothing, because they are the clipboard, the print sheet,
+    window events and dialogs, and are declared as such.
+
+  So what the 87 lack is the **adapter** half: argument wiring and error shape.
+  That cannot be fenced from a crate that compiles without a webview —
+  `app/src-tauri` does not build without `glib`/`webkit2gtk` — and is the
+  remaining work in [#82](https://github.com/SYKhayyat/girsa/issues/82), where it
+  belongs to the `shell` CI job that installs those libraries.
+* **The window, started, dials nothing but itself.** `tools/offline.mjs`'s rule
+  O7 builds `girsa-shell`, starts it under `strace -f -e trace=connect` on a
+  scratch `Xvfb` display with `GIRSA_CORPUS` and `GIRSA_PERSONAL` pointed at
+  empty scratch directories, and fails on any connect that is not loopback. What
+  the debug binary dials on loopback is its own `devUrl` — a dev build asks the
+  local Vite server for its page — and that is why loopback is allowed and a host
+  is not. Proved able to go red by putting
+  `std::net::TcpStream::connect(("example.com", 80))` in the shell's setup
+  closure: `✗ O7 the window dials another host on start`, naming the address.
+  It needs a built shell (`nix develop --command cargo build -p girsa-shell`) and
+  `Xvfb`; without either it prints a row saying which, never a silent green.
+* **Nothing is skipped for being another platform's.** N5 resolves the
+  dependency graph once per target — `x86_64-unknown-linux-gnu` (530 packages),
+  `aarch64-apple-darwin` (458) and `x86_64-pc-windows-msvc` (465) — and prints a
+  row each, because the notices page says no copyleft code is used *anywhere* and
+  one target's graph is a third of that word. A target whose graph cannot be read
+  is a **red row, not a skip**: the claim is about all three.
+* **A se'if upstream split at its own address** — the anchor keeps the head and
+  does not reach the tail, and no row says where the half went:
+  [#81](https://github.com/SYKhayyat/girsa/issues/81). The other edit kinds are
+  properties over the whole population; this one has a test that asserts the
+  defect so the day it is fixed the test goes red.
+
+### Running the window half of the gate on one machine
+
+The shell steps (`shell clippy`, `shell fmt`) and the runtime rule O7 need
+WebKitGTK, which is in this repository's `flake.nix` devShell and not in a bare
+shell. On a NixOS machine the whole gate runs as:
+
+```
+nix develop --command node tools/verify.mjs
+```
+
+Nothing else changes: the same steps, the same order, the same self-tests. What
+the devShell buys is that four steps which used to skip (or fail on a missing
+`glib-2.0.pc`) now measure — measured on this machine: `cargo clippy
+--all-targets -- -D warnings` in `app/src-tauri` finishes clean, and O7 has a
+binary to start.
 
 ## Platform-gated — skipped, never silently green
 
 The gate runs the eyes step with `EYES_REQUIRED=1`, so a machine with no
 browser gets a red step whose own output says how to fix it — a skipped eyes
-can never read as a pass. The rest of these are reported by the checker on
+can never read as a pass. CI runs the node half of the gate on every push
+(`.github/workflows/ci.yml`, the step that names each tool with its self-test
+first) and the licence rule once per target in its own `licences` matrix, because
+a fence in a file no CI calls is a document. The rest of these are reported by the checker on
 every run, with what they need:
 
 * **The eyes step** — needs a browser (Edge on Windows, or `EYES_BROWSER`).
@@ -203,3 +281,4 @@ every run, with what they need:
   two-library shelf.
 * **Ksav interop** — CI checks out Ksav beside this tree and catches drift; a
   live pen is a machine this desk does not have.
+

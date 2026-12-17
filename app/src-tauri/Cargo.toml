@@ -125,3 +125,9 @@ workspace = true
 # neither, which is why this is a targeted dependency.
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+
+[dev-dependencies]
+# `test` is an empty feature in tauri 2 (see its `Cargo.toml`: `test = []`): it
+# exposes `mock_builder` and `get_ipc_response`, which is how `src/adapter_tests.rs`
+# drives a command through the same door a click goes through. No new crate.
+tauri = { version = "2", features = ["test"] }

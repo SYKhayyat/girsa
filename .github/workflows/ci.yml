@@ -120,6 +120,30 @@ jobs:
           node tools/commands.mjs
         working-directory: Girsa
 
+      # The rest of the node-only half of `node tools/verify.mjs`, which is the
+      # same list in the same order with the same self-tests first. It is
+      # repeated here rather than calling the gate because the gate's cargo lane
+      # would compile this workspace a second time, and what these steps need is
+      # no compiler at all.
+      #
+      # Before this existed the fences were run by hand, which is finding N-3
+      # ("the gates were built and then never switched on") again: a fence in a
+      # file nobody's CI calls is a document.
+      - name: The fences over this tree, and each one's own self-test
+        run: |
+          node tools/check-coverage.mjs
+          node tools/offline.mjs --self-test
+          node tools/offline.mjs
+          node tools/shape.mjs --self-test
+          node tools/shape.mjs
+          node tools/notices.mjs --self-test
+          node tools/notices.mjs
+          node tools/mutation.mjs --self-test
+        working-directory: Girsa
+        # `offline.mjs` starts every binary under `strace`, which this job has.
+        # If a runner ever lacks it, the rule prints a skip row naming what it
+        # could not watch rather than passing quietly.
+
       # The producer against the consumer, on every push.
       #
       # `Ksav/ksav/engine/tests/from_girsa.rs` asserts a Ksav page against a
@@ -142,6 +166,48 @@ jobs:
       # application's fixture and did not apply it to its own card.
       - name: The shortcut card is still what girsa-card prints
         run: bash tools/check-card.sh
+        working-directory: Girsa
+
+  # The licence claim, per platform.
+  #
+  # `THIRD-PARTY-NOTICES.md` says no AGPL or GPL code is used **anywhere**, and a
+  # dependency graph resolved for one target is a third of that word: a crate that
+  # only macOS or Windows pulls in — `objc2`, `windows-sys`, a CoreFoundation
+  # binding — is not in the Linux graph at all. `notices.mjs` takes the target as
+  # a parameter and says which one it measured in the row, so three jobs are three
+  # rows and the three together are the claim.
+  #
+  # No compiler is needed: `cargo metadata` resolves the graph from the lock and
+  # the manifests. That is why this is its own job and not a step in the other
+  # three — it costs a checkout and a `cargo metadata`, about a minute.
+  licences:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - x86_64-unknown-linux-gnu
+          - aarch64-apple-darwin
+          - x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Girsa
+      - id: pin
+        run: sed -n 's/^channel = "\(.*\)"/channel=\1/p' rust-toolchain.toml >> "$GITHUB_OUTPUT"
+        working-directory: Girsa
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.pin.outputs.channel }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: Girsa/.nvmrc
+      # The self-test first, for the reason the command-surface step gives: a
+      # check whose failure has never been observed is a check nobody knows works.
+      - name: The notices for ${{ matrix.platform }}
+        run: |
+          node tools/notices.mjs --self-test
+          node tools/notices.mjs --platform ${{ matrix.platform }}
         working-directory: Girsa
 
   # The window, which is where the whole Girsa half of the Ksav loop lives:
