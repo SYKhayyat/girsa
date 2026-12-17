@@ -140,7 +140,7 @@ that is known by running it and not by reading the tree.
 | One commentator spelled two ways is one entry | `crates/girsa-corpus/src/commentator.rs` — `.then(\|\| girsa_hebrew::normalize(written))` | `the_whole_register_is_one_list_in_the_order_of_time_and_says_where_each_one_comments` |
 | A name with no place recorded is named, and is not unknown | `crates/girsa-corpus/src/commentator.rs` — `.filter(\|(key, _)\| !index.contains_key(key))` | `a_name_with_no_place_recorded_is_named_and_is_given_no_place` |
 | The ledger does not call one issue finished and open | `PLAN.md` — the open line that names #16 | `an_issue_with_an_entry_of_its_own_is_not_also_on_an_open_line` |
-| An unfinished item is not left out of the ordered plan | `docs/PLAN-2026-12-01.md` — the heading of item 5 | `every_unfinished_issue_is_placed_in_the_ordered_plan` |
+| An unfinished item is not left out of the ordered plan | `docs/PLAN-2026-12-17.md` — the heading of item 3 | `every_unfinished_issue_is_placed_in_the_ordered_plan` |
 | An audit item a comment cites is a row of the audits page | `audit/README.md` — the row of item 7 | `every_audit_item_a_comment_cites_is_an_item_the_audits_page_gives_a_status` |
 | Two biographies under one name are refused, and neither is chosen | `crates/girsa-corpus/src/biography.rs` — `if let Some(already) = by_key.get(&key) {` | `two_lives_under_one_name_are_refused_and_neither_is_chosen` |
 | A biographies file that was refused is not an absent one | `crates/girsa-corpus/src/biography.rs` — `Ok(json) => Self::read(&json).map(Some),` | `no_file_a_refused_file_and_a_silent_file_are_three_answers` |

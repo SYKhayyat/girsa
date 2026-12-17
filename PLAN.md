@@ -1,44 +1,27 @@
-# PLAN — girsa (work top to bottom, one issue per worker session)
+# PLAN — girsa
 
-Worker loop: top unchecked item only, fix + resolving test, commit, check off, stop.
-This file is the ledger, one entry per issue. The **order** of what is unfinished, what each
-item unblocks and the proof it needs is `docs/PLAN-2026-12-01.md`; a test holds the two to
-each other (`the_plan_says_each_thing_once.rs`).
-Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42, #61, #43, #55, #56
-(the Girsa half; the Source-Packet half is #64 and needs a sefer-crates semver break).
+Worker loop: top unchecked item only, fix + resolving test, commit, check off,
+stop. This file is the ledger: one entry per issue, what landed and what is
+left. The **order** of the unfinished work, clustered by what it needs and what
+it unblocks, and the proof each item needs, is `docs/PLAN-2026-12-17.md`; a test
+holds the two to each other (`the_plan_says_each_thing_once.rs`).
+
+State at 17 December 2026: 50 entries, 12 issues open or half done, 6 findings
+open (F16, F17, F19, F20, F21, F22). This file is clustered by kind of work —
+questions, startable defects, half-built, shelf-blocked — then what is done.
+The order inside a cluster is not the file's order; the ordered plan is.
+
+Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
+#61, #43, #55, #56 (the Girsa half; the Source-Packet half is #64 and needs a
+sefer-crates semver break).
 
 ## SKIP
 - #9 DUP of #10 (same button() bug, garbled body). Work #10.
 
-## Phase 1 — Foundations first
-- [x] #43 anchor ref+range binding surviving re-segmentation (unblocks #44–#48). (High)
-  Landed 2026-10-05: `girsa_corpus::span::Anchored { at, span, was }` is one rule
-  for "which segment, which words", and every stored range in the tree goes
-  through it. Three silent misplacements fixed — the mined anchor's offset read
-  against the text you have corrected, a pin with no words to be found again by,
-  and a pin's offsets placed on a piece of a cut parent that does not hold them.
-  `span_on` asks `Standing` and takes the printed text as well as the drawn one.
-- [x] #28 Rust↔TS command boundary generator/cross-check (unblocks safe renames). (Medium)
-  Landed 2026-11-08: `tools/commands.mjs` reads the four lists of the same surface
-  — the `#[tauri::command]` declarations in `lib.rs`, the `generate_handler![…]`
-  registration, the `call<>(…)` sites in `app/src/api.ts`, and the browser shim's
-  87 `case "…"` labels — and fails on any disagreement, in either direction, plus
-  a duplicate in any of them. They agree today (138 / 138 / 138); nothing checked
-  that they did. `--self-test` breaks each list in memory and demands the check
-  notice (4/4), so the gate step cannot pass vacuously. `--where <name>` prints
-  every site a rename has to touch — 9 for `recent`, including the dev-fixture
-  `case` that a shell-only rename would leave behind and that no compiler sees.
-  In the gate (`tools/verify.mjs`, two steps) and in the rust job's CI steps.
-  Three prose counts had already drifted past the file they described — the
-  module doc said "the twelve commands", `ci.yml` said "5,018 lines and all 100
-  tauri commands", against 138 in a 6,914-line file — so the numbers are out of
-  the prose and the tool prints them.
-- [x] #33 resolving test for spec §N / W-needs citations (unblocks #35-class rot). (Low)
-  Landed 2026-11-12 in `265cc97`, with #35: `a_citation_names_something_that_is_there.rs`
-  reads every comment in the tree for `spec.md §N`, `BUILDER.md §N`, `W<n>` and
-  `B<n>` and demands each number exist in the file it names. It found five
-  things on the way — `W29`, `W44b`, a `§19` that was in no document, ~90 `B<n>`
-  citations whose source file had been deleted, and one `§1.2` of nothing.
+# What is left
+
+## A — Questions for the owner (no code can start)
+
 - [ ] #64 the same disease one layer up: a Source Packet carries `Range` as bare
   character offsets and no words, so `/quote` regenerates **different** words
   under a correct-looking citation after a correction. STOP AND ASK (BUILDER.md
@@ -46,63 +29,9 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   Filed 2026-10-05 with the field shape and both acceptance halves; needs an
   owner decision before any code.
 
-## Phase 2 — Durability/Integrity Criticals+Highs
-- [x] #55 poisoned fetch queue reports success. (High → **Low**, and the reason
-  is in the commit: `run` cannot poison its own queue, so the defect was the
-  *type*. `next_target` returned `Option`, which cannot say "broken", so the
-  invariant lived in a comment — and the comment named the exact failure the
-  line below it caused. Now `Result<Option<Target>, usize>`, propagated as
-  `FetchError::QueuePoisoned { skipped }`. The resolving test needs no network
-  and no corpus, which needed a seam: the worker loop is `drive()` now and `run`
-  builds the queue.)
-- [x] #56 one bad line disables whole landing index. (High → **Low**, and the
-  issue's fix is rejected: skipping a row drops the byte range every edge landing
-  on one place lives in, so the index answers with *fewer* links than the gate
-  and breaks the one property licensing a second read path —
-  `the_index_and_the_gate_answer_alike_for_every_place`. `mutation.mjs` breaks
-  the guard *into the shape the issue proposed* so the thing asked for is the
-  thing proved wrong. The defect was four facts behind one `Option`; they are
-  now four, and the damaged case reaches the reader as *slow, not short*.)
-- [x] #54 corrupt session.json resets then overwrites. (High)
-  Landed 2026-11-12 in `9d11125`: a file that will not read is kept, not
-  replaced, and the window says where it went.
-- [x] #53 MCP read re-parses whole sefer per call. (High)
-  Landed 2026-11-18 in `57cd36f`: `Server::sefer` holds the parsed sefer in
-  `girsa_app::held::Held`, the cache the window already had, and `fix`/`unfix`
-  forget it in the turn they write. `a_sefer_is_parsed_once.rs` asserts the
-  sharing with `Arc::ptr_eq` and the invalidation by reading after a correction;
-  both were watched failing.
-- [x] #24 byte-exact re-import matcher — **verified held**: `296e4ad` compares
-  through `normalize`, so a nikud edit costs no name.
+- [ ] #36/#37/#38 interop: decisions about the seam with Ksav and about the product, and
+  the owner's. (#27 is closed; it landed with #70 and #68.)
 
-## Phase 3 — Search quality Highs/Mediums
-- [x] #17 a word and what it wears, and a word that was typed wrong.
-  **Endings** (`girsa_search::endings`, `Rung::Endings`): `כתב` reaches `כתבו`,
-  `ספר` reaches `ספרים`, a typed `ספרים` reaches `ספר`. A closed table and
-  three floors, not morphology — §9.4 stands and the root rung is still
-  deferred.
-  **Spellings** (`girsa_search::spellings`): every `ו` and `י` inside a word at
-  once, where `girsa-hebrew`'s rung moved one — `דבר` reaches `דיבור`. A `ו` is
-  never a `י`, and a word of two letters is neither end of it, which is
-  narrower than it was, on purpose (`יום` reached `ים`).
-  **The three meet on one word** (`Rule::Shaped`): `והכוהנים` answers `כהן`.
-  One alternative where there were eight, so a Smart phrase of four words
-  answers where it was refused.
-  **A sixth mode, Mistyped** (`girsa_search::mistyped`, `--mistyped`): one
-  mistake a word forgiven — a letter for one that sounds like it, or two the
-  wrong way round — and nothing else. Not a rung, never applied by Smart;
-  offered with its count on a literal zero. **This amends spec.md §16** (6,
-  and a new 6c): the ruling was delegated with the work.
-  **Count-reporting, in the window**: what a search did crosses as data
-  (`bar::Note`) and the window says it in its own words, with *[exact form
-  only]*. It had been drawing every Smart search as *the action failed*.
-  Five mutation-table rows between them, each broken by hand and seen red.
-  **Not verified**: none of it has run on a real shelf — the cost of the wider
-  patterns and how much they drown are unmeasured — and the Tauri window was
-  not opened; the window half is held by a browser against a pretend shell.
-  Otzaria's *slop of two* in its fuzzy mode is not taken: how the words stand
-  is a chip here. The issue is still open on GitHub; `gh` was signed out.
-- [ ] #16 re-ingest Otzaria (stale shelf), #19 embedding hybrid lane.
 - [ ] Found and not filed (`gh` was signed out; each is written up in
   `FINDINGS.md` with its evidence and the test that would settle it):
   **F16, which wants a ruling:** a shem typed the way the page draws it
@@ -131,114 +60,18 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   English; F12 a rung that could not be priced never reached the window; F15
   the engine's own refusals read *the action failed* there, the reason on a
   tooltip.)
-- [x] #2 search recall/pagination/identity bundle, #3 stale races/blocking, #7
-  validation consistency — all three closed 2026-08-27; the audit's successors
-  live in this plan (`#59`–`#62`).
-- [x] #59 merge drops unserializable, #58 negative-cache poison, #57 anchor
-  substring-match — all three landed: `ffe186a` (a record that will not write is
-  refused rather than written as an empty line, so a merge can no longer count
-  two unreadable records as one it already had), `d523bf1` (three caches stopped
-  remembering absence — the shelf and the citation bar both held *I could not
-  find it* as *there is none*, and the shelf grows mid-session), `10e449e`
-  (`data-order` no longer matches inside `xdata-order`).
-- [x] #60 SegmentStore O(n) — `526a1e3`. The nth segment was `live.keys().nth(n)`,
-  so a sweep of a sefer was quadratic: twice the sefer cost 4.1× the sweep. The
-  order is kept beside the map now, and `resolve_into` carries a visited set so a
-  redirect diamond is walked once per id rather than once per path.
-- [x] #62 unbounded regex bound — `378c781`. `Query::parse` checked what a pattern
-  said and never how much of it there was; `MOST_PATTERNS` (16) and
-  `MOST_PATTERN_CHARS` (200) are refused rather than trimmed, and the automaton
-  size limit that is tantivy's is named in the module docs so nobody hunts for it.
-- [x] #61 a drawer that would not list was an empty drawer, and a document that
-  would not read was left out of *who cites this*. **Verified 1 December, and
-  half of the closing does not hold.** The issue was read on its page: filed
-  2026-09-09 as Medium/perf against `crates/girsa-desk/src/buffer.rs` and closed
-  nine minutes later as *INVALID*, *correct for note-sized buffers, no hot-loop*.
-  It made two claims and the closing answers one.
-  **`Buffer::insert` is O(n) a keystroke, and `list` reads the directory on
-  every call**: the closing holds, for a stronger reason than it gave. Nothing
-  on a keystroke calls `insert` at all (the window types into its own box and
-  sends the whole text to `buffer_save`; its callers are an example and
-  tests), and `list` is asked when the drawer opens and on a click. That is
-  read off the code. No test holds it and none is owed.
-  **`list` collapses I/O errors into no buffers**: the closing does not mention
-  it, and it was true. `read_dir(…).into_iter().flatten()` made a drawer that
-  will not open a drawer with nothing in it, and `who_cites` then passed over
-  any buffer that would not read, so *nothing of yours cites this place* was
-  said of documents nobody had opened. That is the defect of the three caches
-  that stopped remembering absence, in the one layer that cannot be downloaded
-  again. Now `Buffer::list` is a `Result` (a drawer not made yet is still
-  empty, and a hidden file is not listed), and `girsa_desk::Cited` is two
-  lists, `by` and `unread`, so no caller can count the second as the first.
-  On every surface that asks: MCP `who_cites` always sends `unread`;
-  `girsa-notes cites` says it on stderr and then says *nothing that could be
-  read*; the links panel draws the rows that read, puts the refusal in its
-  note, and says *none* only when every document was read (`whoCitesSaid`);
-  and the writing drawer says why it opened today's document and not the last
-  one written.
-  Held by `a_drawer_that_will_not_open_is_not_an_empty_drawer` and
-  `who_cites_says_which_of_your_documents_it_could_not_read`, a mutation-table
-  row each, broken by hand and seen red; three more tests in the crate, one
-  more over the wire, and five checks in `links.test.mjs`, four of them seen
-  red with the function broken by hand.
-  **Not verified**: no browser drew either change to the window, which the
-  type check and the node suite passed, and the Tauri window was not opened.
-  **Not changed**: a `.ksav` in the drawer whose name is not Unicode is still
-  passed over, because nothing can open it by a name. The issue stays closed
-  on GitHub under the label that was half right; nothing was written there.
-- [x] #77 correcting a typo on a corrected sefer cost 5x what it costs on an
-  empty one, and half of that was work done twice. Landed 2026-11-18 in
-  `1b59fbd`: `replay` asked every line whether it was a tombstone, parsing it
-  whole to find out (a third of the layer open), and `Layer::apply` built a
-  `Vec` per segment for 18,120 segments. And the guardrail itself: at sixteen
-  thousand corrections the empty layer is not the other end of a ratio, so the
-  top measurement is a doubling (8k against 16k, allowance 3, measured 1.44–1.56).
-- [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
-  exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
-  `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud
-  when `corpus/` is absent; the corpus-free half that keeps a sefer's name out of an
-  address is `girsa_app::nav`'s `is_a_place`. (Medium)
 
-## Phase 4 — Docs/process + features (Low/Info)
-- [x] #48 a word and **every** place the shelf says it. **Engine half**
-  (`girsa_search::concordance`, `girsa-index concordance`, MCP `concordance`): no
-  second store was needed — the term dictionary is `form → segments`, and one term
-  in address order is that map read out (975 places for `כארי` in 457 seforim off
-  the 5M-segment index, 0.25 s). Not a search: it does not rank (all hits matched
-  the same form), does not page (a bounded list says it was cut), and does not
-  widen (`כאריי` is one letter from 975 places and answers zero).
-  **Window half landed**: highlight a word, `Ctrl+Shift+A`. The word is lit in
-  every sefer on screen and a column beside the reading lists the places — the
-  shelf, or the sefer in front of you — and a place that is opened lands on the
-  word. Three things had to be true for that and were not:
-  the page and the list have to mean the same word (`girsa_app::inside::said`
-  asks the index's own tokenizer and never looks inside a word; a test in
-  `girsa-mcp` holds the two to each other for every word of every fixture
-  sefer); the word has to be read off the **sefer** and not the page, which by
-  default draws `אלקים` where the shelf says `אלהים` (`inside::written_at`); and
-  the marks have to follow the reader (`PaneView` keeps the places and paints
-  lines as they load). Two defects in the half that landed on 25 November went
-  with it: a match that was the whole of a run got no mark, and a match across
-  two runs was marked in the first only. Neither could be seen from `app/test`,
-  which has no document, so `eyes` now runs `pane.ts` and `concordanceview.ts`
-  in a browser against a pretend shell (25 checks; 6 of them go red with the
-  old `cutRuns` and `paint` put back).
-  Not done, and said: the Tauri window itself was not driven — the shell's three
-  commands are type-checked and their arguments cross-checked, not run — and
-  nothing here has seen WebKit.
-  **The acceptance, past 500 places** (28 November, after reading the commit
-  back): *lists every occurrence* was not true of the issue's own example. The
-  list stopped at 500 with no way on, the 500 were the search's top-ranked
-  rather than the first, and the page stopped lighting — and landing on the
-  word — after 500 places in a sefer. Now an answer is a stretch of the list in
-  reading order and `from` reaches the next one (window *more*, `--from`, MCP
-  `from`), cut by walking the seforim in order rather than off ranked pages;
-  `inside::said` marks every place; and the find bar and the concordance each
-  keep their own lit places instead of wiping each other's. Pinned by a walk of
-  1,350 places through three seforim, by `said` over 1,502, and by seven more
-  checks in a browser. Still narrower than it sounds, and in
-  `docs/record/the-shelf-and-the-search.md`: a place is a line, the seforim are
-  in slug order, and only the keyboard opens it.
+## B — Startable now, no shelf and no ruling
+
+There is no entry of its own per item here. These are the open findings the
+entry above already carries (F20 the release tools archive, F21 a mekor that
+ends a sentence, F22 a pin on a drawn link recorded and never read) and the
+two grab-bag rows that need no shelf (inside #22's entry below); plus the
+bookkeeping the tree is ahead of (GitHub boxes, the compiler pin ruling).
+Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10.
+
+## C — Half built: finish
+
 - [~] #44 a sefer opens with the mefarshim you keep for its shelf — the
   *Gedolah desk*. Columns that follow a base text, several at once, and a line
   that says *nothing here* were already in the tree; what the issue is named
@@ -268,6 +101,7 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   **Not verified**: the Tauri window was not opened, and the classes have met
   the fixture shelf only — how a real catalogue's authors group is unmeasured.
   The word *desk* is taken (`Session::desks`), so the code says `gedolah`.
+
 - [~] #46 the authors the corpus names, as people. **Register landed**
   (`girsa_corpus::commentator`, MCP `commentator` / `commentators`): key is
   `girsa_hebrew::normalize` so `רמב״ם` and `רמב"ם` are one man and `רמב״ן` is not,
@@ -289,6 +123,7 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   the map, which needs places the corpus does not carry. **Not verified**: the
   size of an answer on a real catalogue, there being none on the machine it was
   written on.
+
 - [~] #52 what is written of an author, and who wrote it. **The lookup
   landed** (`girsa_corpus::biography`, and a `biography` field on MCP
   `commentator`): a `biographies.json` at the corpus root, joined to the
@@ -307,155 +142,7 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   **Not verified**: the issue itself was not read (the list's one line and
   `triage.csv` were), so *versioned lookup with provenance* is this entry's
   reading of it, and the file's shape has met no real collection.
-- [x] #68 the command layer was one 6,914-line file with `api.ts` as its twin.
-  **Landed** as twenty-two domain modules under `app/src-tauri/src/commands/` plus
-  `state.rs`, one domain per commit, pure movement, `node tools/commands.mjs` green
-  at 140/140/140 after every one (#28 pins the surface, so the split was verified
-  rather than trusted). `lib.rs` is 591 lines: the handler list, the plugins, `run`,
-  and the two commands that open a corpus. The measurement moved with it —
-  `shell-lines` walks the tree now (#72's shape, one split later). (Medium)
-- [x] #72 both programs that recount the README counted `#[tauri::command]` in
-  `lib.rs` alone, so #68's first move put the number one behind — and
-  `tools/readme-numbers.sh` wrote the wrong one back. **Landed**: both walk the
-  whole `app/src-tauri/src/` tree, and the rule is tested against a temporary
-  tree (`a_command_declared_outside_lib_rs_is_counted`) rather than against this
-  repository's current arrangement.
-- [x] #69 the lexicon holds Sefaria's spellings, not the reader's: `brachos`,
-  `rambam hilchos teshuva`, `mishnayos peah`, `shulchan aruch orech chaim` all
-  come back unresolved against the shipped `corpus/lexicon.tsv` (measured, #63).
-  **Landed** in `girsa_corpus::lexicon::reader_spellings`, applied by
-  `build-lexicon` rather than to the shipped file: substitutions to a fixed
-  point plus the Rambam prefix, with a negative test that `Bava Basra` makes
-  nothing.
-- [x] #74 nav asks the wrong questions twice — `7b7ff4d`. `bare_place` reads
-  Hebrew numerals through `girsa_ref`'s reader (strict enough that a word that
-  merely sums to a number, like `ייחוד`, does not become a "which sefer?"), and
-  `Nav::Several` carries `unread` so one ambiguous member no longer sinks the
-  whole list: the refs that resolved are answered, the rest is named, three ways. (Low)
-- [x] #35 the false `§12` citations — `5763a92`. Item 13's header was fixed by
-  hand in November and held by a test; walking the same sentence found the
-  address cited **twice more** in the same crate (*may a program write into your
-  own layer*, and the test that asserts it), because §12 is Architecture and
-  your own layer is §11. The rule that can be mechanised now is: a
-  parenthesised citation on a line naming a subject a reader has been misled
-  about must resolve to a section that says it. The half that cannot be checked
-  by content (§12's storage sentence mentions *personal layer*, and mentioning a
-  thing is not what may be written to it) is held by name, and the test says why
-  rather than passing quietly.
-- [x] #34 spec.md's own tables are guarded like the README's — `dc01a2c`. §2.3's
-  union and Otzaria-only cells carry markers and `girsa-import` reads them out
-  of the document instead of remembering `7576`/`978` beside it; §9.3's mode
-  count is `girsa_search::Mode`'s variants, recounted. `spec.md` is in `PAGES`,
-  so any marker in it must have a measurer — this tree's, a program the gate
-  runs, or `MEASURED_ON_A_SHELF`, which holds the only thing a checkout can
-  prove about a corpus number: that the program measuring it reads the number
-  out of the document.
-- [x] #15 an edge paints what it added — `6600d50`. `grown` bounded the page and
-  nothing bounded the work of adding to it: every `extend()` repainted the whole
-  window (1000 rows) and asked `querySelector` about every mark in the sefer.
-  `added()` and `byLine()` are functions now, `paint(rows)` is the scoped half,
-  and 240 edges cost 72,400 row visits instead of 243,900.
-- [x] #78/#79 the mutation tool's debris, and what it put into HEAD — `a ledger,
-  a sweep and a gate that refuses`. `tools/mutation.mjs` restores in a `finally`,
-  which covers a throw and not a signal, and a killed run left two guards broken
-  in the working tree; `git add -A` then published them (`if false =>` in the
-  read-only MCP door, and the importer's `lexicon.tsv` write). The checker that
-  would have caught it was right all along — `check-coverage.mjs` names the
-  missing guard — it had simply been run on a tree that changed a minute later.
-  So: a ledger of original bytes under `tools/.mutation-in-flight/` (gitignored)
-  written before the first break and swept at the next start, `--restore` to do
-  only that, handlers for `SIGINT`/`SIGTERM`, a `--self-test` that proves the
-  restore in a scratch directory (a gate step, because this code only runs when
-  something has already gone wrong), and `node tools/verify.mjs` now refuses to
-  gate a tree holding a ledger. Not fixed: a person can still run the gate and
-  then mutate the tree; a pre-commit hook is a tooling decision, not this patch.
-- [x] #32 the audit volumes are history, and their conclusions are a page —
-  `audit/README.md`. Four documents, ~165 KB of narrative that nothing ran and
-  nothing cross-checked, replaced by 2–3 conclusions each: the performance
-  audit's *two findings were one story* and its lanes; the correctness audit's
-  *the seams between two processes and the paths a guard does not reach*;
-  the graded audit's *a diff, not a verdict*; and lamdan's §3, which is worth
-  keeping because it was right and it is now fixed. Each section says which of
-  its conclusions still stands. The doc-link walk now enters `audit/` as well,
-  because a directory the walk does not enter is unchecked links.
-  **The fifth volume went on 1 December.** `AUDIT-lamdan-2026-08-30.md` had
-  stayed at the root because its items were open issues and tests cited it by
-  number. Its thirteen numbered items (#23 to #35) each have an answer in the
-  tree, so it is a section of `audit/README.md` with a row for each: ten fixed
-  and held by a test or a gate step, and three answered in part, with the part
-  that is not said in the row (#26 the feature gate declined, #27 the header's
-  *Nothing is decided in this crate*, #30 a document no row names). Comments
-  cite a row as `lamdan item N`. `a_citation_names_something_that_is_there.rs`
-  refuses a number the table does not have, a row that does not say where it
-  stands, a volume the page calls history that is still in the tree, and a
-  comment that names a volume by its file; six comments did, and one coverage
-  row breaks the table to prove it. **Not verified**: whether #29, #30 and #31
-  are closed on GitHub, which was not looked at. The three items about the seam
-  (#36, #37, #38) are not retired; they stay open below.
-- [x] #26 the leaf, and the three copies of one list — `WRITES`. The audit asked
-  for a re-framing and a feature gate. The re-framing is in the crate header: the
-  third surface, the only one nothing in this tree calls, the cost of that said
-  out loud. The feature gate is *declined*, recorded rather than omitted — it
-  would put ten tools and their tests behind a flag nobody sets, which is the
-  vacuous gate the tree names elsewhere. What was actually wrong in the crate was
-  smaller and worse: **ten write tools written out three times** (the catalogue's
-  second half, the door's alternation, the refusal test's table) and described as
-  *three* in two headers. `tools::WRITES` is the list now; the door reads it, the
-  catalogue is built from it, and a test compares the two catalogues — the
-  difference *is* `WRITES`, in both directions, as a comparison rather than a
-  fourth copy. Its weight claim did not survive `cargo tree`: the lane and the
-  index belong to default members.
-- [x] #51 *in this sefer*, and *these words and not their near forms* —
-  `mekoros::Asking`. Whole-word as a *rung* turned out to be here already (the
-  matching chip's `the word` is `Match::Word`, and it is the default); what was
-  missing was the **phrase search** saying it. `where_from` took four positional
-  arguments and had no way to hear either question, so a Sources panel was
-  offered near matches it had not asked for and could not turn off. `Asking`
-  carries `except`, `scope`, `whole_word` and `limit`; `whole_word` stops the
-  ladder and `Found.as_typed` makes *these words are in no sefer* a different
-  sentence from *too long to widen*; `scope` narrows through the same `Scope` the
-  window's chip builds, with `except` applied on top. Reached from three
-  surfaces in this repo — `girsa-index --in/--whole-word`, the MCP tool's `in_`/
-  `whole_word`, and `POST /where-from`'s `in`/`wholeWord` — with a slug that is
-  not on the shelf refused rather than searched. What is left is Ksav's own UI,
-  in the other repository.
-- [x] Found and not filed, the docs and tooling ones (`FINDINGS.md`) — all
-  done: F5 `docs/architecture.md` §7's mode table was right by hand and held
-  by nothing; F7 `tools/readme-numbers.sh` wrote padded numbers on macOS; F8
-  the window's tree-walking test failed in a checkout with `.ink/` worktrees;
-  F10 `girsa-index build` failed on a personal layer with no seforim of the
-  reader's own in it, after indexing everything else; F13 `docs/coverage.md`
-  counted in words and a dozen of the words were stale; F14 the terminal said
-  *1 results*.
-- [x] #29 the order the shelf is built in is the program's — `45aaf0f`. Four venues
-  restate it and `the_shelf_build_order_is_written_once.rs` holds each to
-  `tools/build-a-shelf.mjs`, in sequence. Ticked 1 December on the commit and a green
-  run; the box had been left open when it landed.
-- [x] #31 the companions list could be short with nothing saying so — `053162c`.
-  `a_shelf_built_by_the_documented_step_offers_the_graph.rs` runs the documented step
-  on a fixture shelf and names a sefer no schema declares. Ticked 1 December, as above.
-- [x] #30 the document gate reached two documents — `6c3b8c1` added four coverage
-  rows, two of them guards that are lines of prose. **And the ledger itself**, 1
-  December: this file listed six finished issues as open and four partly finished ones
-  as untouched. `the_plan_says_each_thing_once.rs` refuses an issue that has an entry
-  of its own and also stands on an open line, and refuses an unfinished item that the
-  ordered plan leaves out. It does not know whether a ticked box is true: a commit that
-  closes an issue and ticks nothing still gets past it, which is how these three boxes
-  stayed open.
-- [ ] #36/#37/#38 interop: decisions about the seam with Ksav and about the product, and
-  the owner's. (#27 is closed; it landed with #70 and #68.)
-- [x] Features: #63 smart navigation — all four surfaces. `girsa_app::nav` reads
-  the address; `girsa_app::meant` answers *which sefer is that name* when the
-  lexicon has nothing (folded titles and slugs, the worst word deciding,
-  `One`/`Several`/`None` and never a guess); `nav::suggest` is the layer that asks
-  the second question **only** where the first was silent, and hands back the
-  reader's own line with the name corrected; `Ctrl+G` opens `navbox.ts` over the
-  pane, which offers those lines as choices and asks again on a click; and
-  `girsa_app::source_sheet` assembles a parenthesised list into one docked column
-  (`sheetview.ts`), with each reference that could not be read drawn where the
-  passage would have been. 19 tests across the four, and the two unbuildable-here
-  shell adapters noted on the issue. What is left is Ksav's half: the combined-block
-  insertion that mirrors the sheet.
+
 - [~] #22 the grab-bag, item 5 of 7 only: a Hebrew `.txt` off DOS is read as
   its letters. Windows-1255 was already written out; CP862 was not, and a DOS
   file read as Windows came back as punctuation — `ספק` as `'"—` — with no
@@ -466,26 +153,7 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   **Left**: such a file is still not turned round, only named; ISO-8859-8 is
   read as windows-1255 (the same letters, other punctuation); items 1–4, 6
   and 7 are untouched.
-- [x] #67 A6 the catalogue as a list a reader can take away: `girsa-shelf
-  corpus personal list` writes one line of CSV per sefer, the reader's own
-  included, from `girsa_corpus::listing`. A field the catalogue does not state
-  is blank. `shelf` is where the bookcase stands the sefer, read off the same
-  tree the window draws (`Shelf::standing`), so a move shows in the list, and
-  the rows are in the order that tree is read, not the order of the index. `list <file>` writes the file itself, with a byte-order mark in
-  front so that Excel reads the Hebrew; with no file the same lines go down
-  the pipe unmarked. Held by `the_shelf_is_a_list_you_can_take_away.rs`, which
-  runs the binary over the fixture shelf. **Not verified**: it has not run on
-  a real shelf, and Excel was not there to open the file. The box on the issue
-  is not ticked; `gh` was signed out.
-- [x] #67 F8 the site's reference-jump cases as a regression list:
-  `a_place_typed_into_the_box_opens_there.rs` types them into the search
-  bar's citation mode (`Citations::look_up`) over a lexicon made by
-  `lexicon::from_schemas` from Sefaria's own spellings of three works. The
-  three quoted lines, the abbreviations with each gershayim character, the
-  numerals and both sides of a daf all open the right segment; nothing in the
-  resolver had to change. **Not verified**: the shipped lexicon, where a
-  short name can belong to a second sefer and the line becomes a choice. The
-  box on the issue is not ticked; `gh` was signed out.
+
 - [~] #47 two places somebody called parallel, side by side. **The relation
   was in the tree and nothing produces it**: `parallel-to` is an edge kind with
   provenance, the repair layer corrects it like any other link, both ends are
@@ -587,6 +255,7 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   two libraries. Nothing was downloaded, so the path that brings a newer
   archive to the disk was not run, and none of it has run on a real library
   or on Windows.
+
 - [~] #45 the sources a commentary quotes, as live references. The issue is
   five things: the quoted references of a unit kept as a property of it, the
   linkifier promoted from the reader's own writing to the corpus, an index
@@ -631,7 +300,7 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   mekor in the text. `Line::of` draws a page with no links in hand, reading
   a commentary's whole shard to draw one is a cost nobody has measured on a
   real shelf, and a new window surface waits on the ruling about the window
-  like the others (item 8 of the ordered plan). The quoted references are
+  like the others (item 4 of the ordered plan). The quoted references are
   not a stored property of a unit: they are worked out from the line and its
   links on each ask. The index from a source to who quotes it is
   `inbound.jsonl`, as it was, and nothing was added to it. The packet field
@@ -649,11 +318,426 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   under node; `eyes`, which would press the disabled button, was not run.
   The issue itself was not read: its five items are from the notes of the
   session that read it on 30 November.
-- [ ] Features with code in the tree and no entry here saying what landed or what is
-  left: none; the three that had code standing before this merge each have an
-  entry of their own above. Not started: #49 mitzvot registry, #50 lanes, #18
-  plugins, #20 magiah. (Those with an entry of their own are not repeated on
-  this line.)
+
+## D — Needs a real shelf (about 15 GB and the network)
+
+- [ ] #16 re-ingest Otzaria (stale shelf). The first item that unblocks more
+  than it costs: every *not verified: it has not run on a real shelf* in this
+  ledger, and the data for #49, #20 and the rest of the grab-bag. A shelf is about
+  15 GB; on 1 December this machine did not have it. Proof and order:
+  `docs/PLAN-2026-12-17.md` item 17.
+
+- [ ] Not started: #49 mitzvot registry, #20 corpus-based typo detection,
+  #18 plugins, #50 lanes. #49 and #20 wait on #16; #18 and #50 are named in
+  *What I would drop* in `docs/PLAN-2026-12-17.md`; #19 (embeddings) is closed
+  as answered there and is off the open lines. Ordered plan items 18, 19, 20.
+
+# Done — the ledger, clustered
+
+## The gate, the ledger and the documentation
+
+- [x] #28 Rust↔TS command boundary generator/cross-check (unblocks safe renames). (Medium)
+  Landed 2026-11-08: `tools/commands.mjs` reads the four lists of the same surface
+  — the `#[tauri::command]` declarations in `lib.rs`, the `generate_handler![…]`
+  registration, the `call<>(…)` sites in `app/src/api.ts`, and the browser shim's
+  87 `case "…"` labels — and fails on any disagreement, in either direction, plus
+  a duplicate in any of them. They agree today (138 / 138 / 138); nothing checked
+  that they did. `--self-test` breaks each list in memory and demands the check
+  notice (4/4), so the gate step cannot pass vacuously. `--where <name>` prints
+  every site a rename has to touch — 9 for `recent`, including the dev-fixture
+  `case` that a shell-only rename would leave behind and that no compiler sees.
+  In the gate (`tools/verify.mjs`, two steps) and in the rust job's CI steps.
+  Three prose counts had already drifted past the file they described — the
+  module doc said "the twelve commands", `ci.yml` said "5,018 lines and all 100
+  tauri commands", against 138 in a 6,914-line file — so the numbers are out of
+  the prose and the tool prints them.
+
+- [x] #33 resolving test for spec §N / W-needs citations (unblocks #35-class rot). (Low)
+  Landed 2026-11-12 in `265cc97`, with #35: `a_citation_names_something_that_is_there.rs`
+  reads every comment in the tree for `spec.md §N`, `BUILDER.md §N`, `W<n>` and
+  `B<n>` and demands each number exist in the file it names. It found five
+  things on the way — `W29`, `W44b`, a `§19` that was in no document, ~90 `B<n>`
+  citations whose source file had been deleted, and one `§1.2` of nothing.
+
+- [x] #68 the command layer was one 6,914-line file with `api.ts` as its twin.
+  **Landed** as twenty-two domain modules under `app/src-tauri/src/commands/` plus
+  `state.rs`, one domain per commit, pure movement, `node tools/commands.mjs` green
+  at 140/140/140 after every one (#28 pins the surface, so the split was verified
+  rather than trusted). `lib.rs` is 591 lines: the handler list, the plugins, `run`,
+  and the two commands that open a corpus. The measurement moved with it —
+  `shell-lines` walks the tree now (#72's shape, one split later). (Medium)
+
+- [x] #72 both programs that recount the README counted `#[tauri::command]` in
+  `lib.rs` alone, so #68's first move put the number one behind — and
+  `tools/readme-numbers.sh` wrote the wrong one back. **Landed**: both walk the
+  whole `app/src-tauri/src/` tree, and the rule is tested against a temporary
+  tree (`a_command_declared_outside_lib_rs_is_counted`) rather than against this
+  repository's current arrangement.
+
+- [x] #35 the false `§12` citations — `5763a92`. Item 13's header was fixed by
+  hand in November and held by a test; walking the same sentence found the
+  address cited **twice more** in the same crate (*may a program write into your
+  own layer*, and the test that asserts it), because §12 is Architecture and
+  your own layer is §11. The rule that can be mechanised now is: a
+  parenthesised citation on a line naming a subject a reader has been misled
+  about must resolve to a section that says it. The half that cannot be checked
+  by content (§12's storage sentence mentions *personal layer*, and mentioning a
+  thing is not what may be written to it) is held by name, and the test says why
+  rather than passing quietly.
+
+- [x] #34 spec.md's own tables are guarded like the README's — `dc01a2c`. §2.3's
+  union and Otzaria-only cells carry markers and `girsa-import` reads them out
+  of the document instead of remembering `7576`/`978` beside it; §9.3's mode
+  count is `girsa_search::Mode`'s variants, recounted. `spec.md` is in `PAGES`,
+  so any marker in it must have a measurer — this tree's, a program the gate
+  runs, or `MEASURED_ON_A_SHELF`, which holds the only thing a checkout can
+  prove about a corpus number: that the program measuring it reads the number
+  out of the document.
+
+- [x] #78/#79 the mutation tool's debris, and what it put into HEAD — `a ledger,
+  a sweep and a gate that refuses`. `tools/mutation.mjs` restores in a `finally`,
+  which covers a throw and not a signal, and a killed run left two guards broken
+  in the working tree; `git add -A` then published them (`if false =>` in the
+  read-only MCP door, and the importer's `lexicon.tsv` write). The checker that
+  would have caught it was right all along — `check-coverage.mjs` names the
+  missing guard — it had simply been run on a tree that changed a minute later.
+  So: a ledger of original bytes under `tools/.mutation-in-flight/` (gitignored)
+  written before the first break and swept at the next start, `--restore` to do
+  only that, handlers for `SIGINT`/`SIGTERM`, a `--self-test` that proves the
+  restore in a scratch directory (a gate step, because this code only runs when
+  something has already gone wrong), and `node tools/verify.mjs` now refuses to
+  gate a tree holding a ledger. Not fixed: a person can still run the gate and
+  then mutate the tree; a pre-commit hook is a tooling decision, not this patch.
+
+- [x] #32 the audit volumes are history, and their conclusions are a page —
+  `audit/README.md`. Four documents, ~165 KB of narrative that nothing ran and
+  nothing cross-checked, replaced by 2–3 conclusions each: the performance
+  audit's *two findings were one story* and its lanes; the correctness audit's
+  *the seams between two processes and the paths a guard does not reach*;
+  the graded audit's *a diff, not a verdict*; and lamdan's §3, which is worth
+  keeping because it was right and it is now fixed. Each section says which of
+  its conclusions still stands. The doc-link walk now enters `audit/` as well,
+  because a directory the walk does not enter is unchecked links.
+  **The fifth volume went on 1 December.** `AUDIT-lamdan-2026-08-30.md` had
+  stayed at the root because its items were open issues and tests cited it by
+  number. Its thirteen numbered items (#23 to #35) each have an answer in the
+  tree, so it is a section of `audit/README.md` with a row for each: ten fixed
+  and held by a test or a gate step, and three answered in part, with the part
+  that is not said in the row (#26 the feature gate declined, #27 the header's
+  *Nothing is decided in this crate*, #30 a document no row names). Comments
+  cite a row as `lamdan item N`. `a_citation_names_something_that_is_there.rs`
+  refuses a number the table does not have, a row that does not say where it
+  stands, a volume the page calls history that is still in the tree, and a
+  comment that names a volume by its file; six comments did, and one coverage
+  row breaks the table to prove it. **Not verified**: whether #29, #30 and #31
+  are closed on GitHub, which was not looked at. The three items about the seam
+  (#36, #37, #38) are not retired; they stay open below.
+
+- [x] #26 the leaf, and the three copies of one list — `WRITES`. The audit asked
+  for a re-framing and a feature gate. The re-framing is in the crate header: the
+  third surface, the only one nothing in this tree calls, the cost of that said
+  out loud. The feature gate is *declined*, recorded rather than omitted — it
+  would put ten tools and their tests behind a flag nobody sets, which is the
+  vacuous gate the tree names elsewhere. What was actually wrong in the crate was
+  smaller and worse: **ten write tools written out three times** (the catalogue's
+  second half, the door's alternation, the refusal test's table) and described as
+  *three* in two headers. `tools::WRITES` is the list now; the door reads it, the
+  catalogue is built from it, and a test compares the two catalogues — the
+  difference *is* `WRITES`, in both directions, as a comparison rather than a
+  fourth copy. Its weight claim did not survive `cargo tree`: the lane and the
+  index belong to default members.
+
+- [x] Found and not filed, the docs and tooling ones (`FINDINGS.md`) — all
+  done: F5 `docs/architecture.md` §7's mode table was right by hand and held
+  by nothing; F7 `tools/readme-numbers.sh` wrote padded numbers on macOS; F8
+  the window's tree-walking test failed in a checkout with `.ink/` worktrees;
+  F10 `girsa-index build` failed on a personal layer with no seforim of the
+  reader's own in it, after indexing everything else; F13 `docs/coverage.md`
+  counted in words and a dozen of the words were stale; F14 the terminal said
+  *1 results*.
+
+- [x] #29 the order the shelf is built in is the program's — `45aaf0f`. Four venues
+  restate it and `the_shelf_build_order_is_written_once.rs` holds each to
+  `tools/build-a-shelf.mjs`, in sequence. Ticked 1 December on the commit and a green
+  run; the box had been left open when it landed.
+
+- [x] #31 the companions list could be short with nothing saying so — `053162c`.
+  `a_shelf_built_by_the_documented_step_offers_the_graph.rs` runs the documented step
+  on a fixture shelf and names a sefer no schema declares. Ticked 1 December, as above.
+
+- [x] #30 the document gate reached two documents — `6c3b8c1` added four coverage
+  rows, two of them guards that are lines of prose. **And the ledger itself**, 1
+  December: this file listed six finished issues as open and four partly finished ones
+  as untouched. `the_plan_says_each_thing_once.rs` refuses an issue that has an entry
+  of its own and also stands on an open line, and refuses an unfinished item that the
+  ordered plan leaves out. It does not know whether a ticked box is true: a commit that
+  closes an issue and ticks nothing still gets past it, which is how these three boxes
+  stayed open.
+
+- [x] #12 the OCR harness kept its own copy of the normalizer — `e2862d0`. It cannot be
+  deleted, because the harness is node on a machine that may have no cargo, so
+  `the_ocr_harness_normalizes_like_the_crate.rs` pins the copy to the crate. Ticked 1
+  December on the commit and a green run.
+
+## Corpus, import and the shelf
+
+- [x] #24 byte-exact re-import matcher — **verified held**: `296e4ad` compares
+  through `normalize`, so a nikud edit costs no name.
+
+- [x] #69 the lexicon holds Sefaria's spellings, not the reader's: `brachos`,
+  `rambam hilchos teshuva`, `mishnayos peah`, `shulchan aruch orech chaim` all
+  come back unresolved against the shipped `corpus/lexicon.tsv` (measured, #63).
+  **Landed** in `girsa_corpus::lexicon::reader_spellings`, applied by
+  `build-lexicon` rather than to the shipped file: substitutions to a fixed
+  point plus the Rambam prefix, with a negative test that `Bava Basra` makes
+  nothing.
+
+- [x] #67 A6 the catalogue as a list a reader can take away: `girsa-shelf
+  corpus personal list` writes one line of CSV per sefer, the reader's own
+  included, from `girsa_corpus::listing`. A field the catalogue does not state
+  is blank. `shelf` is where the bookcase stands the sefer, read off the same
+  tree the window draws (`Shelf::standing`), so a move shows in the list, and
+  the rows are in the order that tree is read, not the order of the index. `list <file>` writes the file itself, with a byte-order mark in
+  front so that Excel reads the Hebrew; with no file the same lines go down
+  the pipe unmarked. Held by `the_shelf_is_a_list_you_can_take_away.rs`, which
+  runs the binary over the fixture shelf. **Not verified**: it has not run on
+  a real shelf, and Excel was not there to open the file. The box on the issue
+  is not ticked; `gh` was signed out.
+
+## Search, words and places
+
+- [x] #17 a word and what it wears, and a word that was typed wrong.
+  **Endings** (`girsa_search::endings`, `Rung::Endings`): `כתב` reaches `כתבו`,
+  `ספר` reaches `ספרים`, a typed `ספרים` reaches `ספר`. A closed table and
+  three floors, not morphology — §9.4 stands and the root rung is still
+  deferred.
+  **Spellings** (`girsa_search::spellings`): every `ו` and `י` inside a word at
+  once, where `girsa-hebrew`'s rung moved one — `דבר` reaches `דיבור`. A `ו` is
+  never a `י`, and a word of two letters is neither end of it, which is
+  narrower than it was, on purpose (`יום` reached `ים`).
+  **The three meet on one word** (`Rule::Shaped`): `והכוהנים` answers `כהן`.
+  One alternative where there were eight, so a Smart phrase of four words
+  answers where it was refused.
+  **A sixth mode, Mistyped** (`girsa_search::mistyped`, `--mistyped`): one
+  mistake a word forgiven — a letter for one that sounds like it, or two the
+  wrong way round — and nothing else. Not a rung, never applied by Smart;
+  offered with its count on a literal zero. **This amends spec.md §16** (6,
+  and a new 6c): the ruling was delegated with the work.
+  **Count-reporting, in the window**: what a search did crosses as data
+  (`bar::Note`) and the window says it in its own words, with *[exact form
+  only]*. It had been drawing every Smart search as *the action failed*.
+  Five mutation-table rows between them, each broken by hand and seen red.
+  **Not verified**: none of it has run on a real shelf — the cost of the wider
+  patterns and how much they drown are unmeasured — and the Tauri window was
+  not opened; the window half is held by a browser against a pretend shell.
+  Otzaria's *slop of two* in its fuzzy mode is not taken: how the words stand
+  is a chip here. The issue is still open on GitHub; `gh` was signed out.
+
+- [x] #2 search recall/pagination/identity bundle, #3 stale races/blocking, #7
+  validation consistency — all three closed 2026-08-27; the audit's successors
+  live in this plan (`#59`–`#62`).
+
+- [x] #62 unbounded regex bound — `378c781`. `Query::parse` checked what a pattern
+  said and never how much of it there was; `MOST_PATTERNS` (16) and
+  `MOST_PATTERN_CHARS` (200) are refused rather than trimmed, and the automaton
+  size limit that is tantivy's is named in the module docs so nobody hunts for it.
+
+- [x] #48 a word and **every** place the shelf says it. **Engine half**
+  (`girsa_search::concordance`, `girsa-index concordance`, MCP `concordance`): no
+  second store was needed — the term dictionary is `form → segments`, and one term
+  in address order is that map read out (975 places for `כארי` in 457 seforim off
+  the 5M-segment index, 0.25 s). Not a search: it does not rank (all hits matched
+  the same form), does not page (a bounded list says it was cut), and does not
+  widen (`כאריי` is one letter from 975 places and answers zero).
+  **Window half landed**: highlight a word, `Ctrl+Shift+A`. The word is lit in
+  every sefer on screen and a column beside the reading lists the places — the
+  shelf, or the sefer in front of you — and a place that is opened lands on the
+  word. Three things had to be true for that and were not:
+  the page and the list have to mean the same word (`girsa_app::inside::said`
+  asks the index's own tokenizer and never looks inside a word; a test in
+  `girsa-mcp` holds the two to each other for every word of every fixture
+  sefer); the word has to be read off the **sefer** and not the page, which by
+  default draws `אלקים` where the shelf says `אלהים` (`inside::written_at`); and
+  the marks have to follow the reader (`PaneView` keeps the places and paints
+  lines as they load). Two defects in the half that landed on 25 November went
+  with it: a match that was the whole of a run got no mark, and a match across
+  two runs was marked in the first only. Neither could be seen from `app/test`,
+  which has no document, so `eyes` now runs `pane.ts` and `concordanceview.ts`
+  in a browser against a pretend shell (25 checks; 6 of them go red with the
+  old `cutRuns` and `paint` put back).
+  Not done, and said: the Tauri window itself was not driven — the shell's three
+  commands are type-checked and their arguments cross-checked, not run — and
+  nothing here has seen WebKit.
+  **The acceptance, past 500 places** (28 November, after reading the commit
+  back): *lists every occurrence* was not true of the issue's own example. The
+  list stopped at 500 with no way on, the 500 were the search's top-ranked
+  rather than the first, and the page stopped lighting — and landing on the
+  word — after 500 places in a sefer. Now an answer is a stretch of the list in
+  reading order and `from` reaches the next one (window *more*, `--from`, MCP
+  `from`), cut by walking the seforim in order rather than off ranked pages;
+  `inside::said` marks every place; and the find bar and the concordance each
+  keep their own lit places instead of wiping each other's. Pinned by a walk of
+  1,350 places through three seforim, by `said` over 1,502, and by seven more
+  checks in a browser. Still narrower than it sounds, and in
+  `docs/record/the-shelf-and-the-search.md`: a place is a line, the seforim are
+  in slug order, and only the keyboard opens it.
+
+- [x] #74 nav asks the wrong questions twice — `7b7ff4d`. `bare_place` reads
+  Hebrew numerals through `girsa_ref`'s reader (strict enough that a word that
+  merely sums to a number, like `ייחוד`, does not become a "which sefer?"), and
+  `Nav::Several` carries `unread` so one ambiguous member no longer sinks the
+  whole list: the refs that resolved are answered, the rest is named, three ways. (Low)
+
+- [x] #51 *in this sefer*, and *these words and not their near forms* —
+  `mekoros::Asking`. Whole-word as a *rung* turned out to be here already (the
+  matching chip's `the word` is `Match::Word`, and it is the default); what was
+  missing was the **phrase search** saying it. `where_from` took four positional
+  arguments and had no way to hear either question, so a Sources panel was
+  offered near matches it had not asked for and could not turn off. `Asking`
+  carries `except`, `scope`, `whole_word` and `limit`; `whole_word` stops the
+  ladder and `Found.as_typed` makes *these words are in no sefer* a different
+  sentence from *too long to widen*; `scope` narrows through the same `Scope` the
+  window's chip builds, with `except` applied on top. Reached from three
+  surfaces in this repo — `girsa-index --in/--whole-word`, the MCP tool's `in_`/
+  `whole_word`, and `POST /where-from`'s `in`/`wholeWord` — with a slug that is
+  not on the shelf refused rather than searched. What is left is Ksav's own UI,
+  in the other repository.
+
+- [x] Features: #63 smart navigation — all four surfaces. `girsa_app::nav` reads
+  the address; `girsa_app::meant` answers *which sefer is that name* when the
+  lexicon has nothing (folded titles and slugs, the worst word deciding,
+  `One`/`Several`/`None` and never a guess); `nav::suggest` is the layer that asks
+  the second question **only** where the first was silent, and hands back the
+  reader's own line with the name corrected; `Ctrl+G` opens `navbox.ts` over the
+  pane, which offers those lines as choices and asks again on a click; and
+  `girsa_app::source_sheet` assembles a parenthesised list into one docked column
+  (`sheetview.ts`), with each reference that could not be read drawn where the
+  passage would have been. 19 tests across the four, and the two unbuildable-here
+  shell adapters noted on the issue. What is left is Ksav's half: the combined-block
+  insertion that mirrors the sheet.
+
+- [x] #67 F8 the site's reference-jump cases as a regression list:
+  `a_place_typed_into_the_box_opens_there.rs` types them into the search
+  bar's citation mode (`Citations::look_up`) over a lexicon made by
+  `lexicon::from_schemas` from Sefaria's own spellings of three works. The
+  three quoted lines, the abbreviations with each gershayim character, the
+  numerals and both sides of a daf all open the right segment; nothing in the
+  resolver had to change. **Not verified**: the shipped lexicon, where a
+  short name can belong to a second sefer and the line becomes a choice. The
+  box on the issue is not ticked; `gh` was signed out.
+
+- [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
+  exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
+  `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud
+  when `corpus/` is absent; the corpus-free half that keeps a sefer's name out of an
+  address is `girsa_app::nav`'s `is_a_place`. (Medium)
+
+## Corrections, links and durability
+
+- [x] #43 anchor ref+range binding surviving re-segmentation (unblocks #44–#48). (High)
+  Landed 2026-10-05: `girsa_corpus::span::Anchored { at, span, was }` is one rule
+  for "which segment, which words", and every stored range in the tree goes
+  through it. Three silent misplacements fixed — the mined anchor's offset read
+  against the text you have corrected, a pin with no words to be found again by,
+  and a pin's offsets placed on a piece of a cut parent that does not hold them.
+  `span_on` asks `Standing` and takes the printed text as well as the drawn one.
+
+- [x] #55 poisoned fetch queue reports success. (High → **Low**, and the reason
+  is in the commit: `run` cannot poison its own queue, so the defect was the
+  *type*. `next_target` returned `Option`, which cannot say "broken", so the
+  invariant lived in a comment — and the comment named the exact failure the
+  line below it caused. Now `Result<Option<Target>, usize>`, propagated as
+  `FetchError::QueuePoisoned { skipped }`. The resolving test needs no network
+  and no corpus, which needed a seam: the worker loop is `drive()` now and `run`
+  builds the queue.)
+
+- [x] #56 one bad line disables whole landing index. (High → **Low**, and the
+  issue's fix is rejected: skipping a row drops the byte range every edge landing
+  on one place lives in, so the index answers with *fewer* links than the gate
+  and breaks the one property licensing a second read path —
+  `the_index_and_the_gate_answer_alike_for_every_place`. `mutation.mjs` breaks
+  the guard *into the shape the issue proposed* so the thing asked for is the
+  thing proved wrong. The defect was four facts behind one `Option`; they are
+  now four, and the damaged case reaches the reader as *slow, not short*.)
+
+- [x] #54 corrupt session.json resets then overwrites. (High)
+  Landed 2026-11-12 in `9d11125`: a file that will not read is kept, not
+  replaced, and the window says where it went.
+
+- [x] #53 MCP read re-parses whole sefer per call. (High)
+  Landed 2026-11-18 in `57cd36f`: `Server::sefer` holds the parsed sefer in
+  `girsa_app::held::Held`, the cache the window already had, and `fix`/`unfix`
+  forget it in the turn they write. `a_sefer_is_parsed_once.rs` asserts the
+  sharing with `Arc::ptr_eq` and the invalidation by reading after a correction;
+  both were watched failing.
+
+- [x] #59 merge drops unserializable, #58 negative-cache poison, #57 anchor
+  substring-match — all three landed: `ffe186a` (a record that will not write is
+  refused rather than written as an empty line, so a merge can no longer count
+  two unreadable records as one it already had), `d523bf1` (three caches stopped
+  remembering absence — the shelf and the citation bar both held *I could not
+  find it* as *there is none*, and the shelf grows mid-session), `10e449e`
+  (`data-order` no longer matches inside `xdata-order`).
+
+- [x] #60 SegmentStore O(n) — `526a1e3`. The nth segment was `live.keys().nth(n)`,
+  so a sweep of a sefer was quadratic: twice the sefer cost 4.1× the sweep. The
+  order is kept beside the map now, and `resolve_into` carries a visited set so a
+  redirect diamond is walked once per id rather than once per path.
+
+- [x] #61 a drawer that would not list was an empty drawer, and a document that
+  would not read was left out of *who cites this*. **Verified 1 December, and
+  half of the closing does not hold.** The issue was read on its page: filed
+  2026-09-09 as Medium/perf against `crates/girsa-desk/src/buffer.rs` and closed
+  nine minutes later as *INVALID*, *correct for note-sized buffers, no hot-loop*.
+  It made two claims and the closing answers one.
+  **`Buffer::insert` is O(n) a keystroke, and `list` reads the directory on
+  every call**: the closing holds, for a stronger reason than it gave. Nothing
+  on a keystroke calls `insert` at all (the window types into its own box and
+  sends the whole text to `buffer_save`; its callers are an example and
+  tests), and `list` is asked when the drawer opens and on a click. That is
+  read off the code. No test holds it and none is owed.
+  **`list` collapses I/O errors into no buffers**: the closing does not mention
+  it, and it was true. `read_dir(…).into_iter().flatten()` made a drawer that
+  will not open a drawer with nothing in it, and `who_cites` then passed over
+  any buffer that would not read, so *nothing of yours cites this place* was
+  said of documents nobody had opened. That is the defect of the three caches
+  that stopped remembering absence, in the one layer that cannot be downloaded
+  again. Now `Buffer::list` is a `Result` (a drawer not made yet is still
+  empty, and a hidden file is not listed), and `girsa_desk::Cited` is two
+  lists, `by` and `unread`, so no caller can count the second as the first.
+  On every surface that asks: MCP `who_cites` always sends `unread`;
+  `girsa-notes cites` says it on stderr and then says *nothing that could be
+  read*; the links panel draws the rows that read, puts the refusal in its
+  note, and says *none* only when every document was read (`whoCitesSaid`);
+  and the writing drawer says why it opened today's document and not the last
+  one written.
+  Held by `a_drawer_that_will_not_open_is_not_an_empty_drawer` and
+  `who_cites_says_which_of_your_documents_it_could_not_read`, a mutation-table
+  row each, broken by hand and seen red; three more tests in the crate, one
+  more over the wire, and five checks in `links.test.mjs`, four of them seen
+  red with the function broken by hand.
+  **Not verified**: no browser drew either change to the window, which the
+  type check and the node suite passed, and the Tauri window was not opened.
+  **Not changed**: a `.ksav` in the drawer whose name is not Unicode is still
+  passed over, because nothing can open it by a name. The issue stays closed
+  on GitHub under the label that was half right; nothing was written there.
+
+- [x] #77 correcting a typo on a corrected sefer cost 5x what it costs on an
+  empty one, and half of that was work done twice. Landed 2026-11-18 in
+  `1b59fbd`: `replay` asked every line whether it was a tombstone, parsing it
+  whole to find out (a third of the layer open), and `Layer::apply` built a
+  `Vec` per segment for 18,120 segments. And the guardrail itself: at sixteen
+  thousand corrections the empty layer is not the other end of a ratio, so the
+  top measurement is a doubling (8k against 16k, allowance 3, measured 1.44–1.56).
+
+## The window, the commands and the services
+
+- [x] #15 an edge paints what it added — `6600d50`. `grown` bounded the page and
+  nothing bounded the work of adding to it: every `extend()` repainted the whole
+  window (1000 rows) and asked `querySelector` about every mark in the sefer.
+  `added()` and `byLine()` are functions now, `paint(rows)` is the scoped half,
+  and 240 edges cost 72,400 row visits instead of 243,900.
+
 - [x] #14 the words of a chain are one request: the chain panel sent a
   `link_words` request for each sefer its walk reached (already a list of
   places per sefer, never a request per hop); it sends one for the walk now,
@@ -672,13 +756,14 @@ Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
   panels of the fixture shelf: 63 requests before, 38 after, 63 seforim asked
   about either way, the list's HTML identical for all 38. Held by
   `tools/eyes.mjs` and `links.test.mjs`. Same limit and the same cost.
-- [x] #12 the OCR harness kept its own copy of the normalizer — `e2862d0`. It cannot be
-  deleted, because the harness is node on a machine that may have no cargo, so
-  `the_ocr_harness_normalizes_like_the_crate.rs` pins the copy to the crate. Ticked 1
-  December on the commit and a green run.
+
 - [x] #11 a shelf that could not be read drew an empty scope tree — `a0aee5e`, closed
   2026-09-03 and **verified 1 December**: `app/test/scope.test.mjs` is there and passes
   with the rest of the window's tests.
 
 ## Routing rule for new issues
-Any AI opening an issue here MUST insert it into the phase above it belongs in. Data-model/boundary items (#43/#28-class) go in Phase 1 even if filed later; never append features above integrity fixes. See AI_ISSUE_ROUTING.md.
+Any AI opening an issue here MUST insert it into `docs/PLAN-2026-12-17.md`
+under the cluster it belongs in (A questions, B startable, C half-built, D
+shelf-blocked), and give it an entry here. A ruling or boundary item goes in A
+even if filed later; never append a feature above a correctness fix. See
+AI_ISSUE_ROUTING.md.
