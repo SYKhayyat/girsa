@@ -34,6 +34,8 @@ fn an_import_that_stops_after_its_first_flush_leaves_the_incoming_half_unknown()
     let dir = scratch("link-import-stopped");
     let corpus = dir.join("corpus");
     copy_tree(girsa_fixture::linked().root(), &corpus);
+    let fixture_works = fs::read_dir(corpus.join("works")).unwrap().count();
+    assert!(fixture_works > 0, "the fixture has seforim to import");
     let slug = "bavli/berakhot";
     let work = corpus.join("links").join(slug);
     assert!(
