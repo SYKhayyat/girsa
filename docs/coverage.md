@@ -205,7 +205,7 @@ first ones written that way rather than the last.
   finding-12 fixes; the network half cannot be exercised without the libraries.
 * **girsa-nearby** — the smallest crate in the tree and the least swept:
   **1**<!--=integration-girsa-nearby--> integration file and the unseen unit tests.
-* **app/src-tauri** — **8,870**<!--=shell-lines--> lines of shell commands held by
+* **app/src-tauri** — **8,868**<!--=shell-lines--> lines of shell commands held by
   clippy, fmt, the wire tests and the **27**<!--=rules--> source-reading checks,
   not by tests that drive the commands. Measured on every run by
   `node tools/commands.mjs`, in three registers that are each checked in both
