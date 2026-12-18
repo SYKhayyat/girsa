@@ -88,17 +88,34 @@ Sefaria's own terms are at <https://www.sefaria.org/terms>.
 
 The big one, and the reason Girsa reads `.txt` trees at all.
 
-**Download:**
-<https://github.com/Sivan22/otzaria-library/releases/download/latest/otzaria_latest.zip>
-— 1.28 GB zipped. Unzip it anywhere; the folder you point Girsa at is the one
-containing `אוצריא/` and `metadata.json`.
+**Download:** the newest `otzaria_latest.zip` in
+<https://github.com/Otzaria/otzaria-library/releases> — 1.30 GB zipped as of
+2026-12-17, and a new one every few days. Unzip it anywhere; the folder you
+point Girsa at is the one containing `אוצריא/` and `metadata.json`.
 
 ```sh
-girsa-import      corpus C:\Downloads\otzaria_latest
-girsa-link-import corpus C:\Downloads\otzaria_latest
+node tools/build-a-shelf.mjs corpus --download-otzaria   # 1.30 GB, then everything else
 ```
 
-It is the library behind the [Otzaria app](https://github.com/Sivan22/otzaria),
+**The address is not written down here on purpose.** That repository's tags are
+content-addressed (`library-links-50092592439-1-af8a84aad326`), so
+`releases/download/latest/…` is a 404 there and the newest asset has to be asked
+for through the releases API. `build-a-shelf.mjs` does that, prints the tag it
+chose, and takes `--otzaria-repo` / `--otzaria-url` when you want a different
+one.
+
+> **The address used to be `Sivan22/otzaria-library`**, whose only release is
+> 2024-12-23 and which has not been pushed to since 2025-02-01. That mirror
+> holds 5,962 `.txt` files, one per volume, named the way Sefaria names things;
+> the maintained release holds 2,947 files, whole seforim with the volumes
+> merged, under Otzaria's own names — and the acharonim `spec.md` §2.3 names are
+> in **it**, not in the mirror. The two are not interchangeable: imported side
+> by side they merge with Sefaria at 17 works against the mirror's 5,637, which
+> is #92. `--union` builds one tree out of both, collapsing what is provably the
+> same sefer by title and by text, and writing the pairs it will not decide to
+> `near-misses.json`.
+
+It is the library behind the [Otzaria app](https://github.com/Otzaria/otzaria),
 and it carries roughly a thousand seforim Sefaria has no text for at all — the
 acharonim layer, which is disproportionately what you actually reach for at
 11pm.
