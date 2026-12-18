@@ -1,11 +1,483 @@
 [
   {
+    "title": "ר חננאל על בראשית",
+    "at": "אוצריא/תנך/ראשונים/רבינו חננאל/תורה/ר חננאל על בראשית.txt",
+    "size": 63013,
+    "looks_like": "ר חננאל על שמות",
+    "or": "אוצריא/תנך/ראשונים/רבינו חננאל/תורה/ר חננאל על שמות.txt",
+    "containment": 1,
+    "ratio": 0.69,
+    "verdict": "too little text to judge (4 sampled lines) — kept apart"
+  },
+  {
+    "title": "קובץ שיטות קמאי על פסחים",
+    "at": "אוצריא/תלמוד בבלי/ראשונים/‏‏קובץ שיטות קמאי/סדר מועד/קובץ שיטות קמאי על פסחים.txt",
+    "size": 22112360,
+    "looks_like": "תוספות שאנץ על פסחים",
+    "or": "אוצריא/תלמוד בבלי/ראשונים/תוספות שאנץ/סדר מועד/תוספות שאנץ על פסחים.txt",
+    "containment": 1,
+    "ratio": 0.06,
+    "verdict": "too little text to judge (29 sampled lines) — kept apart"
+  },
+  {
+    "title": "קובץ שיטות קמאי על עבודה זרה",
+    "at": "אוצריא/תלמוד בבלי/ראשונים/‏‏קובץ שיטות קמאי/סדר נזיקין/קובץ שיטות קמאי על עבודה זרה.txt",
+    "size": 17605016,
+    "looks_like": "חידושי הראבד על עבודה זרה",
+    "or": "אוצריא/תלמוד בבלי/ראשונים/חידושי הראבד על עבודה זרה.txt",
+    "containment": 1,
+    "ratio": 0.03,
+    "verdict": "too little text to judge (18 sampled lines) — kept apart"
+  },
+  {
+    "title": "קובץ שיטות קמאי על עבודה זרה",
+    "at": "אוצריא/תלמוד בבלי/ראשונים/‏‏קובץ שיטות קמאי/סדר נזיקין/קובץ שיטות קמאי על עבודה זרה.txt",
+    "size": 17605016,
+    "looks_like": "תלמידי רבנו יונה על עבודה זרה",
+    "or": "אוצריא/תלמוד בבלי/ראשונים/תלמידי רבנו יונה על עבודה זרה.txt",
+    "containment": 1,
+    "ratio": 0.02,
+    "verdict": "too little text to judge (7 sampled lines) — kept apart"
+  },
+  {
+    "title": "קובץ שיטות קמאי על עבודה זרה",
+    "at": "אוצריא/תלמוד בבלי/ראשונים/‏‏קובץ שיטות קמאי/סדר נזיקין/קובץ שיטות קמאי על עבודה זרה.txt",
+    "size": 17605016,
+    "looks_like": "חידושי הראה על עבודה זרה",
+    "or": "אוצריא/תלמוד בבלי/ראשונים/חדושי הראה/חידושי הראה על עבודה זרה.txt",
+    "containment": 1,
+    "ratio": 0.02,
+    "verdict": "too little text to judge (5 sampled lines) — kept apart"
+  },
+  {
+    "title": "קובץ שיטות קמאי על עבודה זרה",
+    "at": "אוצריא/תלמוד בבלי/ראשונים/‏‏קובץ שיטות קמאי/סדר נזיקין/קובץ שיטות קמאי על עבודה זרה.txt",
+    "size": 17605016,
+    "looks_like": "רבינו יהונתן מלוניל על עבודה זרה",
+    "or": "אוצריא/תלמוד בבלי/ראשונים/ריף/מפרשים/רבינו יהונתן מלוניל/רבינו יהונתן מלוניל על עבודה זרה.txt",
+    "containment": 1,
+    "ratio": 0.02,
+    "verdict": "too little text to judge (4 sampled lines) — kept apart"
+  },
+  {
+    "title": "קובץ שיטות קמאי על עירובין",
+    "at": "אוצריא/תלמוד בבלי/ראשונים/‏‏קובץ שיטות קמאי/סדר מועד/קובץ שיטות קמאי על עירובין.txt",
+    "size": 11069602,
+    "looks_like": "רבינו חננאל בן שמואל על עירובין",
+    "or": "אוצריא/תלמוד בבלי/ראשונים/ספרים מתוך קובץ שיטות קמאי/רבינו חננאל בן שמואל על עירובין.txt",
+    "containment": 1,
+    "ratio": 0.07,
+    "verdict": "too little text to judge (8 sampled lines) — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "ברכת הזבח על ערכין",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/ברכת הזבח/ברכת הזבח על ערכין.txt",
+    "containment": 1,
+    "ratio": 0.02,
+    "verdict": "too little text to judge (17 sampled lines) — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "צאן קדשים על תמורה",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/צאן קדשים/צאן קדשים על תמורה.txt",
+    "containment": 1,
+    "ratio": 0.02,
+    "verdict": "too little text to judge (23 sampled lines) — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "ברכת הזבח על מעילה",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/ברכת הזבח/ברכת הזבח על מעילה.txt",
+    "containment": 1,
+    "ratio": 0.02,
+    "verdict": "too little text to judge (18 sampled lines) — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "ברכת הזבח על כריתות",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/ברכת הזבח/ברכת הזבח על כריתות.txt",
+    "containment": 1,
+    "ratio": 0.02,
+    "verdict": "too little text to judge (28 sampled lines) — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על ביצה",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על ביצה.txt",
+    "containment": 1,
+    "ratio": 0.07,
+    "verdict": "too little text to judge (16 sampled lines) — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על ראש השנה",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על ראש השנה.txt",
+    "containment": 1,
+    "ratio": 0.05,
+    "verdict": "too little text to judge (8 sampled lines) — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על סוכה",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על סוכה.txt",
+    "containment": 1,
+    "ratio": 0.07,
+    "verdict": "too little text to judge (16 sampled lines) — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על תענית",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על תענית.txt",
+    "containment": 1,
+    "ratio": 0.03,
+    "verdict": "too little text to judge (9 sampled lines) — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על מגילה",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על מגילה.txt",
+    "containment": 1,
+    "ratio": 0.03,
+    "verdict": "too little text to judge (9 sampled lines) — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על מועד קטן",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על מועד קטן.txt",
+    "containment": 1,
+    "ratio": 0.04,
+    "verdict": "too little text to judge (12 sampled lines) — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על חגיגה",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על חגיגה.txt",
+    "containment": 1,
+    "ratio": 0.03,
+    "verdict": "too little text to judge (11 sampled lines) — kept apart"
+  },
+  {
+    "title": "ספר המקנה על קידושין",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/ספר המקנה על קידושין.txt",
+    "size": 3975897,
+    "looks_like": "המקנה על קידושין",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/המקנה על קידושין.txt",
+    "containment": 1,
+    "ratio": 1,
+    "verdict": "too little text to judge (38 sampled lines) — kept apart"
+  },
+  {
+    "title": "דברי מלכיאל חלק ב",
+    "at": "אוצריא/שות/אחרונים/דברי מלכיאל חלק ב.txt",
+    "size": 1928501,
+    "looks_like": "שות דברי מלכיאל חלק ב",
+    "or": "אוצריא/שות/אחרונים/דברי מלכיאל/שות דברי מלכיאל חלק ב.txt",
+    "containment": 1,
+    "ratio": 1,
+    "verdict": "too little text to judge (36 sampled lines) — kept apart"
+  },
+  {
+    "title": "שות בית אפרים אורח חיים",
+    "at": "אוצריא/שות/אחרונים/שות בית אפרים אורח חיים.txt",
+    "size": 2733294,
+    "looks_like": "בית אפרים אורח חיים",
+    "or": "אוצריא/שות/אחרונים/בית אפרים/בית אפרים אורח חיים.txt",
+    "containment": 1,
+    "ratio": 0.99,
+    "verdict": "too little text to judge (27 sampled lines) — kept apart"
+  },
+  {
+    "title": "שות ברוך השם",
+    "at": "אוצריא/שות/אחרונים/שות ברוך השם.txt",
+    "size": 2857869,
+    "looks_like": "ברוך השם",
+    "or": "אוצריא/שות/אחרונים/ברוך השם.txt",
+    "containment": 1,
+    "ratio": 0.94,
+    "verdict": "too little text to judge (39 sampled lines) — kept apart"
+  },
+  {
+    "title": "אדרא זוטא",
+    "at": "אוצריא/קבלה/זהר/אדרא זוטא.txt",
+    "size": 164695,
+    "looks_like": "ספר הזהר",
+    "or": "אוצריא/קבלה/זהר/ספר הזהר.txt",
+    "containment": 1,
+    "ratio": 0.01,
+    "verdict": "too little text to judge (8 sampled lines) — kept apart"
+  },
+  {
+    "title": "אמרי בינה על שולחן ערוך אורח חיים",
+    "at": "אוצריא/הלכה/שולחן ערוך/מפרשים/אמרי בינה על שולחן ערוך אורח חיים.txt",
+    "size": 2134803,
+    "looks_like": "אמרי בינה אורח חיים",
+    "or": "אוצריא/הלכה/שולחן ערוך/מפרשים/אמרי בינה/אמרי בינה אורח חיים.txt",
+    "containment": 1,
+    "ratio": 1,
+    "verdict": "too little text to judge (20 sampled lines) — kept apart"
+  },
+  {
+    "title": "אמרי בינה על שולחן ערוך יורה דעה",
+    "at": "אוצריא/הלכה/שולחן ערוך/מפרשים/אמרי בינה על שולחן ערוך יורה דעה.txt",
+    "size": 2218331,
+    "looks_like": "אמרי בינה יורה דעה",
+    "or": "אוצריא/הלכה/שולחן ערוך/מפרשים/אמרי בינה/אמרי בינה יורה דעה.txt",
+    "containment": 1,
+    "ratio": 1,
+    "verdict": "too little text to judge (25 sampled lines) — kept apart"
+  },
+  {
+    "title": "בעלי התוספות",
+    "at": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/ראשונים/בעלי התוספות.txt",
+    "size": 441636,
+    "looks_like": "בעלי התוספות11",
+    "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/ראשונים/בעלי התוספות11.txt",
+    "containment": 1,
+    "ratio": 1,
+    "verdict": "too little text to judge (15 sampled lines) — kept apart"
+  },
+  {
+    "title": "שות שבט הלוי חלק ב",
+    "at": "אוצריא/שות/מחברי זמננו/שבט הלוי/שות שבט הלוי חלק ב.txt",
+    "size": 1823288,
+    "looks_like": "שבט הלוי",
+    "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/אחרוני זמננו/שבט הלוי.txt",
+    "containment": 0.99,
+    "ratio": 0.13,
+    "verdict": "partly shared, not contained — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "צאן קדשים על זבחים",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/צאן קדשים/צאן קדשים על זבחים.txt",
+    "containment": 0.98,
+    "ratio": 0.13,
+    "verdict": "partly shared, not contained — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "חק נתן על זבחים",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/חק נתן/חק נתן על זבחים.txt",
+    "containment": 0.98,
+    "ratio": 0.15,
+    "verdict": "partly shared, not contained — kept apart"
+  },
+  {
+    "title": "הערות על חברותא על נידה",
+    "at": "אוצריא/תלמוד בבלי/מחברי זמננו/הערות על ביאור חברותא/הערות על חברותא על נידה.txt",
+    "size": 1663684,
+    "looks_like": "הערות על חברותא על נדה",
+    "or": "אוצריא/תלמוד בבלי/ספרות עזר/הערות על ביאור חברותא/הערות על חברותא על נדה.txt",
+    "containment": 0.97,
+    "ratio": 0.99,
+    "verdict": "too little text to judge (39 sampled lines) — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "צאן קדשים על בכורות",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/צאן קדשים/צאן קדשים על בכורות.txt",
+    "containment": 0.97,
+    "ratio": 0.03,
+    "verdict": "too little text to judge (38 sampled lines) — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על ברכות",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על ברכות.txt",
+    "containment": 0.97,
+    "ratio": 0.04,
+    "verdict": "too little text to judge (30 sampled lines) — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על יומא",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על יומא.txt",
+    "containment": 0.97,
+    "ratio": 0.11,
+    "verdict": "too little text to judge (30 sampled lines) — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "צאן קדשים על מנחות",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/צאן קדשים/צאן קדשים על מנחות.txt",
+    "containment": 0.96,
+    "ratio": 0.1,
+    "verdict": "partly shared, not contained — kept apart"
+  },
+  {
+    "title": "יד דוד על השס א-ב",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/יד דוד על השס א-ב.txt",
+    "size": 5391772,
+    "looks_like": "יד דוד על פסחים",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על פסחים.txt",
+    "containment": 0.96,
+    "ratio": 0.18,
+    "verdict": "partly shared, not contained — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "ברכת הזבח על מנחות",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/ברכת הזבח/ברכת הזבח על מנחות.txt",
+    "containment": 0.96,
+    "ratio": 0.09,
+    "verdict": "partly shared, not contained — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "צאן קדשים על מעילה",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/צאן קדשים/צאן קדשים על מעילה.txt",
+    "containment": 0.96,
+    "ratio": 0.01,
+    "verdict": "too little text to judge (23 sampled lines) — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "ברכת הזבח על זבחים",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/ברכת הזבח/ברכת הזבח על זבחים.txt",
+    "containment": 0.95,
+    "ratio": 0.1,
+    "verdict": "partly shared, not contained — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "ברכת הזבח על תמורה",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/ברכת הזבח/ברכת הזבח על תמורה.txt",
+    "containment": 0.94,
+    "ratio": 0.02,
+    "verdict": "too little text to judge (17 sampled lines) — kept apart"
+  },
+  {
+    "title": "שות שבט הלוי חלק י",
+    "at": "אוצריא/שות/מחברי זמננו/שבט הלוי/שות שבט הלוי חלק י.txt",
+    "size": 1438468,
+    "looks_like": "שבט הלוי",
+    "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/אחרוני זמננו/שבט הלוי.txt",
+    "containment": 0.94,
+    "ratio": 0.11,
+    "verdict": "partly shared, not contained — kept apart"
+  },
+  {
+    "title": "קובץ שיטות קמאי על מו''ק",
+    "at": "אוצריא/תלמוד בבלי/ראשונים/‏‏קובץ שיטות קמאי/סדר מועד/קובץ שיטות קמאי על מו''ק.txt",
+    "size": 7687208,
+    "looks_like": "קובץ שיטות קמאי על מועד קטן",
+    "or": "אוצריא/תלמוד בבלי/ראשונים/קובץ שיטות קמאי/סדר מועד/קובץ שיטות קמאי על מועד קטן.txt",
+    "containment": 0.93,
+    "ratio": 0.99,
+    "verdict": "two editions, or two works that quote each other — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "פנים מאירות על זבחים",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/פנים מאירות על זבחים.txt",
+    "containment": 0.93,
+    "ratio": 0.13,
+    "verdict": "too little text to judge (27 sampled lines) — kept apart"
+  },
+  {
+    "title": "קובץ שיטות קמאי על עירובין",
+    "at": "אוצריא/תלמוד בבלי/ראשונים/‏‏קובץ שיטות קמאי/סדר מועד/קובץ שיטות קמאי על עירובין.txt",
+    "size": 11069602,
+    "looks_like": "פירוש רבינו ישמעאל בן חכמון על עירובין",
+    "or": "אוצריא/תלמוד בבלי/ראשונים/ספרים מתוך קובץ שיטות קמאי/פירוש רבינו ישמעאל בן חכמון על עירובין.txt",
+    "containment": 0.92,
+    "ratio": 0.05,
+    "verdict": "too little text to judge (13 sampled lines) — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "חק נתן על מנחות",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/חק נתן/חק נתן על מנחות.txt",
+    "containment": 0.91,
+    "ratio": 0.06,
+    "verdict": "too little text to judge (11 sampled lines) — kept apart"
+  },
+  {
+    "title": "רבינו גרשום",
+    "at": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/ראשונים/רבינו גרשום.txt",
+    "size": 308910,
+    "looks_like": "שו''ת רגמ''ה",
+    "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/ראשונים/שו''ת רגמ''ה.txt",
+    "containment": 0.91,
+    "ratio": 0.97,
+    "verdict": "too little text to judge (11 sampled lines) — kept apart"
+  },
+  {
+    "title": "שות שבט הלוי חלק ט",
+    "at": "אוצריא/שות/מחברי זמננו/שבט הלוי/שות שבט הלוי חלק ט.txt",
+    "size": 1826299,
+    "looks_like": "שבט הלוי",
+    "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/אחרוני זמננו/שבט הלוי.txt",
+    "containment": 0.91,
+    "ratio": 0.13,
+    "verdict": "partly shared, not contained — kept apart"
+  },
+  {
+    "title": "אסיפת זקנים על סדר קדשים",
+    "at": "אוצריא/תלמוד בבלי/אחרונים/אסיפת זקנים על סדר קדשים.txt",
+    "size": 7305572,
+    "looks_like": "צאן קדשים על ערכין",
+    "or": "אוצריא/תלמוד בבלי/אחרונים/צאן קדשים/צאן קדשים על ערכין.txt",
+    "containment": 0.9,
+    "ratio": 0.02,
+    "verdict": "too little text to judge (21 sampled lines) — kept apart"
+  },
+  {
     "title": "שות שבט הלוי חלק ח",
     "at": "אוצריא/שות/מחברי זמננו/שבט הלוי/שות שבט הלוי חלק ח.txt",
     "size": 1837556,
     "looks_like": "שבט הלוי",
     "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/אחרוני זמננו/שבט הלוי.txt",
-    "containment": 0.88
+    "containment": 0.88,
+    "ratio": 0.13,
+    "verdict": "partly shared, not contained — kept apart"
   },
   {
     "title": "שות שבט הלוי חלק ד",
@@ -13,7 +485,9 @@
     "size": 2184084,
     "looks_like": "שבט הלוי",
     "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/אחרוני זמננו/שבט הלוי.txt",
-    "containment": 0.87
+    "containment": 0.87,
+    "ratio": 0.16,
+    "verdict": "partly shared, not contained — kept apart"
   },
   {
     "title": "הרשב''א",
@@ -21,7 +495,9 @@
     "size": 15652987,
     "looks_like": "שו''ת רשב''א מיוחסות",
     "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/ראשונים/שו''ת רשב''א מיוחסות.txt",
-    "containment": 0.86
+    "containment": 0.86,
+    "ratio": 0.08,
+    "verdict": "too little text to judge (29 sampled lines) — kept apart"
   },
   {
     "title": "שות שבט הלוי חלק ג",
@@ -29,7 +505,9 @@
     "size": 1926212,
     "looks_like": "שבט הלוי",
     "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/אחרוני זמננו/שבט הלוי.txt",
-    "containment": 0.83
+    "containment": 0.83,
+    "ratio": 0.14,
+    "verdict": "partly shared, not contained — kept apart"
   },
   {
     "title": "יד דוד על השס א-ב",
@@ -37,7 +515,9 @@
     "size": 5391772,
     "looks_like": "יד דוד על שבת",
     "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על שבת.txt",
-    "containment": 0.82
+    "containment": 0.82,
+    "ratio": 0.12,
+    "verdict": "partly shared, not contained — kept apart"
   },
   {
     "title": "אסיפת זקנים על סדר קדשים",
@@ -45,7 +525,9 @@
     "size": 7305572,
     "looks_like": "ברכת הזבח על תמיד",
     "or": "אוצריא/תלמוד בבלי/אחרונים/ברכת הזבח/ברכת הזבח על תמיד.txt",
-    "containment": 0.8
+    "containment": 0.8,
+    "ratio": 0,
+    "verdict": "too little text to judge (5 sampled lines) — kept apart"
   },
   {
     "title": "תקוני הזהר",
@@ -53,7 +535,9 @@
     "size": 2262746,
     "looks_like": "הזהר המתורגם - תקוני הזהר",
     "or": "אוצריא/קבלה/זהר/זהר מתורגם/הזהר המתורגם - תקוני הזהר.txt",
-    "containment": 0.78
+    "containment": 0.78,
+    "ratio": 0.52,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "שות שבט הלוי חלק א",
@@ -61,7 +545,9 @@
     "size": 1852854,
     "looks_like": "שבט הלוי",
     "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/אחרוני זמננו/שבט הלוי.txt",
-    "containment": 0.77
+    "containment": 0.77,
+    "ratio": 0.14,
+    "verdict": "partly shared, not contained — kept apart"
   },
   {
     "title": "משנתם סדורה - גיטין פרק כל הגט",
@@ -69,7 +555,9 @@
     "size": 535165,
     "looks_like": "משנתם בלשונם - גיטין פרק כל הגט",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - גיטין פרק כל הגט.txt",
-    "containment": 0.76
+    "containment": 0.76,
+    "ratio": 0.99,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "סליחות נוסח אשכנז ליטא",
@@ -77,7 +565,9 @@
     "size": 1303984,
     "looks_like": "סליחות נוסח פולין",
     "or": "אוצריא/סדר התפילה/ימים נוראים/סליחות נוסח פולין.txt",
-    "containment": 0.74
+    "containment": 0.74,
+    "ratio": 0.86,
+    "verdict": "too little text to judge (35 sampled lines) — kept apart"
   },
   {
     "title": "ספר הישר",
@@ -85,7 +575,9 @@
     "size": 878633,
     "looks_like": "ספר הישר לר''ת תשובות",
     "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/תשובות/ראשונים/ספר הישר לר''ת תשובות.txt",
-    "containment": 0.72
+    "containment": 0.72,
+    "ratio": 0.99,
+    "verdict": "too little text to judge (18 sampled lines) — kept apart"
   },
   {
     "title": "שחרית",
@@ -93,7 +585,9 @@
     "size": 114889,
     "looks_like": "תכלאל - שחרית מנחה וערבית",
     "or": "אוצריא/סדר התפילה/סידור/סידור נוסח תימן/תכלאל - שחרית מנחה וערבית.txt",
-    "containment": 0.71
+    "containment": 0.71,
+    "ratio": 0.19,
+    "verdict": "too little text to judge (7 sampled lines) — kept apart"
   },
   {
     "title": "מהריל (מנהגים)",
@@ -101,7 +595,9 @@
     "size": 1056881,
     "looks_like": "אסופת ספרי מנהגים",
     "or": "אוצריא/ספרים/ספרים שאינם מותאמים לאוצריא/ראשונים/אסופת ספרי מנהגים.txt",
-    "containment": 0.71
+    "containment": 0.71,
+    "ratio": 0.57,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "זוהר חדש",
@@ -109,7 +605,9 @@
     "size": 3447455,
     "looks_like": "הזהר המתורגם - זוהר חדש",
     "or": "אוצריא/קבלה/זהר/זהר מתורגם/הזהר המתורגם - זוהר חדש.txt",
-    "containment": 0.7
+    "containment": 0.7,
+    "ratio": 0.51,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "משנתם סדורה - כתובות פרק שני שטרות",
@@ -117,7 +615,9 @@
     "size": 1595644,
     "looks_like": "משנתם בלשונם - כתובות פרק שני שטרות",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - כתובות פרק שני שטרות.txt",
-    "containment": 0.7
+    "containment": 0.7,
+    "ratio": 0.96,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "מחזור אשכנז ליום כיפור",
@@ -125,7 +625,9 @@
     "size": 1214770,
     "looks_like": "מחזור ליום כיפור - אשכנז",
     "or": "אוצריא/סדר התפילה/ימים נוראים/מחזור ליום כיפור - אשכנז.txt",
-    "containment": 0.7
+    "containment": 0.7,
+    "ratio": 1,
+    "verdict": "too little text to judge (23 sampled lines) — kept apart"
   },
   {
     "title": "משנתם סדורה - גיטין פרק השולח שליחות",
@@ -133,7 +635,9 @@
     "size": 701888,
     "looks_like": "משנתם בלשונם - גיטין פרק השולח שליחות",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - גיטין פרק השולח שליחות.txt",
-    "containment": 0.69
+    "containment": 0.69,
+    "ratio": 0.96,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "משנתם סדורה - שבת מלאכות",
@@ -141,7 +645,9 @@
     "size": 1342344,
     "looks_like": "משנתם בלשונם - שבת מלאכות",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - שבת מלאכות.txt",
-    "containment": 0.67
+    "containment": 0.67,
+    "ratio": 0.39,
+    "verdict": "partly shared, not contained — kept apart"
   },
   {
     "title": "משנתם סדורה - כתובות פרק הכותב",
@@ -149,7 +655,9 @@
     "size": 1239325,
     "looks_like": "משנתם בלשונם - כתובות פרק הכותב",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - כתובות פרק הכותב.txt",
-    "containment": 0.66
+    "containment": 0.66,
+    "ratio": 0.89,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "יד דוד על השס א-ב",
@@ -157,7 +665,9 @@
     "size": 5391772,
     "looks_like": "יד דוד על עירובין",
     "or": "אוצריא/תלמוד בבלי/אחרונים/יד דוד/יד דוד על עירובין.txt",
-    "containment": 0.66
+    "containment": 0.66,
+    "ratio": 0.21,
+    "verdict": "too little text to judge (38 sampled lines) — kept apart"
   },
   {
     "title": "משנתם סדורה - כתובות פרק ראשון",
@@ -165,7 +675,9 @@
     "size": 2160811,
     "looks_like": "משנתם בלשונם - כתובות פרק ראשון",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - כתובות פרק ראשון.txt",
-    "containment": 0.65
+    "containment": 0.65,
+    "ratio": 0.9,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "משנתם סדורה - שבת מוקצה בפרק כירה",
@@ -173,7 +685,9 @@
     "size": 1821087,
     "looks_like": "משנתם בלשונם - שבת מוקצה בפרק כירה",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - שבת מוקצה בפרק כירה.txt",
-    "containment": 0.64
+    "containment": 0.64,
+    "ratio": 0.83,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "משנתם סדורה - גיטין פרק השולח עבדים",
@@ -181,7 +695,9 @@
     "size": 1377675,
     "looks_like": "משנתם בלשונם - גיטין פרק השולח עבדים",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - גיטין פרק השולח עבדים.txt",
-    "containment": 0.63
+    "containment": 0.63,
+    "ratio": 0.99,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "אסיפת זקנים על סדר קדשים",
@@ -189,7 +705,9 @@
     "size": 7305572,
     "looks_like": "מים קדושים על בכורות",
     "or": "אוצריא/תלמוד בבלי/אחרונים/מים קדושים/מים קדושים על בכורות.txt",
-    "containment": 0.63
+    "containment": 0.63,
+    "ratio": 0.03,
+    "verdict": "too little text to judge (8 sampled lines) — kept apart"
   },
   {
     "title": "משנתם סדורה - שבת מלאכה שאינה צריכה לגופה (קונטרס)",
@@ -197,7 +715,9 @@
     "size": 459599,
     "looks_like": "משנתם סדורה - שבת מלאכות",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם סדורה/משנתם סדורה - שבת מלאכות.txt",
-    "containment": 0.62
+    "containment": 0.62,
+    "ratio": 0.34,
+    "verdict": "too little text to judge (26 sampled lines) — kept apart"
   },
   {
     "title": "משנתם סדורה - ביצה מלאכות יום טוב",
@@ -205,7 +725,9 @@
     "size": 1872347,
     "looks_like": "משנתם בלשונם - ביצה מלאכות יום טוב",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - ביצה מלאכות יום טוב.txt",
-    "containment": 0.6
+    "containment": 0.6,
+    "ratio": 0.91,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "סליחות נוסח אשכנז ליטא",
@@ -213,7 +735,9 @@
     "size": 1303984,
     "looks_like": "סליחות נוסח ליטא עברי אנגלי",
     "or": "אוצריא/סדר התפילה/ימים נוראים/סליחות נוסח ליטא עברי אנגלי.txt",
-    "containment": 0.57
+    "containment": 0.57,
+    "ratio": 1,
+    "verdict": "too little text to judge (7 sampled lines) — kept apart"
   },
   {
     "title": "משנתם סדורה - גיטין פרק א",
@@ -221,7 +745,9 @@
     "size": 1088625,
     "looks_like": "משנתם בלשונם - גיטין פרק א",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - גיטין פרק א.txt",
-    "containment": 0.55
+    "containment": 0.55,
+    "ratio": 0.98,
+    "verdict": "two editions, or two works that quote each other — kept apart"
   },
   {
     "title": "הגהות על שות רבינו משולם איגרא",
@@ -229,7 +755,9 @@
     "size": 220378,
     "looks_like": "הערות על שות רבי משולם איגרא",
     "or": "אוצריא/שות/אחרונים/הערות על שות רבי משולם איגרא.txt",
-    "containment": 0.5
+    "containment": 0.5,
+    "ratio": 0.78,
+    "verdict": "too little text to judge (46 sampled lines) — kept apart"
   },
   {
     "title": "משנתם סדורה - שבת מלאכה שאינה צריכה לגופה (קונטרס)",
@@ -237,7 +765,9 @@
     "size": 459599,
     "looks_like": "משנתם בלשונם - שבת מלאכות",
     "or": "אוצריא/תלמוד בבלי/מראי מקומות/משנתם בלשונם/משנתם בלשונם - שבת מלאכות.txt",
-    "containment": 0.5
+    "containment": 0.5,
+    "ratio": 0.13,
+    "verdict": "too little text to judge (26 sampled lines) — kept apart"
   },
   {
     "title": "דוגמאות לביאורי אגדות על דרך הפשט",
@@ -245,6 +775,8 @@
     "size": 209357,
     "looks_like": "קובץ מאמרים ואגרות",
     "or": "אוצריא/מחשבת ישראל/אחרונים/קובץ מאמרים ואגרות.txt",
-    "containment": 0.5
+    "containment": 0.5,
+    "ratio": 0.16,
+    "verdict": "too little text to judge (10 sampled lines) — kept apart"
   }
 ]

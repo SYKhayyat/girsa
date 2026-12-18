@@ -7,8 +7,8 @@ check that you did.
 
 | file | what it is |
 |---|---|
-| `manifest.json` | every one of the 8,726 works: title, path, size and **sha256** (2.5 MB) |
-| `near-misses.json` | the 31 pairs that are half to nine tenths the same text — the decisions nobody has taken yet |
+| `manifest.json` | every one of the 8,773 works: title, path, size and **sha256** (2.5 MB) |
+| `near-misses.json` | the 78 pairs that are a half to nine tenths the same text, or too small to judge — with a verdict per pair, and the reason |
 
 ## Where it came from
 
@@ -25,9 +25,27 @@ check that you did.
 node tools/build-a-shelf.mjs corpus --download-otzaria --otzarlib --union
 ```
 
-and the numbers to expect at the end: **9,040 files → 8,726 works** (260 the same
-title, 54 the same text, 31 left as questions), importing to **9,308 works, 5,638
-shared with Sefaria, 3,088 Otzaria-only, 582 Sefaria-only**.
+and the numbers to expect at the end: **9,040 files → 8,773 works** — 260 merged
+for the same title, 7 for the same text, 78 left as questions.
+
+## What is merged, and what is not
+
+Only two shapes are merged, and each needs its own evidence:
+
+- **the same title**, once nikud, gershayim, punctuation and spaces are gone —
+  the rule `match_key` uses (`crates/girsa-corpus/src/work.rs:246`);
+- **the same text**: 0.95 of the sampled lines shared *and* comparable size
+  (`דברי מלכיאל חלק א` / `שות דברי מלכיאל חלק א`, `חברותא על נדה` / `נידה`,
+  `אבני נזר חושן משפט` / `אבני נזר על שולחן ערוך חושן משפט`);
+- **a volume of a set**: 0.75 shared, a fifth of the size or less, and every word
+  of the volume's name in the set's (`שבט הלוי חלק א` inside `שבט הלוי`).
+
+What is **not** merged, and the reason the thresholds are where they are: an
+anthology quotes what it anthologises, so `אסיפת זקנים על סדר קדשים` reaches
+0.98 against `צאן קדשים על זבחים` — five separate seforim that would have been
+swallowed whole by a rule that only looked at shared text. And a file of 186
+lines has about six sampled lines, which are the same six daf headings in every
+masechta: below 40 sampled lines nothing is judged at all.
 
 ## Checking that you have it
 
