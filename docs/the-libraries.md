@@ -116,6 +116,55 @@ one.
 > provably the same sefer by title and by text, and writing the pairs it will
 > not decide to `near-misses.json`.
 
+### The assets a release publishes
+
+The maintained release is published **daily**; Girsa takes only `otzaria_latest.zip`
+and checks it against the release's `otzaria_release_provenance.json` (sha256 and
+size) before unpacking. Nothing checks for a newer release on a schedule —
+spec §14 allows no background network request; take a newer one by hand as
+described above.
+
+| asset | size | what Girsa does with it |
+|---|---|---|
+| `otzaria_latest.zip` | ~1.30 GB | **taken** — the whole `.txt` tree, metadata and `links/` |
+| `otzaria_release_provenance.json` | small | **read** — the sha256 and size the archive is held to |
+| `otzaria_dicta_latest.zip` | ~170 MB | not taken — Dicta is already in the union's main archive; a separate copy would be a second import of the same seforim |
+| `talmud_bavli_latest.tar.zst` | ~472 MB | not taken — Bavli is already in the main archive and in Sefaria |
+| `lines_snapshot.db.zst` | ~870 MB | not taken — see below |
+
+**Decision on `lines_snapshot.db.zst`: not an import path.** It is a pre-built
+SQLite view (`schema v15`) produced by Otzaria's own app pipeline. `spec.md` §4.1
+makes the `.txt` files the truth and everything faster a rebuildable cache;
+taking the snapshot would add a second, opaque source of truth pinned to another
+project's schema, while the text importer already assigns our segment ids,
+redirects and links. The measured shelf was imported from the `.txt` files and
+builds its own index; if import time ever becomes the bottleneck, reading the
+snapshot as a *cache* (and still keeping `.txt` as truth) is the place to
+start, not replacing the importer.
+
+### Terms by source folder — do not silently absorb these
+
+Otzaria's releases collect from several upstream projects with different terms.
+Girsa records the library's edition and provenance but invents no licence for a
+tree that states none, and this shelf is for private local reading only; the
+repository ships none of the texts. The source-level flags are:
+
+| source in Otzaria's tree | terms |
+|---|---|
+| `wikiJewishBooksToOtzaria` (33) | special permission only — **off-limits for redistribution** |
+| `tashmaToOtzaria` (2) | all rights reserved — **off-limits for redistribution** |
+| `ToratEmetToOtzaria` (92), `National-LibraryToOtzaria` (~540) | CC BY-NC-SA — personal shelf only, not for public distribution |
+| `DictaToOtzaria` (1,118) | CC BY-SA |
+| `pninimToOtzaria` | FDL 1.3 |
+| `wikiSourceToOtzaria`, `Ben-YehudaToOtzaria`, `OraytaToOtzaria`, `OnYourWayToOtzaria` | usable under their upstream terms |
+| Otzaria's own scripts, `metadata.json` and community edits | Personal Use License 1.0 — read as prior art; copy neither (spec §13 clean-room boundary) |
+
+The union keeps each work's own edition and provenance in `versions.json`
+(`Otzaria` from the maintained release or the 2024 mirror, `OtzarLib` from its
+declaration) so one input is not stamped with another's terms; OtzarLib is
+private-use only and carries no licence (see below). Any public distribution of
+a built shelf must be checked against this table at the file level.
+
 **The releases §2.3 is measured against (2026-12-18):**
 
 | release | tag | published | archive sha256 | `metadata.json` |

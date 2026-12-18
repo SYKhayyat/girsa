@@ -45,7 +45,7 @@
 
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SEFORIM = "אוצריא";
@@ -78,6 +78,49 @@ function matchKey(title) {
     .replace(/[^\p{L}\p{N}]+/gu, "")
     .trim();
 }
+
+/**
+ * What a library says about its texts (#16).
+ *
+ * A tree that states its edition in `library.json` is believed verbatim.
+ * A tree with Otzaria's `metadata.json` beside `אוצריא/` and no declaration is
+ * the recognised Otzaria shape, with no licence invented for it. A merged tree
+ * must carry one row per file, because the three inputs are not under the same
+ * terms and `girsa-import` can only record one `Version` per declaration.
+ */
+function declarationOf(library) {
+  const declared = join(library, "library.json");
+  if (existsSync(declared)) {
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(declared, "utf8"));
+    } catch (error) {
+      console.error(`   ${declared} does not parse: ${error.message}`);
+      process.exit(1);
+    }
+    if (!parsed || typeof parsed.edition !== "string" || !parsed.edition.trim()) {
+      console.error(`   ${declared} has no edition`);
+      process.exit(1);
+    }
+    const version = { edition: parsed.edition };
+    if (typeof parsed.provenance === "string" && parsed.provenance) {
+      version.provenance = parsed.provenance;
+    }
+    if (typeof parsed.license === "string" && parsed.license) {
+      version.license = parsed.license;
+    }
+    return version;
+  }
+  if (existsSync(join(library, "metadata.json")) && existsSync(join(library, SEFORIM))) {
+    return {
+      edition: "Otzaria",
+      provenance: "https://github.com/Sivan22/otzaria-library",
+    };
+  }
+  return null;
+}
+
+const posix = (path) => path.split(sep).join("/");
 
 /** Every `.txt` in a library's tree, with its path under `אוצריא/`. */
 function shelfOf(library) {
@@ -347,6 +390,17 @@ for (const file of live) delete file.print;
 for (const file of kept) delete file.print;
 
 // ── 5 · write the one library ──────────────────────────────────────────────
+const declarations = new Map(libraries.map((library) => [library, declarationOf(library)]));
+const versions = {};
+for (const file of live) {
+  const version = declarations.get(file.library);
+  if (version) versions[posix(file.under)] = version;
+}
+const byEdition = {};
+for (const file of live) {
+  const edition = declarations.get(file.library)?.edition ?? "(undeclared)";
+  byEdition[edition] = (byEdition[edition] ?? 0) + 1;
+}
 const report = {
   wrote: out,
   libraries: libraries.map((one) => relative(process.cwd(), one)),
@@ -358,6 +412,7 @@ const report = {
   same_text_pairs: sameTextAs,
   near_misses: nearMisses.length,
   aliases_applied: Object.keys(aliases).length,
+  by_edition: byEdition,
   from: {},
 };
 for (const file of live) report.from[file.under] = relative(process.cwd(), file.path);
@@ -433,6 +488,7 @@ for (const library of libraries) {
 writeFileSync(join(out, "union-report.json"), `${JSON.stringify(report, null, 2)}\n`);
 writeFileSync(join(out, "near-misses.json"), `${JSON.stringify(nearMisses, null, 2)}\n`);
 writeFileSync(join(out, "manifest.json"), `${JSON.stringify(report.manifest, null, 2)}\n`);
+writeFileSync(join(out, "versions.json"), `${JSON.stringify(versions, null, 2)}\n`);
 // Written back, not left as whatever survived: the output directory is wiped
 // each run, and the rulings live in it. (They were read before the wipe, so a
 // run used them and then deleted them — which is how 22 decisions became one.)
@@ -441,3 +497,7 @@ console.log(`   ${live.size} works in ${out}/${SEFORIM}`);
 console.log(`   report      ${join(out, "union-report.json")}`);
 console.log(`   questions   ${join(out, "near-misses.json")}  (answer in ${aliasPath})`);
 console.log(`   manifest    ${join(out, "manifest.json")}  (${report.manifest.length} works, sha256 each)`);
+console.log(
+  `   versions    ${join(out, "versions.json")}  (${Object.keys(versions).length} works, ` +
+    Object.entries(byEdition).map(([e, n]) => `${n} ${e}`).join(", ") + ")",
+);

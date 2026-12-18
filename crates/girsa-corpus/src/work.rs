@@ -859,6 +859,7 @@ fn read_otzaria(library: &Library) -> Result<Vec<Work>, CatalogueError> {
                 .unwrap_or_default();
 
             let meta = metadata.get(&match_key(title));
+            let version = library.version_of(&path).cloned();
             works.push(Work {
                 slug: hebrew_slug_of(title),
                 he_title: title.to_string(),
@@ -878,7 +879,7 @@ fn read_otzaria(library: &Library) -> Result<Vec<Work>, CatalogueError> {
                 author: meta.and_then(|m| m.author.clone()),
                 era: None,
                 comp_date: meta.and_then(|m| m.comp_date.clone()),
-                version: library.version().cloned(),
+                version,
                 // Otzaria ships no schemas, so nothing here declares a base
                 // text. `קרן אורה על נדרים` is plainly a commentary on Nedarim
                 // and this leaves it unsaid rather than reading it off the
@@ -925,6 +926,9 @@ fn read_otzaria(library: &Library) -> Result<Vec<Work>, CatalogueError> {
 pub struct Library {
     root: PathBuf,
     version: Option<Version>,
+    /// Where a work in a merged library came from, by its path under
+    /// `אוצריא/`, when one output tree holds several sources (#16).
+    versions: BTreeMap<String, Version>,
     trouble: Option<String>,
 }
 
@@ -932,24 +936,44 @@ impl Library {
     /// Read what this tree says about itself.
     #[must_use]
     pub fn at(root: &Path) -> Self {
-        let (version, trouble) = match fs::read_to_string(root.join("library.json")) {
+        let mut trouble = None;
+        let version = match fs::read_to_string(root.join("library.json")) {
             Ok(body) => match serde_json::from_str::<Version>(&body) {
-                Ok(version) => (Some(version), None),
+                Ok(version) => Some(version),
                 // Not silence. A library that tried to say something and failed
                 // must not fall back to being recognised as somebody else, and
                 // must not disappear into a tree that says nothing — either way
                 // the reason would be invisible at exactly the moment somebody
                 // is asking where a sefer came from.
-                Err(e) => (
-                    None,
-                    Some(format!("{}: {e}", root.join("library.json").display())),
-                ),
+                Err(e) => {
+                    trouble = Some(format!("{}: {e}", root.join("library.json").display()));
+                    None
+                }
             },
-            Err(_) => (the_otzaria_library(root), None),
+            Err(_) => the_otzaria_library(root),
         };
+        let mut versions = BTreeMap::new();
+        // A merged library (`tools/normalize-library.mjs`) is one tree of
+        // seforim from more than one source. The tree's own declaration can
+        // only say one thing; this sidecar says what each file is, so an
+        // OtzarLib sefer keeps its edition and terms instead of being
+        // absorbed into whichever release happened to sit first.
+        if let Ok(body) = fs::read_to_string(root.join("versions.json")) {
+            match serde_json::from_str::<BTreeMap<String, Version>>(&body) {
+                Ok(found) => versions = found,
+                Err(e) => {
+                    let said = format!("{}: {e}", root.join("versions.json").display());
+                    trouble = Some(match trouble {
+                        Some(earlier) => format!("{earlier}; {said}"),
+                        None => said,
+                    });
+                }
+            }
+        }
         Self {
             root: root.to_path_buf(),
             version,
+            versions,
             trouble,
         }
     }
@@ -963,6 +987,24 @@ impl Library {
     /// What every work read out of it may say about its edition, or nothing.
     #[must_use]
     pub fn version(&self) -> Option<&Version> {
+        self.version.as_ref()
+    }
+
+    /// What one file read out of it may say: its own row in `versions.json`
+    /// when a merged library has one, else the tree's declaration.
+    #[must_use]
+    pub fn version_of(&self, path: &Path) -> Option<&Version> {
+        let tree = self.root.join("אוצריא");
+        if let Ok(rel) = path.strip_prefix(&tree) {
+            let key: String = rel
+                .components()
+                .filter_map(|c| c.as_os_str().to_str())
+                .collect::<Vec<_>>()
+                .join("/");
+            if let Some(version) = self.versions.get(&key) {
+                return Some(version);
+            }
+        }
         self.version.as_ref()
     }
 

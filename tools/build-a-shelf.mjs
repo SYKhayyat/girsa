@@ -150,6 +150,7 @@ async function libraryAsset(repo) {
     return {
       url: asset.browser_download_url,
       provenanceUrl: provenance?.browser_download_url ?? null,
+      repo,
       tag: release.tag_name,
     };
   }
@@ -190,7 +191,7 @@ async function libraryZip() {
   if (!expected) {
     console.log("   no otzaria_release_provenance.json in this release; recording what arrives");
   }
-  return { url: chosen.url, expected, tag: chosen.tag };
+  return { url: chosen.url, expected, tag: chosen.tag, repo: chosen.repo };
 }
 
 /**
@@ -682,7 +683,19 @@ function libraryIn(tree) {
  * unpacking that fails takes what it unpacked with it and leaves the library
  * that was there, record and all.
  */
-function unpackBeside(zip, tree, sha256) {
+function declareUnpacked(tree, source) {
+  const root = libraryIn(tree) ?? tree;
+  const path = join(root, "library.json");
+  if (existsSync(path)) return;
+  const provenance = source?.repo
+    ? `https://github.com/${source.repo}${source.tag ? `/releases/tag/${source.tag}` : ""}`
+    : source?.url;
+  const version = { edition: "Otzaria" };
+  if (provenance) version.provenance = provenance;
+  writeFileSync(path, `${JSON.stringify(version, null, 2)}\n`);
+}
+
+function unpackBeside(zip, tree, sha256, source = null) {
   const arriving = `${tree}.arriving`;
   const record = `${tree}.done`;
   console.log(`   unpacking beside ${tree}, which takes that name when it is whole`);
@@ -706,6 +719,7 @@ function unpackBeside(zip, tree, sha256) {
   rmSync(record, { force: true });
   rmSync(tree, { recursive: true, force: true });
   renameSync(arriving, tree);
+  declareUnpacked(tree, source);
   const made = { sha256, from: basename(zip), at: new Date().toISOString() };
   writeFileSync(record, `${JSON.stringify(made)}\n`);
 }
@@ -735,6 +749,9 @@ const begunAt = (step) => join(markers, `${step}.started`);
 
 /** What is said of a library nothing recorded a hash for. */
 const UNRECORDED = "a library with no recorded hash";
+
+/** Where the archive on disk came from, for the declaration written beside it. */
+let archiveSource = null;
 
 /** The libraries this run has, as a marker names them. Set once they are settled. */
 let library = UNRECORDED;
@@ -917,6 +934,7 @@ async function main() {
         }
         const arriving = `${zip}.part`;
         const otzariaZip = await libraryZip();
+        archiveSource = otzariaZip;
         const arrived = await download(otzariaZip.url, arriving, otzariaZip.expected);
         // Written only after `download` verified what it got; and never
         // during --dry-run, where there is no archive to measure. The record
@@ -937,6 +955,18 @@ async function main() {
         // Even under --dry-run: it reads and writes nothing, and a plan that
         // promises to unpack what a run would refuse is not a plan.
         from = await held(zip, settled);
+        try {
+          const record = JSON.parse(readFileSync(settled, "utf8"));
+          if (typeof record.from === "string") {
+            archiveSource = {
+              url: record.from,
+              repo: /github\.com\/([^/]+\/[^/]+)/.exec(record.from)?.[1] ?? null,
+              tag: record.release ?? null,
+            };
+          }
+        } catch {
+          // No record: the tree gets an edition and no invented provenance.
+        }
       }
       if (standing?.sha256) {
         console.log(
@@ -949,7 +979,7 @@ async function main() {
             `   (${standing.lacks}), so it is unpacked again`,
         );
       }
-      unpackBeside(zip, tree, from);
+      unpackBeside(zip, tree, from, archiveSource);
     }
     otzaria = libraryIn(tree) ?? tree;
     if (from) origins.push(`sha256 ${from}`);

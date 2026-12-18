@@ -134,3 +134,72 @@ fn a_library_json_that_will_not_parse_is_not_quietly_ignored() {
         "the unreadable declaration is reported rather than swallowed"
     );
 }
+
+#[test]
+fn a_merged_library_keeps_each_sources_edition_and_terms() {
+    // A union is one tree and more than one source (#16). OtzarLib's books are
+    // private-use only and Otzaria's state no licence; stamping the whole tree
+    // with whichever declaration came first would silently absorb one into the
+    // other. `versions.json` says what each file is, and a file with no row
+    // still takes the tree's own declaration.
+    let d = dir("merged");
+    fs::write(d.as_path().join("metadata.json"), "{}").expect("write");
+    let tree = d.as_path().join("אוצריא");
+    fs::create_dir_all(tree.join("הלכה")).expect("mkdir");
+    fs::write(tree.join("הלכה/ספר א.txt"), "א").expect("write");
+    fs::write(tree.join("ספר ב.txt"), "ב").expect("write");
+    fs::write(
+        d.as_path().join("library.json"),
+        r#"{"edition":"Otzaria","provenance":"https://github.com/Otzaria/otzaria-library"}"#,
+    )
+    .expect("write");
+    fs::write(
+        d.as_path().join("versions.json"),
+        r#"{
+          "הלכה/ספר א.txt": {"edition":"OtzarLib","provenance":"https://github.com/gwngdwl/seforim"}
+        }"#,
+    )
+    .expect("write");
+    let library = Library::at(d.as_path());
+    assert!(library.trouble().is_none());
+    let own = library
+        .version_of(&tree.join("הלכה/ספר א.txt"))
+        .expect("its own row");
+    assert_eq!(own.edition, "OtzarLib");
+    assert_eq!(
+        own.provenance.as_deref(),
+        Some("https://github.com/gwngdwl/seforim")
+    );
+    assert_eq!(
+        own.license, None,
+        "no licence is invented for a source that states none"
+    );
+    let inherited = library
+        .version_of(&tree.join("ספר ב.txt"))
+        .expect("the tree's declaration");
+    assert_eq!(inherited.edition, "Otzaria");
+    assert_eq!(
+        inherited.provenance.as_deref(),
+        Some("https://github.com/Otzaria/otzaria-library")
+    );
+    assert_eq!(inherited.license, None);
+}
+
+#[test]
+fn a_versions_file_that_will_not_parse_is_not_quietly_ignored() {
+    let d = dir("broken-versions");
+    fs::write(d.as_path().join("metadata.json"), "{}").expect("write");
+    fs::create_dir(d.as_path().join("אוצריא")).expect("mkdir");
+    fs::write(d.as_path().join("versions.json"), "{not json").expect("write");
+    let library = Library::at(d.as_path());
+    assert!(library.trouble().is_some(), "the broken map is reported");
+    let tree = d.as_path().join("אוצריא");
+    // The fallback tree declaration still names the edition, but the map is
+    // refused whole rather than half-read.
+    assert_eq!(
+        library
+            .version_of(&tree.join("anything.txt"))
+            .map(|v| v.edition.as_str()),
+        Some("Otzaria")
+    );
+}

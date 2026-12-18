@@ -10,6 +10,7 @@ check that you did.
 | `manifest.json` | every one of the 8,743 works: title, path, size and **sha256** (2.5 MB) |
 | `near-misses.json` | the 48 pairs left apart, each with its containment, its size ratio and the reason it is not a duplicate |
 | `aliases.json` | the 23 rulings that were taken by reading the files — name → the name kept |
+| `versions.json` (in the library output, not this directory) | per-work edition, provenance and licence where a source declares one, so OtzarLib is not absorbed into Otzaria |
 
 ## Where it came from
 
