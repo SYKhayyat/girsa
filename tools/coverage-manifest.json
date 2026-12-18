@@ -856,8 +856,8 @@
     {
       "name": "The ledger does not call one issue finished and open",
       "source": "PLAN.md",
-      "find": "- [ ] #16 re-ingest Otzaria (stale shelf).",
-      "replace": "- [ ] #16 re-ingest Otzaria (stale shelf), #15 pane walks.",
+      "find": "- [ ] #64 the same disease one layer up: a Source Packet carries `Range` as bare",
+      "replace": "- [ ] #64 the same disease one layer up: a Source Packet carries `Range` as bare, #17 pane walks",
       "test": {
         "file": "crates/girsa-app/tests/the_plan_says_each_thing_once.rs",
         "fn": "an_issue_with_an_entry_of_its_own_is_not_also_on_an_open_line",
