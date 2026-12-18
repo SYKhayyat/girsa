@@ -79,7 +79,10 @@ or our own normaliser having changed.
 The counts `spec.md` §2.3 states are this shelf's measurement, taken on
 2026-12-18 against the two releases and the OtzarLib commit named above: 9,040
 files → 8,743 works before import, then 9,324 imported works, 5,639 shared with
-Sefaria, 3,104 Otzaria-only and 581 Sefaria-only. `shelf.lock.json` records
+Sefaria, 3,104 Otzaria-only and 581 Sefaria-only. In the output tree's
+`versions.json` those 8,743 are **8,623 Otzaria** (5,806 kept from the mirror,
+2,817 from the maintained release) and **120 OtzarLib**, none with an invented
+licence. `shelf.lock.json` records
 both release tags, their archive sha256s and their `metadata.json` counts
 (7,041 and 9,572 entries), and a test holds the spec's marked numbers to that
 lock. A count that cannot be reproduced from the named releases is a

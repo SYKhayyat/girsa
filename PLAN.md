@@ -6,7 +6,7 @@ left. The **order** of the unfinished work, clustered by what it needs and what
 it unblocks, and the proof each item needs, is `docs/PLAN-2026-12-17.md`; a test
 holds the two to each other (`the_plan_says_each_thing_once.rs`).
 
-State at 18 December 2026: 56 entries, 16 issues open or half done, 2 findings
+State at 18 December 2026: 56 entries, 15 issues open or half done, 2 findings
 open (F16, F17). This file is clustered by kind of work — questions, startable
 defects, half-built, shelf-blocked — then what is done. The order inside a
 cluster is not the file's order; the ordered plan is.
@@ -339,16 +339,33 @@ are kept as history, not as work to pick up.
 
 ## D — Needs a real shelf (about 15 GB and the network)
 
-- [ ] #16 re-ingest Otzaria (stale shelf). The first item that unblocks more
-  than it costs: every *not verified: it has not run on a real shelf* in this
-  ledger, and the data for #49, #20 and the rest of the grab-bag. A shelf is about
-  15 GB; on 1 December this machine did not have it. Proof and order:
-  `docs/PLAN-2026-12-17.md` item 17.
-
 - [ ] Not started: #49 mitzvot registry, #20 corpus-based typo detection,
-  #18 plugins, #50 lanes. #49 and #20 wait on #16; #18 and #50 are named in
-  *What I would drop* in `docs/PLAN-2026-12-17.md`; #19 (embeddings) is closed
-  as answered there and is off the open lines. Ordered plan items 18, 19, 20.
+  #18 plugins, #50 lanes. #18 and #50 are named in *What I would drop* in
+  `docs/PLAN-2026-12-17.md`; #19 (embeddings) is closed as answered there and is
+  off the open lines. Ordered plan items 18, 19, 20.
+
+# Done — the ledger, clustered
+
+## The corpus and the shelf
+
+- [x] #16 re-ingest Otzaria (stale shelf). **Landed 18 December.** The union
+  shelf is built and measured: 9,040 files → 8,743 works (8,623 Otzaria —
+  5,806 from the 2024 mirror and 2,817 from the maintained 17 December release —
+  plus 120 OtzarLib), imported as 9,324 works, 5,639 shared with Sefaria, 3,104
+  Otzaria-only and 5,81 Sefaria-only; 4,558,236 links over 6,740 shards. Every
+  work now carries its own source through `versions.json` and `read_otzaria`
+  looks up `Library::version_of`, so OtzarLib's private-use terms are not
+  absorbed into Otzaria's no-licence declaration; the build script writes the
+  declaration when it unpacks a release. `docs/the-libraries.md` records the
+  release asset table, the daily cadence, the `lines_snapshot.db.zst` ruling
+  (not an import path: `.txt` stays the truth per spec §4.1) and the source-level
+  licence flags. `docs/shelf/README.md` records the per-edition counts. A
+  metadata-only re-catalogue of the real corpus (9,324 re-catalogued, 0 missing)
+  carries the versions onto every Otzaria work; two new tests in
+  `a_library_says_what_it_is.rs` hold per-file terms and a broken
+  `versions.json`. `shelf.sh lock-check` still passes the same manifest hash.
+  **Not claimed**: no public distribution is being made, and the source-level
+  flags still need a file-level review before any text ships.
 
 # Done — the ledger, clustered
 

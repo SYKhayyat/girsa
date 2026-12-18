@@ -90,7 +90,7 @@ The big one, and the reason Girsa reads `.txt` trees at all.
 
 **Download:** the newest `otzaria_latest.zip` in
 <https://github.com/Otzaria/otzaria-library/releases> — 1.30 GB zipped as of
-2026-12-17, and a new one every few days. Unzip it anywhere; the folder you
+2026-12-17, and a new one daily. Unzip it anywhere; the folder you
 point Girsa at is the one containing `אוצריא/` and `metadata.json`.
 
 ```sh
@@ -183,8 +183,9 @@ and the union shelf carries 3,104 seforim Sefaria has no text for at all — the
 acharonim layer, which is disproportionately what you actually reach for at
 11pm.
 
-**Terms: it does not state any.** `Sivan22/otzaria-library` has no `LICENSE`
-file, no SPDX licence, and no terms in its README. The Unlicense you may have
+**Terms: it does not state any.** Neither the maintained release nor
+`Sivan22/otzaria-library` has a `LICENSE` file, an SPDX licence, or terms in its
+README. The Unlicense you may have
 seen belongs to `Sivan22/otzaria`, the *application*, and does not travel to the
 seforim. Girsa records the edition and where it came from, and **records no
 licence**, because inventing one would be worse than leaving the question open.
