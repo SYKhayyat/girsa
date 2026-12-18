@@ -434,7 +434,14 @@ try {
   process.stdout.write(`POINTERS_REFUSED: ${error.message}\n`);
 }
 "#;
-    let out = Command::new("node")
+    let node = std::env::var_os("PATH")
+        .and_then(|path| {
+            std::env::split_paths(&path)
+                .map(|dir| dir.join("node"))
+                .find(|candidate| candidate.is_file())
+        })
+        .unwrap_or_else(|| std::path::PathBuf::from("node"));
+    let out = Command::new(node)
         .arg("--input-type=module")
         .arg("-e")
         .arg(script)
@@ -442,7 +449,9 @@ try {
         .env("GIRSA_REAL", &real)
         .env("GIRSA_POINTERS", &pointers)
         // git is not on this child's PATH, so settleLfs's git-lfs pull fails
-        // the way a machine without git-lfs fails it.
+        // the way a machine without git-lfs fails it. The executable is already
+        // in hand: clearing PATH before spawning `node` would hide the very
+        // program the test means to run.
         .env("PATH", "")
         .output()
         .expect("node runs the pointer fixture");
