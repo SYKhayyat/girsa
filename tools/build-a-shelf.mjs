@@ -85,9 +85,74 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const OTZARIA_ZIP =
-  "https://github.com/Sivan22/otzaria-library/releases/download/latest/otzaria_latest.zip";
+/**
+ * The library is a **release asset**, not a tree in the repository.
+ *
+ * Both of its homes carry converters and workflows; the seforim are built by CI
+ * and published as `otzaria_latest.zip`. So there is no git history to recover a
+ * book from, and the two homes differ in the way that matters here:
+ *
+ * - `Sivan22/otzaria-library` has **one** release, `latest`, published
+ *   2024-12-23, and has not been pushed to since 2025-02-01. Its zip holds 5,962
+ *   `.txt` files, one per volume, `metadata.json` with 7,041 entries, and no
+ *   `links/` tree inside it.
+ * - `Otzaria/otzaria-library` publishes one every few days — 100+ releases by
+ *   2026-12-17 — and its zip has grown from 1,529 to 2,947 `.txt` files between
+ *   July and December 2026. Files are whole seforim rather than volumes (one
+ *   reaches 60 MB), it carries `links/`, `alt_toc/` and
+ *   `otzaria_release_provenance.json`, and `metadata.json` is at 9,572 entries.
+ *
+ * This used to be a constant pointing at the first of those, which meant a
+ * fresh shelf was built from a mirror two years old while the living library
+ * went on growing — the acharonim in `spec.md` §2.3 are in the second and were
+ * in neither, so the constant is now a default and not a fact (#90).
+ *
+ * Which library a shelf should be built from is **not settled**: importing the
+ * 2026 release alone merges with Sefaria at 17 works against the mirror's
+ * 5,637, because volumes are merged and the titles are Otzaria's own (#92).
+ * Until that is ruled on, the repository is a flag with the maintained one as
+ * its default, so a run says which library it used and can be told otherwise.
+ */
+const OTZARIA_REPO = "Otzaria/otzaria-library";
 const OTZARLIB_GIT = "https://github.com/gwngdwl/seforim.git";
+
+/**
+ * The newest `otzaria_latest.zip` in a repository, through the API.
+ *
+ * Through the API and not by URL: that repository's tags are content-addressed
+ * (`library-links-50092592439-1-af8a84aad326`), so `releases/download/latest/…`
+ * — which is what the old mirror accepted — is a 404 there.
+ */
+async function libraryAsset(repo) {
+  const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=20`, {
+    headers: { accept: "application/vnd.github+json" },
+  });
+  if (!response.ok) {
+    throw new Error(
+      `${repo}: ${response.status} ${response.statusText}. The library is a release asset and\n` +
+        `its newest tag is content-addressed, so it cannot be guessed. Pass --otzaria <path>\n` +
+        `for a library on disk, or --otzaria-url <url> for one you have the address of.`,
+    );
+  }
+  for (const release of await response.json()) {
+    const asset = (release.assets ?? []).find((one) => one.name === "otzaria_latest.zip");
+    if (asset) {
+      console.log(
+        `   newest in ${repo}: ${release.tag_name} (${release.published_at.slice(0, 10)}), ` +
+          `${(asset.size / 1048576).toFixed(0)} MB`,
+      );
+      return asset.browser_download_url;
+    }
+  }
+  throw new Error(`${repo}: no release there carries otzaria_latest.zip`);
+}
+
+/** Where the archive comes from: given, or resolved through the API. */
+async function libraryZip() {
+  const given = value("--otzaria-url");
+  if (given) return given;
+  return libraryAsset(value("--otzaria-repo") ?? OTZARIA_REPO);
+}
 
 /**
  * The folder a `.txt` library keeps its seforim in, which is how one is known:
@@ -109,7 +174,15 @@ const OTZARLIB_TERMS = `
 
 const argv = process.argv.slice(2);
 /** The flags that take a value, so the value is not read as a word. */
-const TAKES_A_VALUE = new Set(["--otzaria", "--index", "--personal", "--libraries", "--tools"]);
+const TAKES_A_VALUE = new Set([
+  "--otzaria",
+  "--otzaria-repo",
+  "--otzaria-url",
+  "--index",
+  "--personal",
+  "--libraries",
+  "--tools",
+]);
 const has = (flag) => argv.includes(flag);
 const value = (flag) => {
   const at = argv.indexOf(flag);
@@ -126,7 +199,11 @@ if (words.length !== 1 || has("--help") || has("-h")) {
   <corpus>              where the shelf is written. 15 GB when it is done.
 
   --otzaria <path>      an Otzaria library already on disk
-  --download-otzaria    fetch and unpack it instead (1.28 GB)
+  --download-otzaria    fetch and unpack it instead (1.30 GB)
+  --otzaria-repo <o/n>  which repository the library comes from
+                        (default: Otzaria/otzaria-library — the maintained one;
+                        Sivan22/otzaria-library is the frozen 2024-12 mirror)
+  --otzaria-url <url>   the exact archive to fetch, instead of asking the API
   --otzarlib            also clone OtzarLib and lay it out — read its terms,
                         printed when you pass it
   --libraries <path>    where downloaded libraries are unpacked
@@ -211,28 +288,117 @@ function tool(name) {
   return exe;
 }
 
-/** Unpack a zip with whatever this machine has. */
+/**
+ * Unpack an archive with whatever this machine has, in the order that has a
+ * chance of working for the archive it was given.
+ *
+ * The order used to be fixed — `tar`, `unzip`, `powershell` — for the stated
+ * reason that bsdtar is `tar` on Windows 10+ and macOS and does read zips. That
+ * is true there and false on Linux, where `tar` is GNU tar: every Linux run
+ * printed five errors (`tar: This does not look like a tar archive`, two
+ * `Archive contains '\357*{…' where numeric off_t value expected`, `Exiting with
+ * failure status`) before the `unzip` that worked (#89). A failure that is
+ * expected is not printed at all now — each candidate's stderr is kept and
+ * shown only when every candidate has failed.
+ *
+ * `rar` is in the list because the OtzarLib checkout keeps most of its books in
+ * RAR5 archives, which neither tar nor unzip reads and p7zip 17.05 refuses
+ * outright (`Can not open the file as archive`); `unar` reads them (#91).
+ */
 function unzip(archive, into) {
   mkdirSync(into, { recursive: true });
-  const candidates = [
-    // bsdtar, which is `tar` on Windows 10+ and macOS and does read zips.
-    ["tar", ["-xf", archive, "-C", into]],
-    ["unzip", ["-q", "-o", archive, "-d", into]],
-    [
-      "powershell",
-      ["-NoProfile", "-Command", `Expand-Archive -LiteralPath '${archive}' -DestinationPath '${into}' -Force`],
-    ],
+  const tar = ["tar", ["-xf", archive, "-C", into]];
+  const zip = ["unzip", ["-q", "-o", archive, "-d", into]];
+  const rar = ["unar", ["-q", "-f", "-o", into, archive]];
+  const winzip = [
+    "powershell",
+    ["-NoProfile", "-Command", `Expand-Archive -LiteralPath '${archive}' -DestinationPath '${into}' -Force`],
   ];
+  const unrar = ["unrar", ["x", "-o+", archive, `${into}/`]];
+  const sevenZip = ["7z", ["x", "-y", `-o${into}`, archive]];
+  const named = archive.toLowerCase();
+  let candidates = [tar, zip, rar, winzip];
+  if (named.endsWith(".rar")) candidates = [rar, unrar, sevenZip];
+  else if (named.endsWith(".zip")) candidates = [zip, tar, winzip];
+
+  const failures = [];
   for (const [command, args] of candidates) {
     console.log(`   ${command} ${args.join(" ")}`);
     if (dryRun) return;
-    const result = spawnSync(command, args, { stdio: "inherit" });
+    const result = spawnSync(command, args, { stdio: ["ignore", "inherit", "pipe"] });
     if (!result.error && result.status === 0) return;
-    console.log(`   (${command} could not do it, trying the next)`);
+    if (result.error) {
+      failures.push(`${command}: ${result.error.code ?? result.error.message}`);
+      console.log(`   (no ${command} here, trying the next)`);
+    } else {
+      failures.push(`${command}: exit ${result.status}\n${result.stderr?.toString().trim() ?? ""}`);
+      console.log(`   (${command} could not do it, trying the next)`);
+    }
   }
   throw new Error(
-    `could not unpack ${archive}. Unpack it by hand and re-run with --otzaria <path>.`,
+    `could not unpack ${archive}. Every extractor failed:\n  ${failures.join("\n  ")}\n` +
+      `Unpack it by hand and re-run with --otzaria <path>.`,
   );
+}
+
+/**
+ * Make a Git LFS checkout hold books rather than a pointer to each of them.
+ *
+ * `--otzarlib` clones a repository that keeps its `.rar` and `.pdf` files in
+ * Git LFS. A plain `git clone` writes a 133-byte text file where each archive
+ * should be, and every tool downstream treats it as a happy little archive:
+ * `lay-out-otzarlib.mjs` places it, the count goes up, and the shelf is quietly
+ * a third of what was asked for. Measured: 594 MB of pointers against 3.8 GB of
+ * repository, 131 `.txt` laid out of a library whose books are 92% archives.
+ *
+ * So the pointers are looked for, and `git lfs pull` is run when they are
+ * found. When `git-lfs` is not installed the run **stops** — a shelf that is a
+ * third of a library is worse than a run that says so.
+ */
+function settleLfs(clone) {
+  const pointers = [];
+  const stack = [clone];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.name === ".git") continue;
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(path);
+        continue;
+      }
+      if (!/\.(rar|pdf|zip|docx)$/i.test(entry.name)) continue;
+      // A pointer is a few hundred bytes; a book is not. The size test is what
+      // keeps this from reading 8 GB of PDFs to find seven text files.
+      if (statSync(path).size > 400) continue;
+      if (readFileSync(path, { encoding: "utf8" }).startsWith("version https://git-lfs")) {
+        pointers.push(path);
+      }
+    }
+  }
+  if (pointers.length === 0) return;
+  console.log(
+    `   ${pointers.length} of this checkout's archives are Git LFS pointers, not books ` +
+      `(${basename(pointers[0])} is ${statSync(pointers[0]).size} bytes)`,
+  );
+  const pulled = spawnSync("git", ["-C", clone, "lfs", "pull"], {
+    stdio: ["ignore", "inherit", "pipe"],
+  });
+  if (pulled.error || pulled.status !== 0) {
+    throw new Error(
+      `this checkout keeps its books in Git LFS and git-lfs is not installed, so most of it\n` +
+        `is 133-byte pointers rather than seforim. Install git-lfs, then\n` +
+        `  git -C ${clone} lfs pull\n` +
+        `and run again. A shelf built without that holds only the loose .txt files.`,
+    );
+  }
+  console.log("   git lfs pull done — the archives are real now");
 }
 
 /**
@@ -664,13 +830,14 @@ async function main() {
           );
         }
         const arriving = `${zip}.part`;
-        const arrived = await download(OTZARIA_ZIP, arriving);
+        const otzariaZip = await libraryZip();
+        const arrived = await download(otzariaZip, arriving);
         // Written only after `download` verified what it got; and never
         // during --dry-run, where there is no archive to measure. The record
         // first, then the name -- the order in which a run stopped between the
         // two leaves a record with no archive, and never the reverse.
         if (!dryRun) {
-          const record = { ...arrived, from: OTZARIA_ZIP, at: new Date().toISOString() };
+          const record = { ...arrived, from: otzariaZip, at: new Date().toISOString() };
           writeFileSync(settled, `${JSON.stringify(record)}\n`);
           renameSync(arriving, zip);
           from = arrived.sha256;
@@ -715,6 +882,12 @@ async function main() {
     if (!dryRun) mkdirSync(librariesDir, { recursive: true });
     if (!built(clone)) run("git", ["clone", "--depth", "1", OTZARLIB_GIT, clone]);
     else console.log(`   ${clone} is already cloned, skipping`);
+    // That repository keeps its books in **Git LFS**, and a plain clone gets a
+    // pointer for each one: 133 bytes, `version https://git-lfs.github.com/…`,
+    // where a 10 MB archive should be. Nothing used to look, so `--otzarlib`
+    // reported success having laid out 131 `.txt` of a 3.8 GB repository and
+    // dropped 42 PDFs and 7 RAR5 archives without a word (#91).
+    if (!dryRun) settleLfs(clone);
     if (!dryRun) rmSync(shelf, { recursive: true, force: true });
     run(process.execPath, [join(root, "tools", "lay-out-otzarlib.mjs"), clone, shelf]);
     libraries.push(shelf);
