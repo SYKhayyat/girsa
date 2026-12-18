@@ -154,3 +154,14 @@ an anthology whose sources are also shipped as seforim. Their repository takes
 additions by pull request (`ADDING_BOOKS.md`). Sending them back fixes the
 duplicates for every Otzaria reader as well, which no amount of work on our side
 can do.
+
+## Where the archive lives
+
+**`SYKhayyat/girsa-shelf`, release `shelf-2026-12-18`** — private, because neither
+Otzaria release states a licence and OtzarLib forbids public distribution. Four
+parts, 6.4 GB, joined with `cat part-* > shelf.tar.zst`; the archive's sha256 is
+`shelf.tar.zst.sha256` and each part's in `parts.sha256`, both as release assets
+and in that repository's root.
+
+Rebuilding from upstream instead — the shareable path — is `docs/shelf/shelf.lock.json`
+plus `build-a-shelf.mjs --union`.
