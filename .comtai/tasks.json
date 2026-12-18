@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "next_id": 2,
+  "next_id": 3,
   "tasks": [
     {
       "id": 1,
@@ -16,6 +16,20 @@
       },
       "created": "2026-12-17T11:52:28.218260225Z",
       "updated": "2026-12-17T15:57:16.822167593Z"
+    },
+    {
+      "id": 2,
+      "title": "rewrite the plan: cluster and order the remaining work",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "PLAN.md"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-17T19:00:33.617600012Z",
+      "updated": "2026-12-17T19:00:44.177641379Z"
     }
   ]
 }
