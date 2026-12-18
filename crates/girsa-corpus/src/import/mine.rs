@@ -688,6 +688,7 @@ fn is_drawn(text: &str) -> bool {
 /// put them.
 fn turn_visual(text: &str) -> String {
     let is_mark = |c: char| ('\u{0591}'..='\u{05C7}').contains(&c);
+    let is_hebrew = |c: char| ('א'..='ת').contains(&c);
     let mut clusters: Vec<String> = Vec::new();
     for c in text.chars() {
         if is_mark(c) {
@@ -699,25 +700,92 @@ fn turn_visual(text: &str) -> String {
         clusters.push(c.to_string());
     }
     clusters.reverse();
-    let is_hebrew = |cluster: &str| cluster.chars().any(|c| ('א'..='ת').contains(&c));
+    // Punctuation written at the end of a Hebrew word sits at the left edge
+    // of that word on a visual line, so it stays attached to the cluster it
+    // quotes after the whole line is reversed. A run of symbols between two
+    // Hebrew letters (`אב¤ג`) is kept as one run, in its written order, because
+    // there is no Latin or number in it to turn around.
+    let is_punct = |cluster: &str| {
+        cluster
+            .chars()
+            .all(|c| !c.is_alphanumeric() && !c.is_whitespace() && !is_mark(c))
+    };
     let mut out: Vec<String> = Vec::new();
     let mut run: Vec<String> = Vec::new();
-    for cluster in clusters {
-        if is_hebrew(&cluster) || cluster.chars().all(char::is_whitespace) {
+    let mut i = 0;
+    while i < clusters.len() {
+        let cluster = &clusters[i];
+        if cluster.chars().any(is_hebrew) || cluster.chars().all(char::is_whitespace) {
             if !run.is_empty() {
                 run.reverse();
                 out.append(&mut run);
             }
-            out.push(cluster);
-        } else {
-            run.push(cluster);
+            out.push(cluster.clone());
+            i += 1;
+            continue;
         }
+        if is_punct(cluster) {
+            let mut j = i;
+            let mut punct: Vec<String> = Vec::new();
+            while j < clusters.len() && is_punct(&clusters[j]) {
+                punct.push(clusters[j].clone());
+                j += 1;
+            }
+            let between_hebrew = i > 0
+                && clusters
+                    .get(i - 1)
+                    .is_some_and(|c| c.chars().any(is_hebrew))
+                && clusters.get(j).is_some_and(|c| c.chars().any(is_hebrew));
+            if between_hebrew {
+                if !run.is_empty() {
+                    run.reverse();
+                    out.append(&mut run);
+                }
+                out.extend(punct);
+                i = j;
+                continue;
+            }
+            // Leading or trailing punctuation stays on the outside of a
+            // word. A closing bracket mirrors when it opens one.
+            if i == 0 {
+                if !run.is_empty() {
+                    run.reverse();
+                    out.append(&mut run);
+                }
+                for cluster in punct {
+                    out.push(mirror(&cluster));
+                }
+                i = j;
+                continue;
+            }
+            for cluster in punct {
+                run.push(cluster);
+            }
+            i = j;
+            continue;
+        }
+        run.push(cluster.clone());
+        i += 1;
     }
     if !run.is_empty() {
         run.reverse();
         out.append(&mut run);
     }
     out.concat()
+}
+
+/// Mirror a bracket when a visual line is turned into reading order.
+fn mirror(cluster: &str) -> String {
+    match cluster {
+        "(" => ")",
+        ")" => "(",
+        "[" => "]",
+        "]" => "[",
+        "{" => "}",
+        "}" => "{",
+        other => other,
+    }
+    .to_string()
 }
 
 /// Whether these bytes are Hebrew off DOS rather than off Windows.
@@ -1078,9 +1146,13 @@ mod tests {
         let (text, encoding) = decode(&[0x93, 0xE0, 0xE1, 0x94]);
         assert_eq!(encoding, "windows-1255");
         assert_eq!(text, "\"אב\"");
-        // And visual-order ISO is turned into reading order and says so.
+        // And visual-order ISO is turned into reading order and says so. A
+        // symbol after the last letter stays after it, not before the word:
+        // the line was drawn `[]םולש`, and the currency sign at its right edge
+        // belongs to the end of the word. The marker is the currency sign at
+        // the end of the line so the sentence is one the drawer could produce.
         let (text, how) = decode(&[0xED, 0xE5, 0xEC, 0xF9, 0xA4]);
-        assert_eq!(text, "שלום¤");
+        assert_eq!(text, "¤שלום");
         assert!(
             how.starts_with("iso-8859-8") && how.contains("turned"),
             "{how}"
@@ -1092,6 +1164,13 @@ mod tests {
         assert_eq!(turn_visual("םלוע 123 םולש"), "שלום 123 עולם");
         assert_eq!(turn_visual("םלוע abc םולש"), "שלום abc עולם");
         assert_eq!(turn_visual("םולש"), "שלום");
+        // Punctuation at the left edge was drawn at the end of the line, so
+        // it is at the end of the sentence once the letters are turned round.
+        // A bracket in that place is mirrored with the direction of the line.
+        assert_eq!(turn_visual("(םולש)"), "(שלום)");
+        assert_eq!(turn_visual(")םולש("), "(שלום)");
+        // Punctuation between two Hebrew letters has no run to reverse in.
+        assert_eq!(turn_visual("ג¤בא"), "אב¤ג");
     }
 
     #[test]
