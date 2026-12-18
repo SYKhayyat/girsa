@@ -112,6 +112,8 @@ pub const ACTIONS: &[Action] = &[
     // in every editor a reader has used, and which nothing in this table had.
     Action { id: "go-to-place", he: "לך למקום", en: "Go to a place", default: "Ctrl+G" },
     Action { id: "settings", he: "הגדרות", en: "Settings", default: "Ctrl+," },
+    // The authors the shelf knows, in the order time puts them (#46).
+    Action { id: "timeline", he: "לוח המחברים", en: "The people behind the seforim", default: "Ctrl+Shift+O" },
 ];
 
 /// A key press, as the window reports one.

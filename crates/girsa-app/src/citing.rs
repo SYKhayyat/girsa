@@ -80,14 +80,13 @@ pub fn linkify(lexicon: &Lexicon, prose: &str) -> Vec<Linked> {
             // those marks and trimmed only when it does not resolve. A comma or
             // semicolon is never the end of an address — `ב, א` has it inside —
             // so trimming it first keeps it out of the link's range.
-            let mut readings: Vec<(String, usize)> = Vec::new();
             let trailing = text
                 .chars()
                 .rev()
                 .take_while(|c| matches!(c, '.' | ':' | ',' | ';'))
                 .count();
             let whole = text.trim().to_string();
-            if trailing > 0 {
+            let readings: Vec<(String, usize)> = if trailing > 0 {
                 let trimmed: String = text
                     .chars()
                     .take(text.chars().count() - trailing)
@@ -96,15 +95,13 @@ pub fn linkify(lexicon: &Lexicon, prose: &str) -> Vec<Linked> {
                     .to_string();
                 let last = text.chars().last().unwrap_or(' ');
                 if matches!(last, ',' | ';') {
-                    readings.push((trimmed, trailing));
-                    readings.push((whole, 0));
+                    vec![(trimmed, trailing), (whole, 0)]
                 } else {
-                    readings.push((whole, 0));
-                    readings.push((trimmed, trailing));
+                    vec![(whole, 0), (trimmed, trailing)]
                 }
             } else {
-                readings.push((whole, 0));
-            }
+                vec![(whole, 0)]
+            };
 
             // A leading prefix letter is how citations are written in prose:
             // *וכתב בשו"ע* is the commonest shape there is. Peeled only from
@@ -123,25 +120,27 @@ pub fn linkify(lexicon: &Lexicon, prose: &str) -> Vec<Linked> {
                 let Resolution::Exact(reference) = resolve(lexicon, &reading) else {
                     continue;
                 };
+                // Rule 2: a bare title in prose is a subject, not a mekor.
+                if reference.from().is_empty() {
+                    continue;
+                }
+                // Rule 3: in prose, a mekor is a title and numbers. Anything
+                // else is the resolver reading the rest of the sentence as a
+                // section name. Checked before taking the candidate: a full
+                // stop is read as an amud by the resolver and leaves a named
+                // level, and stopping there would never try the trimmed reading.
+                let numbered = |address: &girsa_ref::Address| {
+                    address.levels().iter().all(girsa_ref::Level::is_numbered)
+                };
+                if !numbered(reference.from()) || reference.to().is_some_and(|to| !numbered(to)) {
+                    continue;
+                }
                 found = Some((offset, reading, reference, removed));
                 break;
             }
             let Some((offset, reading, reference, removed)) = found else {
                 continue;
             };
-            // Rule 2: a bare title in prose is a subject, not a mekor.
-            if reference.from().is_empty() {
-                continue;
-            }
-            // Rule 3: in prose, a mekor is a title and numbers. Anything else
-            // is the resolver reading the rest of the sentence as a section
-            // name.
-            let numbered = |address: &girsa_ref::Address| {
-                address.levels().iter().all(girsa_ref::Level::is_numbered)
-            };
-            if !numbered(reference.from()) || reference.to().is_some_and(|to| !numbered(to)) {
-                continue;
-            }
             taken = Some((
                 take,
                 Linked {
@@ -215,7 +214,13 @@ mod tests {
                 he_title: "שולחן ערוך, אורח חיים".into(),
                 en_title: "Shulchan Arukh, Orach Chayim".into(),
             },
-            &["שו\"ע או\"ח", "שולחן ערוך אורח חיים", "או\"ח"],
+            &[
+                "שו\"ע או\"ח",
+                "שולחן ערוך אורח חיים",
+                "או\"ח",
+                "Orach Chayim",
+                "Shulchan Arukh, Orach Chayim",
+            ],
         );
         lex.add(
             Work {

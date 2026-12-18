@@ -229,8 +229,13 @@ fn zip(entries: &[Entry]) -> Vec<u8> {
         long(&mut directory, body.len());
         long(&mut directory, body.len());
         short(&mut directory, name.len());
-        // No extra field, no comment, disk 0, no attributes inside or out.
-        directory.extend_from_slice(&[0; 12]);
+        // No extra field or comment, disk 0, no internal attributes, and a
+        // Unix regular file whose mode lets the unpacked library be read: a
+        // zero external attribute is mode 000 to `unzip`, which writes files
+        // nobody can open. (The extra length and comment length are the first
+        // two of these ten bytes; the external attributes are the last four.)
+        directory.extend_from_slice(&[0; 8]);
+        directory.extend_from_slice(&(0o100_644_u32 << 16).to_le_bytes());
         long(&mut directory, at);
         directory.extend_from_slice(name);
     }

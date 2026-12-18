@@ -38,6 +38,7 @@ import { ChainView } from "./chainview.ts";
 import { TocView } from "./tocview.ts";
 import { FindHere } from "./findhere.ts";
 import { ConcordanceView } from "./concordanceview.ts";
+import { TimelineView } from "./timelineview.ts";
 import { NavBox, intentOf } from "./navbox.ts";
 import { SheetView } from "./sheetview.ts";
 import { printSection } from "./printview.ts";
@@ -102,6 +103,9 @@ const findhere = new FindHere();
 // A highlighted word, and every place it is said (#48). One column, like the
 // bar above: the reader is asking about one word at a time.
 const concordance = new ConcordanceView();
+// The authors the shelf knows, in order of time (#46). A drawer, not a
+// panel of settings: it is about who wrote the seforim and where to open them.
+const timeline = new TimelineView();
 const navbox = new NavBox();
 const sheetview = new SheetView();
 const desksview = new DesksView();
@@ -216,6 +220,7 @@ async function main(): Promise<void> {
   concordance.onClose(unlight);
   linksview.onOpen(openFound);
   chainview.onOpen(openFound);
+  timeline.onOpen((slug) => void openFound(slug, null));
   // The one box (#63, Ctrl+G) asks the same question a citation in a document
   // asks, through the same function, so that *what those words mean* has one
   // answer in this window. It says nothing itself: the reader is landed, or the
@@ -1418,6 +1423,7 @@ function tabBar(): HTMLElement {
   bar.append(button(say("newTab"), say("newTabWhy"), openAnother));
   bar.append(button(say("browseShelf"), say("browseShelfWhy"), browseShelf));
   bar.append(button(say("search"), say("searchWhy"), search));
+  bar.append(button(say("timelineTitle"), say("timelineWhy"), () => void timeline.toggle()));
   bar.append(button(say("write"), say("writeWhy"), () => void writing.toggle()));
   // The semantic lane (spec.md §9.9, W30). Always here, whether or not it is
   // on: it is a setting rather than a queue, and a reader who has never met it
@@ -2387,6 +2393,9 @@ const PANELS: readonly Held[] = Object.freeze([
     // word is lit on the page while the list stands next to it, so the
     // shortcuts that turn the page stay the reader's.
     { panel: concordance, keyboard: "reading", escape: "anywhere" },
+    // The authors are a column beside the reading too — its names open a
+    // sefer, so the daf stays where it was while the list is browsed.
+    { panel: timeline, keyboard: "typing", escape: "anywhere", toggle: "timeline" },
     // Places while they are over the reading — a typed letter goes into them —
     // and columns beside it once the reader has gone through them (W47, W48).
     // Docked, they own only what is typed into their own boxes: the reader is
@@ -2447,6 +2456,10 @@ function shortcut(event: KeyboardEvent): void {
     case "desks":
       event.preventDefault();
       void desksview.toggle();
+      return;
+    case "timeline":
+      event.preventDefault();
+      void timeline.toggle();
       return;
     case "print": {
       event.preventDefault();

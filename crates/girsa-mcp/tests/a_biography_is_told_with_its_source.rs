@@ -133,5 +133,51 @@ fn who_is_this_mefaresh_says_what_is_written_of_him_and_who_wrote_it() {
     );
     assert!(unread["biography"].get("text").is_none(), "{unread}");
 
+    // The author of a base text is not in the register — nobody lists him as a
+    // commentator — and `commentator` refuses his name before reaching this
+    // file. The `biography` tool asks the same file by the same normalized
+    // name, and says whether the register has a place for him.
+    let catalogue = std::fs::read_to_string(shelf.root().join("works/index.jsonl"))
+        .expect("the fixture's catalogue");
+    let author = catalogue
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|work| work["slug"] == json!("shulchan-arukh/orach-chayim"))
+        .and_then(|work| work["author"].as_str().map(str::to_string))
+        .expect("the author of the Shulchan Arukh");
+    assert!(
+        tool(&mut server, "commentator", json!({"name": author}))["refused"]
+            .as_str()
+            .is_some(),
+        "the premise: the register refuses a base-text author"
+    );
+    assert_eq!(
+        tool(&mut server, "biography", json!({"name": author}))["biography"]["state"],
+        json!("no_file"),
+        "and before there is a file he has no biography"
+    );
+    girsa_fixture::put(
+        &file,
+        &json!({
+            "version": "2026-11-30",
+            "source": "the first collection",
+            "people": [{"name": author, "text": "The one who wrote the Shulchan Arukh."}],
+        })
+        .to_string(),
+    );
+    let base_author = tool(&mut server, "biography", json!({"name": author}));
+    assert_eq!(base_author["registered"], json!(false), "{base_author}");
+    assert_eq!(
+        base_author["biography"],
+        json!({
+            "state": "told",
+            "name": author,
+            "text": "The one who wrote the Shulchan Arukh.",
+            "source": "the first collection",
+            "version": "2026-11-30",
+        }),
+        "{base_author}"
+    );
+
     std::fs::remove_file(&file).expect("the file this test wrote");
 }

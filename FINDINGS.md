@@ -34,10 +34,10 @@ next reader can tell *fixed* from *forgotten*.
 | F16 | A shem typed the way the page draws it is searched for the way it was typed | open — it wants a ruling |
 | F17 | A daf typed with its amud as a second numeral opens nothing | open — it wants a ruling |
 | F18 | An abbreviation typed without its gershayim is not a name the box knows | fixed in the box, `46ba751`; not made in the lexicon, and not run on a real shelf |
-| F19 | A link import stopped part of the way leaves the old caches standing over shards it has half rewritten | open, read and not run; the tool that runs the step says so, the shelf does not |
-| F20 | The tools archive a release ships cannot build a shelf by the documented steps | open, read in `ci.yml`; `girsa-companions` is not packed |
-| F21 | A mekor that ends a sentence is not read | open, run; a full stop after the last number of a citation is read into it |
-| F22 | A pin on a link the reader drew is recorded and never read | open, read and not run |
+| F19 | A link import stopped part of the way leaves the old caches standing over shards it has half rewritten | fixed, `95681f30`: derived caches are invalidated before the first shard is touched; outgoing shards still rewrite in place |
+| F20 | The tools archive a release ships cannot build a shelf by the documented steps | fixed, `95681f30`: CI packs `girsa-companions` and a test holds the packed list to the shelf steps |
+| F21 | A mekor that ends a sentence is not read | fixed, `95681f30`: trailing `.` `;` `:` are not part of the citation, and a dot that is the amud still is |
+| F22 | A pin on a link the reader drew is recorded and never read | fixed, `95681f30`: `Repairs::drawn` replays every record on the pair, pin included |
 
 ---
 

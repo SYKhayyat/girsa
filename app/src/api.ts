@@ -1052,6 +1052,45 @@ export interface GedolahView {
   keeps: number;
 }
 
+/** A base sefer a commentator is printed on, with both names (`view::CommentatorOn`). */
+export interface CommentatorOn {
+  slug: string;
+  he_title: string;
+  en_title: string;
+}
+
+/** A work whose attribution the catalogue qualifies, as written (#46). */
+export interface CommentatorDoubt {
+  slug: string;
+  he_title: string;
+  en_title: string;
+  /** The phrase the title carried — `מיוחס ל`, `attributed to`. */
+  said: string;
+  /** The name after the phrase, or null for `מיוחס לו`. */
+  to: string | null;
+}
+
+/** One commentator in the timeline (#46) — `view::CommentatorRow`. */
+export interface CommentatorRow {
+  key: string;
+  name: string;
+  also_called: string[];
+  en_name: string | null;
+  era: string | null;
+  years: string | null;
+  works: number;
+  on: CommentatorOn[];
+  doubted: CommentatorDoubt[];
+}
+
+/** The register, in chronological order, as the timeline panel draws it (#46) —
+ * `view::CommentatorsView`. */
+export interface CommentatorsView {
+  people: CommentatorRow[];
+  anonymous: number;
+  unplaced: number;
+}
+
 export interface AppState {
   workspace: Workspace;
   pointing: Pointing;
@@ -1610,6 +1649,8 @@ export const api = {
    * place one sefer does. Not a search: unranked, unpaged, unwidened. */
   concordance: (form: string, within: string | null, from = 0) =>
     call<Concordance>("concordance", { form, within, from }),
+  /** The commentator register, in the order time puts people (#46). */
+  commentators: () => call<CommentatorsView>("commentators"),
   /** Set one option on the find bar — its own chips, not the panel's. */
   findHereChip: (chip: string, key: string) =>
     call<void>("find_here_chip", { chip, key }),
@@ -2747,6 +2788,10 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     // in no place* is a claim about the shelf, and out here there is no shelf.
     case "sefer_word":
     case "sefer_said":
+    case "commentators":
+      return json<CommentatorsView>("/dev/commentators.json").catch(
+        (): CommentatorsView => ({ people: [], anonymous: 0, unplaced: 0 }),
+      ) as Promise<T>;
     case "concordance":
       throw new Error("the concordance is the shell's");
     // Printing needs the run of the section, and which lines those are is a

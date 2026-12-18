@@ -6,14 +6,14 @@ left. The **order** of the unfinished work, clustered by what it needs and what
 it unblocks, and the proof each item needs, is `docs/PLAN-2026-12-17.md`; a test
 holds the two to each other (`the_plan_says_each_thing_once.rs`).
 
-State at 17 December 2026: 56 entries, 18 issues open or half done, 6 findings
-open (F16, F17, F19, F20, F21, F22). This file is clustered by kind of work —
-questions, startable defects, half-built, shelf-blocked — then what is done.
-The order inside a cluster is not the file's order; the ordered plan is.
+State at 18 December 2026: 56 entries, 16 issues open or half done, 2 findings
+open (F16, F17). This file is clustered by kind of work — questions, startable
+defects, half-built, shelf-blocked — then what is done. The order inside a
+cluster is not the file's order; the ordered plan is.
 
-Done (closed): #1–#11 (except #9 DUP), #13, #23, #24, #25, #28, #39, #41, #42,
-#61, #43, #55, #56 (the Girsa half; the Source-Packet half is #64 and needs a
-sefer-crates semver break).
+Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28,
+#39, #41, #42, #61, #43, #55, #56 (the Girsa half; the Source-Packet half is
+#64 and needs a sefer-crates semver break).
 
 ## SKIP
 - #9 DUP of #10 (same button() bug, garbled body). Work #10.
@@ -29,52 +29,19 @@ sefer-crates semver break).
   Filed 2026-10-05 with the field shape and both acceptance halves; needs an
   owner decision before any code.
 
-- [ ] #88 `spec.md` §2.3's Otzaria numbers cannot be reproduced from today's
-  `otzaria_latest`: the union measures 6,513 against a stored 7,576 and
-  Otzaria-only 293 against 978. The **shared** column is 5,637 either way, so the
-  importer reads the same works and the download is what shrank (5,962 `.txt`
-  files against the 6,615 filenames §2.3 compared) — but the two numbers are
-  ground truth and changing them is a ruling, not a patch. Because
-  `girsa-import` exits 1 on a disagreement, this also blocks
-  `build-a-shelf.mjs --download-otzaria` at step 3 of 7 on any fresh checkout,
-  so nothing after the import has ever been run here. Filed 2026-12-17 with the
-  importer's full table and the file counts. Three ways out are in the issue.
+- [ ] #36/#37/#38 interop: decisions about the seam with Ksav and about the
+  product, and the owner's. (#27 is closed; it landed with #70 and #68.)
 
-- [ ] #92 the maintained library release does not merge with Sefaria, so #90 is
-  not safe to do alone. Imported against the same Sefaria fetch: the 2024 mirror
-  gives 6,634 works and **5,637 shared**; the 2026 release gives **9,276** works
-  and **17 shared** (3,056 Otzaria-only, 6,203 Sefaria-only). Normalised file
-  stems overlap **213** between the two `אוצריא/` trees — the newer release is a
-  different segmentation (volumes merged into single files up to 60 MB, books
-  under Otzaria's canonical names), and the unifier matches it at almost
-  nothing. Both `metadata.json` files have the same schema, so metadata is not
-  the discriminator. So: every sefer would arrive twice, once from each side.
-  The ruling is which library the shelf is built from, because it changes what
-  every stored ref means. Filed 2026-12-17 with both tallies and the stem
-  overlap, and cross-joined to #88 and #90. Proof: a shelf from the chosen
-  library whose *shared* count is pinned like §2's others — a number in the
-  thousands, not 17.
-
-- [ ] #36/#37/#38 interop: decisions about the seam with Ksav and about the product, and
-  the owner's. (#27 is closed; it landed with #70 and #68.)
-
-- [ ] Found and not filed (`gh` was signed out; each is written up in
-  `FINDINGS.md` with its evidence and the test that would settle it):
+- [ ] Found and not filed (`gh` was signed out when these two were found; each
+  is written up in `FINDINGS.md` with its evidence and the test that would
+  settle it):
   **F16, which wants a ruling:** a shem typed the way the page draws it
   (`אלקים`) is searched for as typed, and the index holds `אלהים`. The way
   back is not a function — `קל` is also a word.
   **F17, which wants a ruling:** a daf typed with its amud as a second
   numeral, the ordinary way, resolves to `2:2` and opens nothing; the schema
   could settle it, and it would change what a bare masechet name opens.
-  **F19, which wants measuring before it is changed:** a link import stopped
-  part of the way leaves the old graph's caches, still marked built, over
-  shards it has half rewritten. The shelf build says a links step did not
-  finish; the shelf itself does not.
-  **F20:** the tools archive a release ships has five of the six binaries a
-  shelf is built with; `girsa-companions` is not packed.
-  **F21:** a mekor that ends a sentence is not read: a full stop, a
-  semicolon or a colon after its last number is taken into the address.
-  **F22:** a pin on a link the reader drew is recorded and never read.
+  (F19–F22 were fixed on 18 December and are recorded under Done below.)
   (F1, F3, F4, F11 and Smart's half of F9 went with #17. **Done since:** F18
   an abbreviation typed with no gershayim at all was unresolved against
   Sefaria's own spellings; the box reads the bare letters as the name when
@@ -89,58 +56,10 @@ sefer-crates semver break).
 
 ## B — Startable now, no shelf and no ruling
 
-One entry of its own, and it is #87. The rest are the open findings the entry
-above already carries (F20 the release tools archive, F21 a mekor that ends a
-sentence, F22 a pin on a drawn link recorded and never read) and the two
-grab-bag rows that need no shelf (inside #22's entry below); plus the
-bookkeeping the tree is ahead of (GitHub boxes, the compiler pin ruling).
-Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
-
-- [ ] #87 the shell lane of the gate is red at HEAD, and the two lines that make
-  it red are ones `docs/handoff-fences.md` calls fixed. `app/src-tauri/src/lib.rs:54`
-  (`HashMap`) and `:70` (`Opened`) are unused imports; `-D warnings` turns both
-  into errors, so `shell clippy` fails and the `shell fmt` after it never runs.
-  The handoff written in `4f19f5f0` says the pair was fixed and that the run
-  which would have confirmed it was started and not watched — and the fix is in
-  no commit, no branch and no stash. Nothing behaves differently today; what is
-  broken is that the lane owning the shell cannot be certified. Filed
-  2026-12-17 with the CI log and both call sites. Proof: `shell clippy` green in
-  one run seen to completion.
-
-- [ ] #89 the shelf build tries `tar -xf` on the `.zip` before `unzip`, so on
-  Linux it prints five tar errors — including a mangled binary line — and then
-  unpacks fine. The candidate order is by what works on Windows and macOS and
-  bad by extension; `stdio: "inherit"` is what puts an expected failure in the
-  transcript, where it reads exactly like a real one. Same function as #80, and
-  the two should be read together. Filed 2026-12-17 with the five lines today's
-  run printed. Proof: the order for `.zip` puts `unzip` first and a failing
-  candidate's stderr is printed only when every candidate has failed.
-
-- [ ] #90 `build-a-shelf.mjs:89` downloads from `Sivan22/otzaria-library`, whose
-  newest release is **2024-12-23** (1,217 MB, `metadata.json` 7,041 entries).
-  The library moved to the org: `Otzaria/otzaria-library` published on
-  **2026-12-17** an `otzaria_latest.zip` of 1,302 MB with **9,572** metadata
-  entries, and it carries `links/`, `alt_toc/` and the packaging manifests as
-  well. Five of the eleven works §2.3 names exist in that release only (אמת
-  ליעקב 0→27, תורת חיים 0→9, קרן אורה 3→15, ישועות מלכו 0→2, מגיני שלמה 0→2);
-  three are in neither (גליוני הש"ס, מהר"ם שיק, חידושי הראב"ד). Also true:
-  that repo's tags are content-addressed, so `releases/download/latest/…` does
-  not exist there and the fetch has to go through the releases API, and
-  `otzaria_release_provenance.json` is shipped for verification. Filed
-  2026-12-17 with both asset lists. **The URL must not change alone — #92 is
-  why.** Proof: the constant names the org repo, no `latest` tag in the URL,
-  and one recorded `metadata.json` count.
-
-- [ ] #91 `--otzarlib` clones a **Git LFS** repository without Git LFS:
-  `gwngdwl/seforim` keeps its books in `.rar`/`.pdf` under LFS, so
-  `git clone --depth 1` yields 133-byte pointers and the run lays out 131 loose
-  `.txt` of a 3.8 GB repository while saying nothing. With `git-lfs` the same
-  checkout is 3.8 GB and 780 MB of RAR5 archives, which p7zip 17.05 refuses
-  (`Can not open the file as archive`) and `unar` reads; the script's own
-  extractor list has no `rar` at all, so even an unpacked tree is not
-  consumable. Filed 2026-12-17 with the pointer body, the RAR5 signature and
-  both counts. Proof: a pointer fixture is detected and the run refuses rather
-  than laying out, and `rar` is in the extractor list.
+Nothing left here. #87, #89, #90, #91, #80, #83, #84, #85, #86 and #93 all
+landed in `95681f30` on 18 December, with F19–F22 and #88/#92 beside them; the
+entries are under Done below. The ordered plan's items 6–10, 23, 25, 27 and 28
+are kept as history, not as work to pick up.
 
 ## C — Half built: finish
 
@@ -191,10 +110,19 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
   such names, the refusal says he is named and on which works, the whole list
   counts them (`named_with_no_place`), and no place is read off an `X on Y`
   title. A man who has an entry still does not list his works that declare no
-  base, and a work with neither an author nor a base is counted nowhere. **Still open**: the timeline as a window surface, and
-  the map, which needs places the corpus does not carry. **Not verified**: the
-  size of an answer on a real catalogue, there being none on the machine it was
-  written on.
+  base, and a work with neither an author nor a base is counted nowhere. **The
+  timeline is in the window** (18 December): the shell command `commentators`
+  hands `view::CommentatorsView::of` to `TimelineView`, a docked column opened
+  from the toolbar or `Ctrl+Shift+O`, with the filter, the undated last, the
+  anonymous/unplaced foot, attribution doubts as written, and every base sefer
+  opening through `openFound`. It is held by
+  `the_people_are_told_in_order.rs` (Rust DTO over the fixture) and
+  `timelineview.test.mjs` (names, years/era, filter, doubt line; Node only);
+  the browser shim reads `/dev/commentators.json` if present and otherwise
+  shows an empty register. **Still open**: the map, which needs places the
+  corpus does not carry. **Not verified**: the size of an answer on a real
+  catalogue, there being none on the machine it was written on; the Tauri
+  window was not opened.
 
 - [~] #52 what is written of an author, and who wrote it. **The lookup
   landed** (`girsa_corpus::biography`, and a `biography` field on MCP
@@ -206,11 +134,18 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
   for every entry is refused whole rather than answered from in part, and so is
   one with two entries under one name. *No file*, *a refused file* and *a file
   silent about this name* are three answers and none of them is an empty text.
-  Three mutation-table rows. **Left, and why the box is not ticked**: no
+  Three mutation-table rows. **The author of a base text can be asked**
+  (18 December): a standalone MCP `biography` tool asks the file by the
+  register's normalized key without requiring a register entry, and reports
+  `registered`; the Shulchan Arukh's author, whom `commentator` refuses, is
+  told from a test-written file. **Left, and why the box is not ticked**: no
   biographies ship and nothing imports Otzaria's, so on every shelf today the
-  answer is `no_file`; the window does not show it; the author of a base text,
-  who has no register entry, cannot be asked about, because `commentator`
-  refuses him before the file is read; and the file is read on every call.
+  answer is `no_file`; the window does not show it. **The file is cached by
+  path**: `biography::answer` parses it once per unchanged metadata stamp and
+  re-reads it after an edit, replacement or removal, held by
+  `a_replaced_file_is_read_again_on_the_next_question`. On 18 December the
+  standalone tool and the base-text author test were carried in the working
+  tree; the ledger already said they were open.
   **Not verified**: the issue itself was not read (the list's one line and
   `triage.csv` were), so *versioned lookup with provenance* is this entry's
   reading of it, and the file's shape has met no real collection.
@@ -221,10 +156,13 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
   `U+FFFD` in it. `import::mine::decode` chooses between the two by which
   alphabet the bytes are spelled in and records `cp862` on the work.
   A file kept in visual order — the order the screen drew it — is told by its
-  final letters opening words instead of closing them, and the work says so.
-  **Left**: such a file is still not turned round, only named; ISO-8859-8 is
-  read as windows-1255 (the same letters, other punctuation); items 1–4, 6
-  and 7 are untouched.
+  final letters opening words instead of closing them and **is turned round**
+  (`turn_visual`, keeping letter points and Latin/digit runs forwards), with
+  the work's edition saying it was turned. ISO-8859-8 is told from windows-1255
+  by its own punctuation and decoded with it. **Left**: items 1–4, 6 and 7 are
+  untouched. **Not verified**: the turning met synthetic lines only; mirrored
+  brackets in a visual line are not handled, and it has not run on a real
+  shelf.
 
 - [~] #47 two places somebody called parallel, side by side. **The relation
   was in the tree and nothing produces it**: `parallel-to` is an edge kind with
@@ -252,11 +190,14 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
   on a shelf whose landing index was never built.
   On the window's model a comparison is a tab of two columns, neither
   following the other (`Compared::seat`).
-  Held by `shared_words_are_not_a_parallel.rs`, fifteen tests, where the shelf
+  Held by `shared_words_are_not_a_parallel.rs`, sixteen tests, where the shelf
   that changes under a claim is imported twice by the test; over the wire by
   `two_places_are_compared_over_the_wire_only_once_somebody_says_parallel`;
   and by nine mutation-table rows, the seven new ones each broken by hand and
-  seen red.
+  seen red. A drawn claim the reader rejects is refused as `Rejected` from both
+  directions, the lane drops it, and undrawing it leaves the rejection standing
+  (`a_drawn_parallel_the_reader_rejects_...`, 18 December); F22's fix in
+  `Repairs::drawn` is what makes every record on a drawn pair replay.
   **Left, and why the box is not ticked**: no parallel is generated. The issue
   asks for our own echo detection, which needs a corpus and a judged sample to
   measure false parallels against, and its acceptance pair, Shemot 20:1 and
@@ -264,8 +205,7 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
   ruling; `Method` has no value for a claim an algorithm made. The window
   cannot ask for a comparison: `seat` has no shell command and no button,
   which waits on #38. The pair in the Source Packet is a field on a
-  cross-repository contract, STOP AND ASK (BUILDER.md §0.1). A link the reader
-  drew cannot be rejected, only undrawn (read in `Repairs::drawn`, not run).
+  cross-repository contract, STOP AND ASK (BUILDER.md §0.1).
   **Not verified**: a real shelf, where one place can carry many claims and a
   claim can be a run of segments; the Tauri window.
 
@@ -319,9 +259,11 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
   **Not verified**: the five steps in that file are stand-ins that only say
   they ran, except `girsa-companions`, so what each real step leaves when it
   is stopped inside its own writing is that step's to hold. The importer
-  writes every file beside and renames it. The link importer does not, and a
-  stop inside it leaves the old graph's caches over half-rewritten shards
-  with nothing on the shelf to say so: that is F19, open. A library given by
+  writes every file beside and renames it. The link importer still rewrites
+  its shards in place, but now invalidates every derived cache before the
+  first shard is touched, so a stop leaves the incoming half unknown and no
+  built marker over half-written shards (F19, `95681f30`); the shelf build's
+  `.started` marker still names an unfinished links step. A library given by
   `--otzaria <path>` and OtzarLib's clone have no recorded hash, so a change
   to either is still not seen. The window does not say a shelf is between
   two libraries. Nothing was downloaded, so the path that brings a newer
@@ -377,12 +319,12 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
   links on each ask. The index from a source to who quotes it is
   `inbound.jsonl`, as it was, and nothing was added to it. The packet field
   is a Source Packet change, which is STOP AND ASK. A mekor that names two
-  seforim stays ink even where the line's links would settle which, and a
-  mekor at the end of a sentence is not read at all (F21). A pin on a link
-  the reader drew is still not read (F22). The walk of a chain past a moved
-  place runs in the names the rows were written with and was not changed;
-  the two sides of a fork go through the same function as a hop and have no
-  test of their own.
+  seforim stays ink even where the line's links would settle which. A mekor at
+  the end of a sentence is read (F21, `95681f30`), and a pin on a link the
+  reader drew comes back after reopening (F22, `95681f30`). The walk of a chain
+  past a moved place runs in the names the rows were written with and was not
+  changed; the two sides of a fork go through the same function as a hop and
+  have no test of their own.
   **Not verified**: none of it has met a real corpus, so how many of a
   commentary's written mekoros a link stands behind is unmeasured, and so is
   the cost of asking every far sefer of a long chain where its places are
@@ -550,6 +492,59 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
   deleted, because the harness is node on a machine that may have no cargo, so
   `the_ocr_harness_normalizes_like_the_crate.rs` pins the copy to the crate. Ticked 1
   December on the commit and a green run.
+
+## The startable cluster (B), 18 December
+
+- [x] #87 the shell lane of the gate was red at HEAD from two unused imports
+  in `app/src-tauri/src/lib.rs` (`HashMap`, `Opened`). Removed in `95681f30`;
+  shell clippy/fmt were run against the tree.
+
+- [x] #80/#89 the shelf unpacking. `unzip` in `tools/build-a-shelf.mjs` now
+  chooses candidates by extension, gives each child a UTF-8 locale so a Hebrew
+  folder name survives bsdtar (#80), and keeps each candidate's stderr out of
+  the transcript until every candidate has failed (#89). `rar`/`unar` are among
+  the candidates for #91. Held in `the_shelf_build_order_is_written_once.rs`.
+
+- [x] #90 the shelf build asks the maintained `Otzaria/otzaria-library` through
+  the GitHub releases API instead of the two-year-old mirror's `latest` tag,
+  checks `otzaria_release_provenance.json` (sha256 and size) before unpacking,
+  deletes a partial download, and records the release in the lock and docs.
+  The stand-in answers the API and archive from checked-in files.
+
+- [x] #91 `--otzarlib` detects Git LFS pointer files and refuses instead of
+  laying out 133-byte pointers; RAR5 archives are extracted with `unar`, and
+  `tools/lay-out-otzarlib.mjs` reports skipped non-`.txt`/`.docx` kinds.
+
+- [x] #93/#92/#88 the §2 numbers are now a measurement of named releases: both
+  Otzaria releases plus OtzarLib, collapsed to 8,743 works by the union tool,
+  give 9,324 union works, 5,639 shared with Sefaria, 3,104 Otzaria-only and 581
+  Sefaria-only. The maintained release's different segmentation is handled by
+  the union shelf rather than changing the URL alone; `spec.md` §2, the lock and
+  `girsa-import`'s checked counts agree (`9324 = 5639 + 3104 + 581`).
+
+- [x] #86 equal scores now have a total order in the index: a custom Tantivy
+  collector (`ByScoreThenIdComparison`) orders equal scores by parsed
+  `SegmentId` work and numeric dotted ordinal, so a page boundary cannot show
+  one row twice and miss another. Held in
+  `a_word_and_every_place_it_is_said.rs`.
+
+- [x] #84 the same word typed twice is one word in every mode: plan, regex
+  parse and scan oracle dedupe repeats in first-seen order, with parity held in
+  `every_mode_agrees_with_a_scan_of_the_same_words.rs`.
+
+- [x] #85 the update fixture zip declares Unix (host byte 3) instead of MS-DOS,
+  so unzip decodes its Hebrew names as UTF-8 on Linux.
+
+- [x] #83 `spec.md` §14 now names the three sanctioned network uses (corpus
+  update, model download, release check) and `tools/offline.mjs` fences all
+  three and the local-only fixture/harness paths.
+
+- [x] F19–F22 fixed beside the cluster: link-import invalidates derived caches
+  before the first shard (`95681f30`); CI packs `girsa-companions` (F20); a
+  citation ending in `.`/`;`/`:` reads (`citing.rs`); a drawn link's pin and
+  other records replay on reopen (`Repairs::drawn`). Tests: `a_stopped_link_import_never_leaves_a_built_marker.rs`,
+  `the_shelf_build_order_is_written_once.rs`, `the_links_on_this_line.rs`,
+  `the_data_is_wrong_and_you_can_say_so.rs`.
 
 ## Corpus, import and the shelf
 

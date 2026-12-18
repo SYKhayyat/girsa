@@ -280,7 +280,7 @@ fn a_pin_on_a_link_the_reader_drew_survives_reopening_the_shelf() {
         None,
         Pointing::Full,
     );
-    let span = mine.span.expect("the pin came back with the link");
+    let span = mine.span.clone().expect("the pin came back with the link");
     let came_back: String = base.chars().skip(span.start).take(span.len()).collect();
     assert_eq!(came_back, pinned);
     assert!(

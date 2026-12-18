@@ -4,7 +4,8 @@
     "Recorded on 2026-12-17: the maintained release list, its otzaria_release_provenance.json, and the",
     "archive response shape from a HEAD request that followed one redirect (302, then 200).",
     "Put in by hand: the body, which is the two-sefer archive the test builds as the_older_archive()",
-    "in place of the 1,277,121,920 bytes the release holds, the release JSON cut down to that shape,",
+    "in place of the 1,277,121,920 bytes the release holds, with Unix regular-file modes (a zero mode",
+    "makes unzip write mode-000 files), the release JSON cut down to that shape,",
     "the provenance whose sha256/size are of that hand-made body, and the content-length, which is",
     "that body's. Left out: the redirect itself, and the etag and last-modified of the real archive.",
     "The body is hex, in lines; the lines are joined in order. The API and provenance answers are utf8."
@@ -40,7 +41,7 @@
         },
         "body": {
           "encoding": "utf8",
-          "text": "{\"schema_version\": 1, \"tag\": \"library-links-50092592439-1-af8a84aad326\", \"asset\": {\"name\": \"otzaria_latest.zip\", \"sha256\": \"e171bf70ee65e9fa05d052f86c2a63da7424a9e64567f0241c09e2bd5fcfacfc\", \"size\": 318}}"
+          "text": "{\"schema_version\": 1, \"tag\": \"library-links-50092592439-1-af8a84aad326\", \"asset\": {\"name\": \"otzaria_latest.zip\", \"sha256\": \"c143b5943c9982578a99c2389f6371966110573320b39e753227940ef73633c7\", \"size\": 318}}"
         }
       }
     },
@@ -61,13 +62,14 @@
         "body": {
           "encoding": "hex",
           "lines": [
-            "504b030414000008000000002100b09dbc27090000000900000016000000d790d795d7a6d7a8d799d7902f6669727374",
-            "2e747874617320697420776173504b030414000008000000002100fc5be9ef0f0000000f00000026000000d790d795d7",
-            "a6d7a8d799d7902f6f6e6c792d696e2d7468652d6f6c6465722d6f6e652e74787474616b656e206f75742073696e6365",
-            "504b0102140314000008000000002100b09dbc270900000009000000160000000000000000000000000000000000d790",
-            "d795d7a6d7a8d799d7902f66697273742e747874504b0102140314000008000000002100fc5be9ef0f0000000f000000",
-            "26000000000000000000000000003d000000d790d795d7a6d7a8d799d7902f6f6e6c792d696e2d7468652d6f6c646572",
-            "2d6f6e652e747874504b0506000000000200020098000000900000000000"
+            "504b030414000008000000002100b09dbc27090000000900000016000000d790d795d7a6d7a8d799",
+            "d7902f66697273742e747874617320697420776173504b030414000008000000002100fc5be9ef0f",
+            "0000000f00000026000000d790d795d7a6d7a8d799d7902f6f6e6c792d696e2d7468652d6f6c6465",
+            "722d6f6e652e74787474616b656e206f75742073696e6365504b0102140314000008000000002100",
+            "b09dbc270900000009000000160000000000000000000000a48100000000d790d795d7a6d7a8d799",
+            "d7902f66697273742e747874504b0102140314000008000000002100fc5be9ef0f0000000f000000",
+            "260000000000000000000000a4813d000000d790d795d7a6d7a8d799d7902f6f6e6c792d696e2d74",
+            "68652d6f6c6465722d6f6e652e747874504b0506000000000200020098000000900000000000"
           ]
         }
       }

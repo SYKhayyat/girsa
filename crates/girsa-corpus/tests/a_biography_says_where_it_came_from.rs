@@ -214,3 +214,37 @@ fn no_file_a_refused_file_and_a_silent_file_are_three_answers() {
     assert_eq!(told["state"], "told");
     assert_eq!(told["source"], "the first collection");
 }
+
+#[test]
+fn a_replaced_file_is_read_again_on_the_next_question() {
+    let root = shelf("cache");
+    std::fs::write(root.join(biography::FILE), TWO_PEOPLE).expect("the first edition");
+    let Answer::Told(first) = biography::answer(&root, "Rash\"i") else {
+        panic!("the first edition is read");
+    };
+    assert_eq!(first.text, "Born in Troyes.");
+
+    // A second question against the same file does not change the answer.
+    let Answer::Told(again) = biography::answer(&root, "Rash\"i") else {
+        panic!("the first edition is read again");
+    };
+    assert_eq!(again, first);
+
+    // Replacing the file must not leave the cached edition answering.
+    let next = r#"{
+        "version": "2026-12-01",
+        "source": "the first collection",
+        "people": [{"name": "Rashi", "text": "The second edition."}]
+    }"#;
+    std::fs::write(root.join(biography::FILE), next).expect("the second edition");
+    let Answer::Told(told) = biography::answer(&root, &with_gershayim("Rashi")) else {
+        panic!("the next edition is read");
+    };
+    assert_eq!(told.text, "The second edition.");
+    assert_eq!(told.version, "2026-12-01");
+
+    // And removing it turns the answer back into *there is no file*, not the
+    // last edition the process saw.
+    std::fs::remove_file(root.join(biography::FILE)).expect("the file goes");
+    assert_eq!(biography::answer(&root, "Rashi"), Answer::NoFile);
+}

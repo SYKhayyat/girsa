@@ -153,6 +153,7 @@ body {
   --concordance-wide: min(460px, 40vw);
   --yours-wide: min(680px, 55vw);
   --lane-wide: min(560px, 46vw);
+  --timeline-wide: min(500px, 44vw);
   /* What is left of a docked panel when it is minimised: a strip wide enough to
    * carry its name, and to be clicked. */
   --dock-small: 34px;
@@ -5194,4 +5195,137 @@ body {
   @page {
     margin: 1.6cm;
   }
+}
+
+
+/* The commentator register (#46), a docked column beside the reading. */
+.timeline {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 0;
+  overflow: hidden;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--page-raised);
+  transition: width 0.12s ease-out;
+}
+
+.timeline.is-open {
+  width: var(--timeline-wide);
+  border-inline-end: 1px solid var(--rule);
+}
+
+.timeline-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px 6px;
+}
+
+.timeline-title {
+  flex: 1;
+  font-family: var(--plain);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.timeline-note {
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
+.timeline-filter {
+  margin: 6px 14px;
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--plain);
+  font-size: 13px;
+}
+
+.timeline-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--rule);
+}
+
+.timeline-empty {
+  margin: 16px 14px;
+  font-family: var(--plain);
+  font-size: 13px;
+  color: var(--ink-quiet);
+}
+
+.timeline-person {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.timeline-person-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.timeline-name {
+  flex: 1;
+  margin: 0;
+  font-family: var(--hebrew);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.timeline-when {
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+  white-space: nowrap;
+}
+
+.timeline-when.is-empty {
+  font-style: italic;
+}
+
+.timeline-detail {
+  margin: 2px 0 4px;
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
+.timeline-also {
+  color: var(--ink-quiet);
+}
+
+.timeline-on {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.timeline-place {
+  font-family: var(--hebrew);
+  font-size: 12px;
+}
+
+.timeline-doubt {
+  margin: 4px 0 0;
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
+.timeline-foot {
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
 }

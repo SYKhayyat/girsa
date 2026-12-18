@@ -444,6 +444,7 @@ pub fn run() {
             commands::panes::set_pointing,
             commands::panes::keep_mefarshim,
             commands::panes::forget_mefarshim,
+            commands::people::commentators,
             commands::luach::set_shemos,
             commands::luach::set_day_turns_at,
             commands::luach::luach,

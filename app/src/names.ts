@@ -42,6 +42,7 @@ let speaking: Language = "hebrew";
 /** Set the window's language, once, from the session. */
 export function speak(language: Language): void {
   speaking = language;
+  if (typeof document === "undefined") return;
   document.documentElement.lang = language === "hebrew" ? "he" : "en";
   // The reading itself stays RTL: an English *interface* around a Gemara does
   // not make the Gemara left-to-right, and flipping the document would put every

@@ -1647,6 +1647,124 @@ impl GedolahView {
     }
 }
 
+/// A base sefer a commentator is printed on, with both names so the window
+/// chooses the language (`names.ts`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CommentatorOn {
+    pub slug: String,
+    pub he_title: String,
+    pub en_title: String,
+}
+
+/// One sefer whose attribution the catalogue qualifies, with the qualification
+/// as written (#46).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CommentatorDoubt {
+    pub slug: String,
+    pub he_title: String,
+    pub en_title: String,
+    /// The phrase the title carried, as written — `מיוחס ל`, `attributed to`.
+    pub said: String,
+    /// The name after the phrase, where it named one. `None` for `מיוחס לו`.
+    pub to: Option<String>,
+}
+
+/// One commentator in the timeline (#46): who the corpus says he is, when, and
+/// what he is on.
+///
+/// The register is grouped by normalized author name in `girsa_corpus::commentator`;
+/// this is the row the window draws, in the order time puts people rather than
+/// the order the catalogue files them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CommentatorRow {
+    pub key: String,
+    pub name: String,
+    pub also_called: Vec<String>,
+    pub en_name: Option<String>,
+    /// The era in the words a reader uses, where the years are not known.
+    pub era: Option<String>,
+    /// `1065–1115`, where `comp_date` gave years. `None` is undated, not zero.
+    pub years: Option<String>,
+    pub works: usize,
+    pub on: Vec<CommentatorOn>,
+    pub doubted: Vec<CommentatorDoubt>,
+}
+
+/// The register, in chronological order, as the timeline panel draws it (#46).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CommentatorsView {
+    pub people: Vec<CommentatorRow>,
+    /// Commentaries the corpus carries with no author, counted rather than
+    /// hidden in an empty row.
+    pub anonymous: usize,
+    /// Names on the shelf whose works declare no base sefer, so the register
+    /// has no place to give them.
+    pub unplaced: usize,
+}
+
+impl CommentatorsView {
+    /// Build the timeline rows from the register of what is on the shelf.
+    #[must_use]
+    pub fn of(shelf: &crate::shelf::Shelf) -> Self {
+        let register = girsa_corpus::commentator::Register::of(shelf.works());
+        let named = |slug: &str, fallback_he: &str| {
+            if let Some(work) = shelf.work(slug) {
+                CommentatorOn {
+                    slug: slug.to_string(),
+                    he_title: work.he_title.to_string(),
+                    en_title: work.en_title.to_string(),
+                }
+            } else {
+                CommentatorOn {
+                    slug: slug.to_string(),
+                    he_title: fallback_he.to_string(),
+                    en_title: String::new(),
+                }
+            }
+        };
+        let people = register
+            .chronological()
+            .into_iter()
+            .map(|person| CommentatorRow {
+                key: person.key.clone(),
+                name: person.name.clone(),
+                also_called: person.also_called.clone(),
+                en_name: person.en_name.clone(),
+                era: person.era_spoken().map(str::to_string),
+                years: person.written(),
+                works: person.works.len(),
+                on: person
+                    .on
+                    .iter()
+                    .map(|slug| named(slug, slug))
+                    .collect(),
+                doubted: person
+                    .works
+                    .iter()
+                    .filter_map(|work| match &work.attribution {
+                        girsa_corpus::commentator::Attribution::Stated => None,
+                        girsa_corpus::commentator::Attribution::Doubted { said, to } => {
+                            let row = named(&work.slug, &work.he_title);
+                            Some(CommentatorDoubt {
+                                slug: row.slug,
+                                he_title: row.he_title,
+                                en_title: row.en_title,
+                                said: said.clone(),
+                                to: to.clone(),
+                            })
+                        }
+                    })
+                    .collect(),
+            })
+            .collect();
+        Self {
+            people,
+            anonymous: register.anonymous(),
+            unplaced: register.unplaced_count(),
+        }
+    }
+}
+
 /// What the window is holding when it opens, and after anything that changes
 /// the shape of it.
 ///

@@ -259,6 +259,27 @@ pub fn catalogue(writable: bool) -> Value {
             }
         },
         {
+            "name": "biography",
+            "title": "What is written of an author, and who wrote it",
+            "description": "\
+    What the shelf's `biographies.json` says of a person, by any spelling of the \
+    name and without requiring the register to have a place for him. An author \
+    of a base text — the Shulchan Arukh's, say — is named by the catalogue and \
+    is not a commentator in the register; he can still be asked about here. \
+    `registered` says whether the register does have a place for the name. \
+    `biography` is the same four-state answer `commentator` gives: `told`, with \
+    the words, their `source` and the file's `version`; `silent`, with how many \
+    people the file speaks of; `unread`, with why the file was refused; or \
+    `no_file`. An absent entry is never an empty biography.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Any spelling of the name, or its normalized key."}
+                },
+                "required": ["name"]
+            }
+        },
+        {
             "name": "commentators",
             "title": "Who comments on this sefer, or the whole register",
             "description": "\
@@ -789,6 +810,7 @@ pub fn call(server: &mut Server, params: &Value) -> Response {
         "where_from" => where_from(server, &args),
         "concordance" => concordance(server, &args),
         "commentator" => commentator(server, &args),
+        "biography" => biography(server, &args),
         "commentators" => commentators(server, &args),
         "on_line" => on_line(server, &args),
         "links" => links(server, &args),
@@ -1282,6 +1304,24 @@ fn commentator(server: &Server, args: &Value) -> Result<Value, String> {
         // same man by it. Always present: a missing field would be a fourth
         // way of saying nothing.
         "biography": girsa_corpus::biography::answer(server.root(), &person.key),
+    }))
+}
+
+/// What is written of an author, whether or not he is a commentator (#52).
+///
+/// `commentator` refuses a name with no register entry before it reaches the
+/// biography file. The author of a base text has no entry — he wrote the sefer
+/// being commented on — so the one person a reader is most likely to ask about
+/// could not be answered. This tool asks the file by the same normalized name
+/// the register joins on, and reports whether the register also has him.
+fn biography(server: &Server, args: &Value) -> Result<Value, String> {
+    let name = text_arg(args, "name")?;
+    let register = register(server);
+    Ok(json!({
+        "name": name,
+        "key": girsa_hebrew::normalize(&name),
+        "registered": register.find(&name).is_some(),
+        "biography": girsa_corpus::biography::answer(server.root(), &name),
     }))
 }
 

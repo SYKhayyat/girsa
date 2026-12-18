@@ -146,6 +146,25 @@ const WORDS = {
   findHereNothingOpen: ["אין ספר פתוח לחפש בו", "no sefer is open to find in"] as Both,
   /** A word, and every place it is said (#48). */
   concordanceTitle: ["כל מקום שהמילה נאמרת", "Every place this word is said"] as Both,
+  timelineTitle: ["לוח המחברים", "The people behind the seforim"] as Both,
+  timelineWhy: [
+    "כל מי שהמדף מזכיר בשמו, לפי הסדר שהזמן קובע — ומי שאין לו תאריך בסוף.",
+    "Everyone the shelf names as an author, in the order time puts them — and the undated last.",
+  ] as Both,
+  timelineAbout: [
+    "השמות והתאריכים נבנו מהקטלוג, ולא הומצאו כאן.",
+    "The names and dates are built from the catalogue and were not invented here.",
+  ] as Both,
+  timelineFilter: ["סנן לפי שם…", "Filter by name…"] as Both,
+  timelineReading: ["קורא את הרשומה…", "Reading the register…"] as Both,
+  timelineCount: ["{count} אנשים", "{count} people"] as Both,
+  timelineEmpty: ["אין מחברים ברשומה", "No authors in the register"] as Both,
+  timelineNone: ["אין שם שמתאים", "No name matches"] as Both,
+  timelineAnonymous: ["{count} בלי מחבר", "{count} without an author"] as Both,
+  timelineUnplaced: ["{count} בלי מקום", "{count} without a place"] as Both,
+  timelineWorks: ["{count} ספרים", "{count} seforim"] as Both,
+  timelineAlsoCalled: ["נקרא גם", "Also called"] as Both,
+  timelineOpenWhy: ["פתח את הספר הזה", "Open this sefer"] as Both,
   /** On the page under the title, because *why is `ויאמר` not here* is the
    * first thing a reader who searched for `אמר` asks. */
   concordanceWhy: [

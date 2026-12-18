@@ -6,7 +6,7 @@
 // Everything Girsa needs to be a library rather than an empty window: Sefaria
 // fetched, a `.txt` library downloaded and unpacked, both imported onto
 // permanent ids, the link graph built, the caches that read it backwards, and
-// which seforim are worth opening beside which, and the search index. Seven
+// which seforim are worth opening beside which, and the search index. Six
 // steps, in the order they have to happen, with the two downloads that were
 // previously a paragraph telling you to go and get them.
 //

@@ -406,6 +406,54 @@ fn a_parallel_somebody_claimed_puts_the_two_places_side_by_side() {
 }
 
 #[test]
+fn a_drawn_parallel_the_reader_rejects_says_rejected_and_undraw_leaves_the_rejection() {
+    let mut shelf = shelf("compare-drawn-rejected");
+    let (gemara, _) = place(&shelf, GEMARA, "2a:1");
+    let (morning, _) = place(&shelf, MISHNAH, "2:1");
+    let from = Anchor::point(gemara.clone());
+    let to = Anchor::point(morning.clone());
+    shelf
+        .repairs_mut()
+        .draw(from.clone(), to.clone(), EdgeType::ParallelTo, "the test")
+        .expect("draws");
+    assert!(parallels::compare(&shelf, &gemara, &morning).is_ok());
+
+    let drawn = links_at(&shelf, &gemara)
+        .into_iter()
+        .find(|link| link.repaired.mine && link.other.from == morning)
+        .expect("the drawn claim is on the line")
+        .repaired
+        .edge;
+    shelf
+        .repairs_mut()
+        .judge(&drawn, Verdict::Rejected, "the test")
+        .expect("rejects the drawn claim");
+
+    for (here, there) in [(&gemara, &morning), (&morning, &gemara)] {
+        assert_eq!(
+            parallels::compare(&shelf, here, there)
+                .expect_err("a drawn claim the reader rejected opened side by side"),
+            Refused::Rejected,
+            "a rejection of a drawn claim is named rejected, not unjoined"
+        );
+        assert!(
+            parallels::at(&shelf, &standing(&shelf, here))
+                .parallels
+                .is_empty(),
+            "and the lane no longer offers it"
+        );
+    }
+
+    // Taking the drawing back leaves the rejection standing: the pair still
+    // has no edge, and the verdict was not thrown away with it.
+    assert!(shelf.repairs_mut().undraw(&from, &to).expect("undraws"));
+    assert!(matches!(
+        parallels::compare(&shelf, &gemara, &morning),
+        Err(Refused::Unjoined)
+    ));
+}
+
+#[test]
 fn an_untyped_link_the_reader_calls_parallel_puts_the_two_places_side_by_side() {
     let mut shelf = shelf("compare-retyped");
     let (gemara, _) = place(&shelf, GEMARA, "2a:1");
