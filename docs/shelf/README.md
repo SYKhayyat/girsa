@@ -97,10 +97,23 @@ redo:
 ./tools/shelf.sh restore <archive>   # unpack, then verify
 ```
 
-The corpus and the index are deliberately **not** archived: they are five
-commands away from the library, and an archive that carries them is 25 GB of
-duplicated derived data. The library is: it is Otzaria's two releases plus
-OtzarLib, and the de-duplication between them is the work.
+**Sources are archived; products are not.** `corpus/` and `index/` are made by
+this checkout's importer and indexer and are bound to its version — the day the
+segment-id scheme, the link format or tantivy's layout changes, an archived
+corpus is stale and has to be re-imported anyway. So the archive carries what
+cannot be made again without the network, and `--everything` exists for somebody
+who wants search back in a minute from *this* build and knows the trade:
+
+```
+save            libraries/otzaria-union, both Otzaria zips + their .done records,
+                otzarlib (minus 1.8 GB of .git), otzarlib-shelf,
+                corpus/sefaria, docs/shelf, personal          → 6.4 GB, 43,965 entries
+save --everything   the same plus corpus/ and index/           → about 20 GB
+```
+
+Measured on the archive that was made here: **8,743 works** under the union's
+`אוצריא/` — exactly the manifest count — 6,813 link entries, 19,887 Sefaria
+files, and one work extracted and matched against its sha256.
 
 **`aliases.json` is read from this directory**, not from the output tree, so a
 fresh clone that runs `build-a-shelf --union` reproduces the same 8,743 works

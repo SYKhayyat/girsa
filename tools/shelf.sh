@@ -3,7 +3,8 @@
 #
 #   ./tools/shelf.sh verify              compare every work against docs/shelf/manifest.json
 #   ./tools/shelf.sh lock-check          compare your build against the published lock
-#   ./tools/shelf.sh save /run/media/x   write one archive you can carry
+#   ./tools/shelf.sh save /run/media/x   sources + library + personal, ~5 GB
+#   ./tools/shelf.sh save /run/media/x --everything   also corpus and index
 #   ./tools/shelf.sh restore <archive>   put it back, then verify
 #
 # ## What is worth keeping, and what is not
@@ -72,21 +73,48 @@ PY
 }
 
 save() {
-  dest=${1:?usage: tools/shelf.sh save <directory>}
+  dest=${1:?usage: tools/shelf.sh save <directory> [--everything]}
+  everything=0
+  [ "${2:-}" = "--everything" ] && everything=1
   [ -d "$library" ] || { echo "no library at $library" >&2; return 1; }
   mkdir -p "$dest"
   stamp=$(date +%Y-%m-%d)
   archive="$dest/girsa-shelf-$stamp.tar.zst"
+
+  # What goes in is chosen by one rule: **sources, not products**.
+  #
+  # `corpus/` and `index/` are derived from the libraries and from Sefaria by
+  # this checkout'"'"'s importer and indexer, and they are bound to its version —
+  # the day the segment-id scheme, the link format or tantivy'"'"'s layout changes,
+  # an archived corpus is stale and has to be re-imported anyway. So they are not
+  # in the archive, and `--everything` is for somebody who wants search back in a
+  # minute from *this* build and understands that.
+  #
+  # What is in it: the two Otzaria releases exactly as published (with the
+  # `.done` records that carry their sha256), OtzarLib without its 1.8 GB of git
+  # history, the union built from them, Sefaria as girsa-fetch left it, the
+  # personal layer, and the rulings — so every product can be made again with no
+  # network and no memory of what was decided.
+  parts=(
+    libraries/otzaria-union
+    libraries/otzaria_latest.zip libraries/otzaria_latest.zip.done
+    libraries/otzaria_new.zip
+    libraries/otzarlib libraries/otzarlib-shelf
+    corpus/sefaria
+    docs/shelf
+  )
+  [ -d "$personal" ] && parts+=(personal)
+  [ "$everything" = 1 ] && parts+=(corpus index)
+
+  keep=()
+  for part in "${parts[@]}"; do
+    [ -e "$here/$part" ] && keep+=("$part") || echo "   (no $part — skipping)"
+  done
   echo "   writing $archive"
-  # The library, the personal layer, and the manifest beside them, so the
-  # archive can be checked without this repository.
-  tar --zstd -cf "$archive" \
-    -C "$here" \
-    libraries/otzaria-union \
-    docs/shelf/manifest.json \
-    docs/shelf/aliases.json \
-    docs/shelf/near-misses.json \
-    $( [ -d "$personal" ] && echo personal )
+  echo "     ${keep[*]}"
+  # `.git` out of otzarlib: 1.8 GB of LFS objects and history that the working
+  # tree already contains.
+  tar --zstd --exclude='libraries/otzarlib/.git' -cf "$archive" -C "$here" "${keep[@]}"
   ls -lh "$archive" | awk '{print "   " $5 "  " $9}'
   echo "   verify it before you trust it:"
   echo "     sha256sum $archive"
@@ -128,7 +156,7 @@ lock-check() {
 case "$command" in
   verify) verify ;;
   lock-check) lock-check ;;
-  save) save "${2:-}" ;;
+  save) save "${2:-}" "${3:-}" ;;
   restore) restore "${2:-}" ;;
   *) echo "usage: tools/shelf.sh verify | lock-check | save <dir> | restore <archive>" >&2; exit 2 ;;
 esac
