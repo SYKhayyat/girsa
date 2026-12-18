@@ -7,8 +7,9 @@ check that you did.
 
 | file | what it is |
 |---|---|
-| `manifest.json` | every one of the 8,773 works: title, path, size and **sha256** (2.5 MB) |
-| `near-misses.json` | the 78 pairs that are a half to nine tenths the same text, or too small to judge — with a verdict per pair, and the reason |
+| `manifest.json` | every one of the 8,743 works: title, path, size and **sha256** (2.5 MB) |
+| `near-misses.json` | the 48 pairs left apart, each with its containment, its size ratio and the reason it is not a duplicate |
+| `aliases.json` | the 23 rulings that were taken by reading the files — name → the name kept |
 
 ## Where it came from
 
@@ -25,8 +26,10 @@ check that you did.
 node tools/build-a-shelf.mjs corpus --download-otzaria --otzarlib --union
 ```
 
-and the numbers to expect at the end: **9,040 files → 8,773 works** — 260 merged
-for the same title, 7 for the same text, 78 left as questions.
+and the numbers to expect at the end: **9,040 files → 8,743 works** — 260 merged
+for the same title, 23 by an alias a human ruled on, 14 for the same text, 48 left
+apart on purpose. Imported: **9,324 works, 5,639 shared with Sefaria, 3,104
+Otzaria-only, 581 Sefaria-only**.
 
 ## What is merged, and what is not
 
@@ -39,6 +42,16 @@ Only two shapes are merged, and each needs its own evidence:
   `אבני נזר חושן משפט` / `אבני נזר על שולחן ערוך חושן משפט`);
 - **a volume of a set**: 0.75 shared, a fifth of the size or less, and every word
   of the volume's name in the set's (`שבט הלוי חלק א` inside `שבט הלוי`).
+
+## The 48 that were read and left apart
+
+Every remaining pair was read, not scored. They are two series with one shape
+(`משנתם סדורה` against `משנתם בלשונם`, eleven volumes, same chapter topics);
+two rites (`סליחות נוסח אשכנז ליטא` against `סליחות נוסח פולין`); two editions of
+one machzor; a sefer and its responsa (`ספר הישר` against `ספר הישר לר''ת
+תשובות`); the Zohar and `אדרא זוטא` inside it; and an anthology against the
+seforim it anthologises. None is a duplicate, and each carries its reason in
+`near-misses.json`.
 
 What is **not** merged, and the reason the thresholds are where they are: an
 anthology quotes what it anthologises, so `אסיפת זקנים על סדר קדשים` reaches
