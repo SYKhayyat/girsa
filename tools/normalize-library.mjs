@@ -46,6 +46,7 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SEFORIM = "אוצריא";
 const argv = process.argv.slice(2);
@@ -121,8 +122,16 @@ if (all.length === 0) {
 }
 
 // Aliases a human has ruled on: `{ "<title in one library>": "<title to use>" }`.
-// Read from beside the output, so a ruling survives a re-run of this tool.
-const aliasPath = join(out, "aliases.json");
+//
+// The tracked copy under `docs/shelf/` is the one that matters, and it is read
+// first: the rulings took reading fifty pairs by hand, they are the most
+// expensive thing in this repository, and the output directory is wiped every
+// run. A machine that clones this tree and runs `build-a-shelf --union` gets
+// the same 8,743 works as the machine that did the reading, because the rulings
+// are in git and not in `libraries/`.
+const here = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const tracked = join(here, "docs", "shelf", "aliases.json");
+const aliasPath = existsSync(tracked) ? tracked : join(out, "aliases.json");
 const aliases = existsSync(aliasPath) ? JSON.parse(readFileSync(aliasPath, "utf8")) : {};
 const canonical = (title) => aliases[title] ?? title;
 
@@ -188,6 +197,17 @@ const fingerprint = (file) => {
   return file.print;
 };
 
+/** The words of a title, for asking whether one name is the other plus more. */
+const tokensOf = (title) =>
+  new Set(
+    title
+      .normalize("NFKD")
+      .replace(/[\u0591-\u05c7\u05f3\u05f4"'`׳״]/g, "")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean),
+  );
+
 const kept = [...byKey.values()];
 for (const file of kept) fingerprint(file);
 
@@ -228,8 +248,67 @@ const sameTextAs = [];
 const nearMisses = [];
 for (const pair of pairs) {
   if (!live.has(pair.one) || !live.has(pair.other)) continue;
+  const ratio = Math.min(pair.one.size, pair.other.size) / Math.max(pair.one.size, pair.other.size);
   if (pair.containment < 0.5) continue;
-  if (pair.containment >= 0.9) {
+  // Two ways a pair is the same sefer, and they are different shapes:
+  //
+  //   * near-identical text — one edition copied, or the same file twice
+  //     under two names: 0.9 of the lines shared;
+  //   * a *part* of the other — a volume inside the merged set the 2026
+  //     release ships, where three quarters of the volume's lines are in the
+  //     whole and the volume is a fifth of its size or less. Nothing is lost
+  //     by keeping the whole: every word of the volume is still there. (0.85
+  //     and 40% was the first rule and it left `שבט הלוי חלק א`, `ג`, `יד דוד
+  //     על שבת` behind at 0.77–0.83, ratios of 0.12–0.14 — the same shape,
+  //     a hair under an arbitrary line.)
+  //
+  // What is *not* merged either way is two editions of one sefer — a machzor
+  // of the same rite, two recensions of the same commentary — where the sizes
+  // are comparable and the words differ. That is a duplicate a reader can see
+  // and a loss they cannot.
+  // A volume inside a set also has to *say* it is a volume of that set: every
+  // word of `שבט הלוי חלק א` is in `שבט הלוי`, and every word of `ברכת הזבח על
+  // תמיד` is inside `אסיפת זקנים על סדר קדושים` — because the second is an
+  // anthology that quotes the first. The text cannot tell those two apart, the
+  // title can: a volume's name is the set's name plus something.
+  // A verdict needs evidence, and a small file is where the evidence runs out:
+  // `ר חננאל על בראשית` is 186 lines, so about six of them are sampled, and six
+  // lines of daf headings are the same six lines in every masechta. Two
+  // different seforim then look identical. Below these numbers the pair is a
+  // question, whatever the containment says.
+  const smallerSide = Math.min(pair.one.print.size, pair.other.print.size);
+  if (smallerSide < 40 || pair.count < 30) {
+    nearMisses.push({
+      title: pair.one.title,
+      at: relative(pair.one.library, pair.one.path),
+      size: pair.one.size,
+      looks_like: pair.other.title,
+      or: relative(pair.other.library, pair.other.path),
+      containment: Number(pair.containment.toFixed(2)),
+      ratio: Number(ratio.toFixed(2)),
+      verdict: `too little text to judge (${smallerSide} sampled lines) — kept apart`,
+    });
+    continue;
+  }
+  const smaller = ratio <= 1 && pair.one.size <= pair.other.size ? pair.one : pair.other;
+  const larger = smaller === pair.one ? pair.other : pair.one;
+  // The direction matters and I had it backwards: a volume's name is the set's
+  // name **plus** something — `שבט הלוי חלק ב` is `שבט הלוי` and a part — so the
+  // larger file's title is the one whose words must all appear in the smaller
+  // file's. Reversed, it merged nothing and left ten volumes of `שבט הלוי`
+  // standing beside the set they are inside.
+  const partOf =
+    pair.containment >= 0.75 &&
+    ratio <= 0.2 &&
+    [...tokensOf(larger.title)].every((word) => tokensOf(smaller.title).has(word));
+  // Same text needs *comparable size* for the same reason: an anthology holds
+  // most of what it quotes, so `אסיפת זקנים על סדר קדשים` reaches 0.98 against
+  // `צאן קדשים על זבחים` and 0.96 against `ברכת הזבח על מנחות` — five separate
+  // seforim, all of them small next to it. Two files the same size that hold the
+  // same words are one sefer twice; a small file inside a large one is that
+  // small file, quoted.
+  const sameText = pair.containment >= 0.95 && ratio >= 0.5;
+  if (sameText || partOf) {
     // The same sefer. The larger text is kept — it holds the smaller — and the
     // name it keeps is the one it had, which for a mirror work is the name
     // Sefaria's titles match.
@@ -241,6 +320,7 @@ for (const pair of pairs) {
     sameTextAs.push({
       kept: keep.title,
       dropped: drop.title,
+      how: partOf && pair.containment < 0.95 ? "a volume of the other" : "the same text",
       containment: Number(pair.containment.toFixed(2)),
       kept_size: keep.size,
       dropped_size: drop.size,
@@ -256,6 +336,11 @@ for (const pair of pairs) {
     looks_like: pair.other.title,
     or: relative(pair.other.library, pair.other.path),
     containment: Number(pair.containment.toFixed(2)),
+    ratio: Number(ratio.toFixed(2)),
+    verdict:
+      ratio > 0.4
+        ? "two editions, or two works that quote each other — kept apart"
+        : "partly shared, not contained — kept apart",
   });
 }
 for (const file of live) delete file.print;
@@ -348,9 +433,10 @@ for (const library of libraries) {
 writeFileSync(join(out, "union-report.json"), `${JSON.stringify(report, null, 2)}\n`);
 writeFileSync(join(out, "near-misses.json"), `${JSON.stringify(nearMisses, null, 2)}\n`);
 writeFileSync(join(out, "manifest.json"), `${JSON.stringify(report.manifest, null, 2)}\n`);
-if (!existsSync(aliasPath)) {
-  writeFileSync(aliasPath, "{}\n");
-}
+// Written back, not left as whatever survived: the output directory is wiped
+// each run, and the rulings live in it. (They were read before the wipe, so a
+// run used them and then deleted them — which is how 22 decisions became one.)
+writeFileSync(aliasPath, `${JSON.stringify(aliases, null, 2)}\n`);
 console.log(`   ${live.size} works in ${out}/${SEFORIM}`);
 console.log(`   report      ${join(out, "union-report.json")}`);
 console.log(`   questions   ${join(out, "near-misses.json")}  (answer in ${aliasPath})`);

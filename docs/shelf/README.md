@@ -79,3 +79,31 @@ The counts `spec.md` §2.3 states are a measurement of a library that no longer
 matches either release: 7,576 works in the union against this shelf's 9,360
 before de-duplication. That is #88's ruling, and the numbers above are what it
 should be re-measured against.
+
+## Keeping it
+
+`tools/shelf.sh` is the whole of it, and it splits the work by what it costs to
+redo:
+
+| layer | where it lives | what losing it costs |
+|---|---|---|
+| the recipe — both tools and the 23 rulings in `aliases.json` | **git**, this directory | the reading of fifty pairs by hand |
+| the library — 8,743 works, 5.9 GB | `libraries/otzaria-union` | an hour of downloads and normalising |
+| the corpus and the index — 13 GB + 6 GB | `corpus/`, `index/` | forty minutes of the machine; both are **derivable** from the library |
+
+```sh
+./tools/shelf.sh verify              # 8743/8743 works match the manifest
+./tools/shelf.sh save /run/media/x   # one archive: library + personal + manifest
+./tools/shelf.sh restore <archive>   # unpack, then verify
+```
+
+The corpus and the index are deliberately **not** archived: they are five
+commands away from the library, and an archive that carries them is 25 GB of
+duplicated derived data. The library is: it is Otzaria's two releases plus
+OtzarLib, and the de-duplication between them is the work.
+
+**`aliases.json` is read from this directory**, not from the output tree, so a
+fresh clone that runs `build-a-shelf --union` reproduces the same 8,743 works
+without anyone remembering a ruling. That is the actual answer to "so we never
+have to do it again": the expensive part is in git, and the cheap part is
+scripted.
