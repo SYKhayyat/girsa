@@ -6,7 +6,7 @@ left. The **order** of the unfinished work, clustered by what it needs and what
 it unblocks, and the proof each item needs, is `docs/PLAN-2026-12-17.md`; a test
 holds the two to each other (`the_plan_says_each_thing_once.rs`).
 
-State at 17 December 2026: 51 entries, 13 issues open or half done, 6 findings
+State at 17 December 2026: 53 entries, 15 issues open or half done, 6 findings
 open (F16, F17, F19, F20, F21, F22). This file is clustered by kind of work —
 questions, startable defects, half-built, shelf-blocked — then what is done.
 The order inside a cluster is not the file's order; the ordered plan is.
@@ -28,6 +28,17 @@ sefer-crates semver break).
   §0.1) — the words have to ride on the packet, and the packet is `girsa-source`'s.
   Filed 2026-10-05 with the field shape and both acceptance halves; needs an
   owner decision before any code.
+
+- [ ] #88 `spec.md` §2.3's Otzaria numbers cannot be reproduced from today's
+  `otzaria_latest`: the union measures 6,513 against a stored 7,576 and
+  Otzaria-only 293 against 978. The **shared** column is 5,637 either way, so the
+  importer reads the same works and the download is what shrank (5,962 `.txt`
+  files against the 6,615 filenames §2.3 compared) — but the two numbers are
+  ground truth and changing them is a ruling, not a patch. Because
+  `girsa-import` exits 1 on a disagreement, this also blocks
+  `build-a-shelf.mjs --download-otzaria` at step 3 of 7 on any fresh checkout,
+  so nothing after the import has ever been run here. Filed 2026-12-17 with the
+  importer's full table and the file counts. Three ways out are in the issue.
 
 - [ ] #36/#37/#38 interop: decisions about the seam with Ksav and about the product, and
   the owner's. (#27 is closed; it landed with #70 and #68.)
@@ -80,6 +91,15 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10 and 23.
   broken is that the lane owning the shell cannot be certified. Filed
   2026-12-17 with the CI log and both call sites. Proof: `shell clippy` green in
   one run seen to completion.
+
+- [ ] #89 the shelf build tries `tar -xf` on the `.zip` before `unzip`, so on
+  Linux it prints five tar errors — including a mangled binary line — and then
+  unpacks fine. The candidate order is by what works on Windows and macOS and
+  bad by extension; `stdio: "inherit"` is what puts an expected failure in the
+  transcript, where it reads exactly like a real one. Same function as #80, and
+  the two should be read together. Filed 2026-12-17 with the five lines today's
+  run printed. Proof: the order for `.zip` puts `unzip` first and a failing
+  candidate's stderr is printed only when every candidate has failed.
 
 ## C — Half built: finish
 
