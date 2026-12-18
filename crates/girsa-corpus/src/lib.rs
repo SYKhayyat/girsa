@@ -111,6 +111,8 @@ pub mod lexicon;
 // The catalogue as a list a person can open: one row per work, the catalogue's
 // own words, and a blank where it states nothing.
 pub mod listing;
+// A verse-to-mitzvah register with both numberings and provenance on every row (#49).
+pub mod mitzvot;
 // A permanent id that names 1.2 MB of text names a volume, not a place (B12).
 // Counting them, and cutting them into places that anchors on the parent still
 // cover.

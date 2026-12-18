@@ -60,7 +60,7 @@ runs.
 |---|---|---|
 | girsa-plain | plaintext reading and normalization | unit tests in the crate |
 | girsa-personal | the personal layer: append-only logs, tombstones, compaction, six stores | unit tests in the crate, including M2/M3 |
-| girsa-corpus | import, continuity, sections, taxonomy, work, redirects | **9**<!--=integration-girsa-corpus--> integration files, including the re-import invariants |
+| girsa-corpus | import, continuity, sections, taxonomy, work, redirects | **10**<!--=integration-girsa-corpus--> integration files, including the re-import invariants |
 | girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | **23**<!--=integration-girsa-search--> integration files |
 | girsa-link | the link graph, inbound caches, repair | **6**<!--=integration-girsa-link--> integration files |
 | girsa-fix | corrections and their application | unit tests and **3**<!--=integration-girsa-fix--> integration files |
@@ -71,7 +71,7 @@ runs.
 | girsa-export | fixed seforim out to text and word files | **2**<!--=integration-girsa-export--> integration files |
 | girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate, plus **1**<!--=integration-girsa-desk--> integration file |
-| girsa-mcp | the MCP server and its tool surface | **6**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
+| girsa-mcp | the MCP server and its tool surface | **7**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
 | girsa-fixture | the test shelf every other crate stands on | unit tests in the crate |
 | app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | no test files; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
 | app/src (the window) | **40**<!--=window-modules--> TypeScript modules | **31**<!--=window-tests--> window test files; how many checks they make is the last line `npm test` prints |
@@ -180,6 +180,12 @@ that is known by running it and not by reading the tree.
 | A phrase is adjacent and a pattern is a whole term, against a scan of the same words | `crates/girsa-search/src/index.rs` — `Together::Phrase => self.exactly(` … `0,` | `a_phrase_is_found_where_it_is_adjacent_and_nowhere_it_is_merely_present` |
 | A stored reference still reaches the words it named after an upstream edit | `crates/girsa-corpus/src/import/continuity.rs` — `let old_once = once_by_text(previous.iter().map(|p| p.text.as_str()));` | `each_edit_kind_on_its_own_leaves_every_reference_reaching_its_words` |
 | A corpus with no lexicon says the words were not read | `crates/girsa-mcp/src/tools.rs` — `quoted_read` | `a_corpus_with_no_lexicon_says_the_words_were_not_read` |
+| A mitzvot registry keeps both numberings and refuses a row without a source | `crates/girsa-corpus/src/mitzvot.rs` — `.or_else(\|\| file_source.clone())` | `a_verse_answers_with_every_numbering_and_each_row_names_its_source` |
+| A file with no edition and a row without a source are refused whole | `crates/girsa-corpus/src/mitzvot.rs` — `stated(on_disk.version).ok_or(Refused::NoVersion)?` | `a_file_with_no_version_or_a_row_with_no_source_is_refused` |
+| A verse the registry does not hold says so rather than answering empty | `crates/girsa-corpus/src/mitzvot.rs` — `if rows.is_empty() {` | `the_verse_file_does_not_hold_says_so` |
+| Two numberings that disagree are both shown and neither is chosen | `crates/girsa-corpus/src/mitzvot.rs` — `numberings_for_verse` | `both_numberings_that_disagree_are_shown_and_neither_is_chosen` |
+| Both registry directions survive a corpus re-segmentation | `crates/girsa-corpus/src/mitzvot.rs` — `for_verse_after` | `both_directions_survive_a_corpus_resegmentation` |
+| The mitzvot tool answers a verse under every numbering and names each row's source | `crates/girsa-mcp/src/tools.rs` — `mitzvot` | `a_verse_answers_under_both_numberings_and_the_file_says_when_it_does_not_hold_one` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the

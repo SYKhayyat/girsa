@@ -28,7 +28,8 @@
         "crates/girsa-corpus/tests/a_library_says_what_it_is.rs",
         "crates/girsa-corpus/tests/a_volume_is_not_a_place.rs",
         "crates/girsa-corpus/tests/spec_counts.rs",
-        "crates/girsa-corpus/tests/your_own_seforim.rs"
+        "crates/girsa-corpus/tests/your_own_seforim.rs",
+        "crates/girsa-corpus/tests/a_mitzvot_registry_says_where_it_came_from.rs"
       ],
       "note": "the re-import invariants the audit called the highest-consequence logic in the tree"
     },
@@ -162,7 +163,8 @@
         "crates/girsa-mcp/tests/a_program_can_write_into_your_own_layer.rs",
         "crates/girsa-mcp/tests/a_program_gets_the_same_engine.rs",
         "crates/girsa-mcp/tests/the_page_and_the_list_say_the_same_places.rs",
-        "crates/girsa-mcp/src/protocol.rs"
+        "crates/girsa-mcp/src/protocol.rs",
+        "crates/girsa-mcp/tests/mitzvot_are_told_with_their_source.rs"
       ],
       "note": "the tool surface the audit said was 'sampled, not swept'; the read-only door is pinned"
     },
@@ -1372,6 +1374,84 @@
       },
       "crate": "girsa-desk",
       "why": "The registry is the reader's list rather than a cache of the disk: a row written down is there after a restart, a row whose file has gone still says so, and forgetting one forgets one. Dropping the append leaves the in-memory answer right and the restart empty, which is the shape no unit test of `Log` alone can see."
+    },
+    {
+      "name": "A mitzvot registry keeps both numberings and refuses a row without a source",
+      "source": "crates/girsa-corpus/src/mitzvot.rs",
+      "find": "            let Some(source) = stated(entry.source).or_else(|| file_source.clone()) else {",
+      "replace": "            let Some(source) = Some(\"the collection\".to_string());",
+      "test": {
+        "file": "crates/girsa-corpus/tests/a_mitzvot_registry_says_where_it_came_from.rs",
+        "fn": "a_verse_answers_with_every_numbering_and_each_row_names_its_source",
+        "keyword": "names its source"
+      },
+      "crate": "girsa-corpus",
+      "why": "#49: a registry is editorial data and its failure is quiet. A row answered without the source it came from, or one numbering picked over the other, still looks like a confident answer and a reader cannot check it."
+    },
+    {
+      "name": "A file with no edition and a row without a source are refused whole",
+      "source": "crates/girsa-corpus/src/mitzvot.rs",
+      "find": "        let version = stated(on_disk.version).ok_or(Refused::NoVersion)?;",
+      "replace": "        let version = stated(on_disk.version).unwrap_or_default();",
+      "test": {
+        "file": "crates/girsa-corpus/tests/a_mitzvot_registry_says_where_it_came_from.rs",
+        "fn": "a_file_with_no_version_or_a_row_with_no_source_is_refused",
+        "keyword": "refused a file without an edition"
+      },
+      "crate": "girsa-corpus",
+      "why": "#49: the file's version is what lets one answer be traced to its edition; a registry missing it, answered from blank, hands the reader a mapping that reads as sourced and is not. One malformed row refuses the whole file, because a reader told the verse is not held cannot see what was dropped."
+    },
+    {
+      "name": "A verse the registry does not hold says so rather than answering empty",
+      "source": "crates/girsa-corpus/src/mitzvot.rs",
+      "find": "            if rows.is_empty() {\n                VerseAnswer::Silent {",
+      "replace": "            if rows.is_empty() {\n                VerseAnswer::NoFile",
+      "test": {
+        "file": "crates/girsa-corpus/tests/a_mitzvot_registry_says_where_it_came_from.rs",
+        "fn": "the_verse_file_does_not_hold_says_so",
+        "keyword": "a verse the file does not hold says so"
+      },
+      "crate": "girsa-corpus",
+      "why": "#49: an empty list reads like a mapping with no results rather than the file not naming the verse. The four answers — no file, unreadable, silent and told — keep an absent verse distinct from a malformed registry."
+    },
+    {
+      "name": "Two numberings that disagree are both shown and neither is chosen",
+      "source": "crates/girsa-corpus/src/mitzvot.rs",
+      "find": "    pub fn numberings_for_verse(&self, verse: &str) -> Vec<String> {",
+      "replace": "    pub fn numberings_for_verse(&self, verse: &str) -> Vec<String> { return self.numberings_for_verse(verse).into_iter().take(1).collect();",
+      "test": {
+        "file": "crates/girsa-corpus/tests/a_mitzvot_registry_says_where_it_came_from.rs",
+        "fn": "both_numberings_that_disagree_are_shown_and_neither_is_chosen",
+        "keyword": "neither is chosen"
+      },
+      "crate": "girsa-corpus",
+      "why": "#49: Rambam's count and Sefer HaChinukh's count do not agree on the number of every mitzvah. Picking one puts a single number in front of the reader, who has no way to know a second count exists."
+    },
+    {
+      "name": "Both registry directions survive a corpus re-segmentation",
+      "source": "crates/girsa-corpus/src/mitzvot.rs",
+      "find": "                        Moved::Still | Moved::Gone => Some(raw),",
+      "replace": "                        Moved::Still | Moved::Gone => None,",
+      "test": {
+        "file": "crates/girsa-corpus/tests/a_mitzvot_registry_says_where_it_came_from.rs",
+        "fn": "both_directions_survive_a_corpus_resegmentation",
+        "keyword": "resegmentation"
+      },
+      "crate": "girsa-corpus",
+      "why": "#49: a registry row records a permanent SegmentId. An upstream re-segmentation that moves the words leaves the row naming a name nobody answers to, and both a verse's mitzvot and a mitzvah's source verse vanish from the reader's side."
+    },
+    {
+      "name": "The mitzvot tool answers a verse under every numbering and names each row's source",
+      "source": "crates/girsa-mcp/src/tools.rs",
+      "find": "    if let Some(verse) = args.get(\"verse\").and_then(Value::as_str) {",
+      "replace": "    if let Some(verse) = args.get(\"verse\").and_then(Value::as_str).filter(|_| false) {",
+      "test": {
+        "file": "crates/girsa-mcp/tests/mitzvot_are_told_with_their_source.rs",
+        "fn": "a_verse_answers_under_both_numberings_and_the_file_says_when_it_does_not_hold_one",
+        "keyword": "both numberings"
+      },
+      "crate": "girsa-mcp",
+      "why": "#49: a program cannot look in the shelf folder. Over the wire the tool is the only place a mitzvah registry is answered from, and the one place a missing file, a silent verse and a told verse must be distinguishable."
     }
   ],
   "uncovered": [

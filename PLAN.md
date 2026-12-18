@@ -339,8 +339,7 @@ are kept as history, not as work to pick up.
 
 ## D — Needs a real shelf (about 15 GB and the network)
 
-- [ ] Not started: #49 mitzvot registry, #20 corpus-based typo detection,
-  #18 plugins, #50 lanes. #18 and #50 are named in *What I would drop* in
+- [ ] Not started: #20 corpus-based typo detection, #18 plugins, #50 lanes. #18 and #50 are named in *What I would drop* in
   `docs/PLAN-2026-12-17.md`; #19 (embeddings) is closed as answered there and is
   off the open lines. Ordered plan items 18, 19, 20.
 
@@ -815,6 +814,24 @@ are kept as history, not as work to pick up.
   `Vec` per segment for 18,120 segments. And the guardrail itself: at sixteen
   thousand corrections the empty layer is not the other end of a ratio, so the
   top measurement is a doubling (8k against 16k, allowance 3, measured 1.44–1.56).
+
+- [x] #49 a mitzvot registry. **Landed 18 December.** `girsa_corpus::mitzvot`
+  reads a versioned `mitzvot.json` at the corpus root (rows naming a verse
+  segment id, a numbering — `rambam`, `chinuch`, `smag`, `smak`, `rasag` — a
+  kind (`positive`/`negative`, or a halakhic row with no count), an optional
+  number, an optional `ref` to where the mitzvah is stated, and the source of
+  the row or file). A verse answers with **both numberings kept side by side**
+  and every row says its source and the file's version; a verse the file does
+  not hold answers `silent`; a file with no edition, a row with no source, or a
+  row with a bad verse/ref is **refused whole** rather than answered in part.
+  Both directions survive re-segmentation through `Moves` (`for_verse_after`,
+  `for_mitzvah_after`). The MCP `mitzvot` tool asks a verse, a numbered
+  mitzvah, or the registry itself. Held by
+  `a_mitzvot_registry_says_where_it_came_from` (8 tests) and
+  `mitzvot_are_told_with_their_source` (over the wire), six coverage rows and
+  mutation entries. **Not yet**: no `mitzvot.json` ships, so on every shelf
+  today the answer is `no_file`; the window does not show mitzvot. **Not
+  verified**: the file shape has met no real collection.
 
 ## The window, the commands and the services
 

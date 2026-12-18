@@ -309,6 +309,29 @@ pub fn catalogue(writable: bool) -> Value {
             }
         },
         {
+            "name": "mitzvot",
+            "title": "Which mitzvot are rooted in this verse, and where they are stated",
+            "description": "\
+    The shelf's `mitzvot.json` registry asks in both directions. Given a \
+    verse segment id, `verse` gives every row rooted in it, keeping the \
+    numberings separate rather than choosing one; `numberings` lists every \
+    numbering present for the verse. Given `numbering`, `kind` and `number`, \
+    `mitzvah` gives the rows for that numbered mitzvah. Every row carries the \
+    `source` it came from and the file's `version`. A shelf with no registry \
+    says so, and a verse or mitzvah the file does not hold says so rather than \
+    returning an empty answer that reads like a mapping.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "verse": {"type": "string", "description": "A Tanakh segment id, e.g. girsa:exodus/12:15#1"},
+                    "numbering": {"type": "string", "description": "Optional for verse lookup; required with kind and number, e.g. rambam or chinuch."},
+                    "kind": {"type": "string", "description": "positive or negative, with numbering and number."},
+                    "number": {"type": "integer", "minimum": 1, "description": "The mitzvah number in that numbering."}
+                },
+                "required": []
+            }
+        },
+        {
             "name": "on_line",
             "title": "Who is written on this line",
             "description": "\
@@ -812,6 +835,7 @@ pub fn call(server: &mut Server, params: &Value) -> Response {
         "commentator" => commentator(server, &args),
         "biography" => biography(server, &args),
         "commentators" => commentators(server, &args),
+        "mitzvot" => mitzvot(server, &args),
         "on_line" => on_line(server, &args),
         "links" => links(server, &args),
         "parallels" => parallels(server, &args),
@@ -1398,6 +1422,45 @@ fn commentators(server: &Server, args: &Value) -> Result<Value, String> {
 /// The two tables already existed and had never been joined: `mefarshim::Marks`
 /// knows which classes speak on a segment, and the register knows who wrote each
 /// class. A program asking *who is on Berakhot 2a* got a list of slugs.
+fn mitzvot(server: &Server, args: &Value) -> Result<Value, String> {
+    if let Some(verse) = args.get("verse").and_then(Value::as_str) {
+        let verse = verse.trim();
+        if verse.is_empty() {
+            return Err("`verse` is blank".to_string());
+        }
+        return Ok(
+            serde_json::to_value(girsa_corpus::mitzvot::verse_answer(server.root(), verse))
+                .unwrap_or_else(|_| json!({"refused": "cannot write the answer"})),
+        );
+    }
+    if let Some(numbering) = args.get("numbering").and_then(Value::as_str) {
+        let kind = text_arg(args, "kind")?;
+        let number = args
+            .get("number")
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(|| "`number` is required and must be a positive integer".to_string())?;
+        if number == 0 {
+            return Err("`number` must be greater than zero".to_string());
+        }
+        return Ok(serde_json::to_value(girsa_corpus::mitzvot::mitzvah_answer(
+            server.root(),
+            numbering,
+            &kind,
+            number,
+        ))
+        .unwrap_or_else(|_| json!({"refused": "cannot write the answer"})));
+    }
+    // With no arguments, report the registry rather than refusing: the tool's
+    // schema requires nothing, and a caller that only wants to know what the
+    // shelf carries should get the file's version and row count (or the fact
+    // that it has none) instead of an error.
+    Ok(
+        serde_json::to_value(girsa_corpus::mitzvot::registry_answer(server.root()))
+            .unwrap_or_else(|_| json!({"refused": "cannot write the answer"})),
+    )
+}
+
 fn on_line(server: &Server, args: &Value) -> Result<Value, String> {
     let id = id_arg(args, "id")?;
     if server.shelf.work(id.work()).is_none() {
