@@ -6,7 +6,7 @@ left. The **order** of the unfinished work, clustered by what it needs and what
 it unblocks, and the proof each item needs, is `docs/PLAN-2026-12-17.md`; a test
 holds the two to each other (`the_plan_says_each_thing_once.rs`).
 
-State at 17 December 2026: 53 entries, 15 issues open or half done, 6 findings
+State at 17 December 2026: 56 entries, 18 issues open or half done, 6 findings
 open (F16, F17, F19, F20, F21, F22). This file is clustered by kind of work —
 questions, startable defects, half-built, shelf-blocked — then what is done.
 The order inside a cluster is not the file's order; the ordered plan is.
@@ -39,6 +39,21 @@ sefer-crates semver break).
   `build-a-shelf.mjs --download-otzaria` at step 3 of 7 on any fresh checkout,
   so nothing after the import has ever been run here. Filed 2026-12-17 with the
   importer's full table and the file counts. Three ways out are in the issue.
+
+- [ ] #92 the maintained library release does not merge with Sefaria, so #90 is
+  not safe to do alone. Imported against the same Sefaria fetch: the 2024 mirror
+  gives 6,634 works and **5,637 shared**; the 2026 release gives **9,276** works
+  and **17 shared** (3,056 Otzaria-only, 6,203 Sefaria-only). Normalised file
+  stems overlap **213** between the two `אוצריא/` trees — the newer release is a
+  different segmentation (volumes merged into single files up to 60 MB, books
+  under Otzaria's canonical names), and the unifier matches it at almost
+  nothing. Both `metadata.json` files have the same schema, so metadata is not
+  the discriminator. So: every sefer would arrive twice, once from each side.
+  The ruling is which library the shelf is built from, because it changes what
+  every stored ref means. Filed 2026-12-17 with both tallies and the stem
+  overlap, and cross-joined to #88 and #90. Proof: a shelf from the chosen
+  library whose *shared* count is pinned like §2's others — a number in the
+  thousands, not 17.
 
 - [ ] #36/#37/#38 interop: decisions about the seam with Ksav and about the product, and
   the owner's. (#27 is closed; it landed with #70 and #68.)
@@ -79,7 +94,7 @@ above already carries (F20 the release tools archive, F21 a mekor that ends a
 sentence, F22 a pin on a drawn link recorded and never read) and the two
 grab-bag rows that need no shelf (inside #22's entry below); plus the
 bookkeeping the tree is ahead of (GitHub boxes, the compiler pin ruling).
-Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10 and 23.
+Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10, 23, 27 and 28.
 
 - [ ] #87 the shell lane of the gate is red at HEAD, and the two lines that make
   it red are ones `docs/handoff-fences.md` calls fixed. `app/src-tauri/src/lib.rs:54`
@@ -100,6 +115,32 @@ Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10 and 23.
   the two should be read together. Filed 2026-12-17 with the five lines today's
   run printed. Proof: the order for `.zip` puts `unzip` first and a failing
   candidate's stderr is printed only when every candidate has failed.
+
+- [ ] #90 `build-a-shelf.mjs:89` downloads from `Sivan22/otzaria-library`, whose
+  newest release is **2024-12-23** (1,217 MB, `metadata.json` 7,041 entries).
+  The library moved to the org: `Otzaria/otzaria-library` published on
+  **2026-12-17** an `otzaria_latest.zip` of 1,302 MB with **9,572** metadata
+  entries, and it carries `links/`, `alt_toc/` and the packaging manifests as
+  well. Five of the eleven works §2.3 names exist in that release only (אמת
+  ליעקב 0→27, תורת חיים 0→9, קרן אורה 3→15, ישועות מלכו 0→2, מגיני שלמה 0→2);
+  three are in neither (גליוני הש"ס, מהר"ם שיק, חידושי הראב"ד). Also true:
+  that repo's tags are content-addressed, so `releases/download/latest/…` does
+  not exist there and the fetch has to go through the releases API, and
+  `otzaria_release_provenance.json` is shipped for verification. Filed
+  2026-12-17 with both asset lists. **The URL must not change alone — #92 is
+  why.** Proof: the constant names the org repo, no `latest` tag in the URL,
+  and one recorded `metadata.json` count.
+
+- [ ] #91 `--otzarlib` clones a **Git LFS** repository without Git LFS:
+  `gwngdwl/seforim` keeps its books in `.rar`/`.pdf` under LFS, so
+  `git clone --depth 1` yields 133-byte pointers and the run lays out 131 loose
+  `.txt` of a 3.8 GB repository while saying nothing. With `git-lfs` the same
+  checkout is 3.8 GB and 780 MB of RAR5 archives, which p7zip 17.05 refuses
+  (`Can not open the file as archive`) and `unar` reads; the script's own
+  extractor list has no `rar` at all, so even an unpacked tree is not
+  consumable. Filed 2026-12-17 with the pointer body, the RAR5 signature and
+  both counts. Proof: a pointer fixture is detected and the run refuses rather
+  than laying out, and `rar` is in the extractor list.
 
 ## C — Half built: finish
 
