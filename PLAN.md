@@ -6,7 +6,7 @@ left. The **order** of the unfinished work, clustered by what it needs and what
 it unblocks, and the proof each item needs, is `docs/PLAN-2026-12-17.md`; a test
 holds the two to each other (`the_plan_says_each_thing_once.rs`).
 
-State at 17 December 2026: 50 entries, 12 issues open or half done, 6 findings
+State at 17 December 2026: 51 entries, 13 issues open or half done, 6 findings
 open (F16, F17, F19, F20, F21, F22). This file is clustered by kind of work —
 questions, startable defects, half-built, shelf-blocked — then what is done.
 The order inside a cluster is not the file's order; the ordered plan is.
@@ -63,12 +63,23 @@ sefer-crates semver break).
 
 ## B — Startable now, no shelf and no ruling
 
-There is no entry of its own per item here. These are the open findings the
-entry above already carries (F20 the release tools archive, F21 a mekor that
-ends a sentence, F22 a pin on a drawn link recorded and never read) and the
-two grab-bag rows that need no shelf (inside #22's entry below); plus the
+One entry of its own, and it is #87. The rest are the open findings the entry
+above already carries (F20 the release tools archive, F21 a mekor that ends a
+sentence, F22 a pin on a drawn link recorded and never read) and the two
+grab-bag rows that need no shelf (inside #22's entry below); plus the
 bookkeeping the tree is ahead of (GitHub boxes, the compiler pin ruling).
-Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10.
+Order, waits and proof: `docs/PLAN-2026-12-17.md` items 6–10 and 23.
+
+- [ ] #87 the shell lane of the gate is red at HEAD, and the two lines that make
+  it red are ones `docs/handoff-fences.md` calls fixed. `app/src-tauri/src/lib.rs:54`
+  (`HashMap`) and `:70` (`Opened`) are unused imports; `-D warnings` turns both
+  into errors, so `shell clippy` fails and the `shell fmt` after it never runs.
+  The handoff written in `4f19f5f0` says the pair was fixed and that the run
+  which would have confirmed it was started and not watched — and the fix is in
+  no commit, no branch and no stash. Nothing behaves differently today; what is
+  broken is that the lane owning the shell cannot be certified. Filed
+  2026-12-17 with the CI log and both call sites. Proof: `shell clippy` green in
+  one run seen to completion.
 
 ## C — Half built: finish
 
