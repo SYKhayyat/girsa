@@ -145,11 +145,24 @@ fn quotation(from: &SegmentId, of: &SegmentId) -> Edge {
 /// The quotations of the mefaresh's paragraph, filed in its own shard, which
 /// is where the outgoing half of a line's links is read from.
 fn quote(root: &Path, from: &SegmentId, of: &[&SegmentId]) {
+    quote_many(root, &[(from, of)]);
+}
+
+/// All the edges of one fixture in one run: a `Writer` replaces a shard the
+/// first time it touches it, so writing one source at a time would leave only
+/// the last source's edges landing on a shared target.
+fn quote_many(root: &Path, groups: &[(&SegmentId, &[&SegmentId])]) {
     let mut writer = girsa_link::store::Writer::default();
-    for of in of {
-        writer.push(&quotation(from, of));
+    let mut incoming = girsa_link::inbound::Writer::default();
+    for (from, of) in groups {
+        for of in *of {
+            let edge = quotation(from, of);
+            writer.push(&edge);
+            incoming.push(&edge);
+        }
     }
     writer.flush(root).expect("the shard writes");
+    incoming.flush(root).expect("the inbound cache writes");
 }
 
 /// The lexicon running text is read with: the sefer under the name the
@@ -809,6 +822,182 @@ fn a_chain_hop_onto_a_place_that_was_deleted_says_so_and_has_no_address() {
     // a chain over a corpus nothing was deleted from is the bytes it was.
     let sent = serde_json::to_value(&hop).expect("a hop serializes");
     assert_eq!(sent["gone"], serde_json::json!(true));
+
+    cleared(&root, &personal);
+}
+
+// The fork. Its two sides are named through the same `of_stored` as a hop,
+// and the witnesses are rows a reader follows too: a side or a witness that
+// moved or was deleted has to be named where it is today, not where the graph
+// wrote it.
+const SIDE_A: &str = "taz";
+const SIDE_B: &str = "shach";
+const WITNESS: &str = "mishnah-berurah";
+
+fn dated_work(slug: &str, comp_date: &str) -> Work {
+    let mut work = a_work(slug);
+    work.comp_date = Some(comp_date.to_string());
+    work
+}
+
+fn catalogue_of(root: &Path, works: &[Work]) {
+    std::fs::create_dir_all(root.join("works")).expect("a works dir");
+    let body: String = works
+        .iter()
+        .map(|work| format!("{}\n", serde_json::to_string(work).expect("serializes")))
+        .collect();
+    std::fs::write(root.join("works/index.jsonl"), body).expect("a catalogue");
+}
+
+fn import_as(root: &Path, work: &Work, segments: Vec<RawSegment>) -> ImportedWork {
+    let previous = Previous::on_the_shelf(root, &work.slug);
+    let imported = ImportedWork::assemble_after(work.clone(), segments, &previous);
+    girsa_corpus::import::write(root, &imported).expect("the sefer writes");
+    imported
+}
+
+fn quoted_forks(root: &Path, personal: &Path, at: &SegmentId) -> girsa_app::chaining::Forked {
+    let shelf = Shelf::open(root, personal).expect("the shelf opens");
+    let timeline = girsa_corpus::era::Timeline::across(root, personal).expect("the catalogue reads");
+    let names = girsa_app::Names::new(
+        &shelf,
+        Some(&timeline),
+        girsa_app::session::Language::Hebrew,
+        girsa_cite::CiteStyle::HebrewFull,
+    );
+    let mut graph = girsa_link::chain::Graph::new(root, &timeline, shelf.repairs());
+    let sefer = shelf.read(SEFER).expect("the sefer opens");
+    let standing = sefer.standing(at);
+    girsa_app::chaining::forked(
+        &mut graph,
+        &names,
+        at,
+        girsa_link::chain::Limits::default(),
+        &standing,
+    )
+}
+
+#[test]
+fn a_fork_side_or_witness_that_moved_or_was_deleted_is_named_where_it_is() {
+    let root = scratch("fork-sides-moved");
+    let personal = scratch("fork-sides-moved-personal");
+    catalogue_of(
+        &root,
+        &[
+            dated_work(SEFER, "1563 CE"),
+            dated_work(SIDE_A, "1700 CE"),
+            dated_work(SIDE_B, "1710 CE"),
+            dated_work(WITNESS, "1900 CE"),
+        ],
+    );
+    let siman = the_siman(&root);
+    let third = id_saying(&siman, THIRD);
+
+    let work_a = dated_work(SIDE_A, "1700 CE");
+    let a = import_as(
+        &root,
+        &work_a,
+        vec![seif(1, FIRST), seif(2, LINE)],
+    );
+    let a_at = id_saying(&a, LINE);
+
+    let work_b = dated_work(SIDE_B, "1710 CE");
+    let b = import_as(
+        &root,
+        &work_b,
+        vec![seif(1, SECOND), seif(2, LINE)],
+    );
+    let b_at = id_saying(&b, LINE);
+
+    let witness_work = dated_work(WITNESS, "1900 CE");
+    let witness = import_as(
+        &root,
+        &witness_work,
+        vec![
+            seif(1, "an opening line"),
+            seif(2, "the later posek quotes both readings"),
+        ],
+    );
+    let witness_at = id_saying(&witness, "the later posek quotes both readings");
+    quote_many(
+        &root,
+        &[
+            (&a_at, &[&third]),
+            (&b_at, &[&third]),
+            (&witness_at, &[&a_at, &b_at]),
+        ],
+    );
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens");
+    let before = quoted_forks(&root, &personal, &third);
+    let pair = before
+        .forks
+        .iter()
+        .find(|fork| {
+            let works = [fork.a.work.as_str(), fork.b.work.as_str()];
+            works.contains(&SIDE_A) && works.contains(&SIDE_B)
+        })
+        .expect("the two later seforim fork");
+    let side_a = if pair.a.work == SIDE_A { &pair.a } else { &pair.b };
+    let side_b = if pair.b.work == SIDE_B { &pair.b } else { &pair.a };
+    assert_eq!(side_a.at, a_at.to_string());
+    assert_eq!(side_a.address, printed(&shelf, &a_at));
+    assert!(!side_a.gone);
+    assert_eq!(side_b.at, b_at.to_string());
+    assert_eq!(side_b.address, printed(&shelf, &b_at));
+    assert!(!side_b.gone);
+    let seen = pair
+        .witnesses
+        .iter()
+        .find(|w| w.side.work == WITNESS)
+        .expect("the later posek is the witness");
+    assert_eq!(seen.steps, 1);
+    assert_eq!(seen.side.at, witness_at.to_string());
+    assert!(!seen.side.gone);
+    drop(shelf);
+
+    // The first side's quoting line is deleted; the second side's is pushed
+    // down by a new opening se'if; the witness's only line is deleted too.
+    import_as(&root, &work_a, vec![seif(1, FIRST)]);
+    let pushed = import_as(
+        &root,
+        &work_b,
+        vec![seif(1, "a new opening"), seif(2, SECOND), seif(3, LINE)],
+    );
+    let new_b_at = id_saying(&pushed, LINE);
+    import_as(&root, &witness_work, vec![seif(1, "an opening line")]);
+
+    let shelf = Shelf::open(&root, &personal).expect("the shelf opens again");
+    let after = quoted_forks(&root, &personal, &third);
+    let pair = after
+        .forks
+        .iter()
+        .find(|fork| {
+            let works = [fork.a.work.as_str(), fork.b.work.as_str()];
+            works.contains(&SIDE_A) && works.contains(&SIDE_B)
+        })
+        .expect("the fork is still in the graph");
+    let side_a = if pair.a.work == SIDE_A { &pair.a } else { &pair.b };
+    let side_b = if pair.b.work == SIDE_B { &pair.b } else { &pair.a };
+
+    assert!(side_a.gone, "the deleted side says it is gone");
+    assert_eq!(side_a.address, "");
+    assert_eq!(side_a.at, a_at.to_string());
+
+    assert!(!side_b.gone, "the pushed side is still a place");
+    assert_eq!(side_b.at, new_b_at.to_string());
+    assert_eq!(side_b.address, printed(&shelf, &new_b_at));
+    assert_ne!(side_b.address, "");
+    assert_ne!(side_b.at, b_at.to_string());
+
+    let seen = pair
+        .witnesses
+        .iter()
+        .find(|w| w.side.work == WITNESS)
+        .expect("the witness is still named");
+    assert!(seen.side.gone, "a deleted witness says it is gone");
+    assert_eq!(seen.side.address, "");
+    assert_eq!(seen.side.at, witness_at.to_string());
 
     cleared(&root, &personal);
 }

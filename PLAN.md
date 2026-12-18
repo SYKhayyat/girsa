@@ -305,7 +305,12 @@ are kept as history, not as work to pick up.
   `trace`, `path` and `fork` read it. A hop onto a deleted place stays in the
   chain with no address; in the window its button is disabled and it is not
   asked for its words.
-  Held by `a_quoted_source_in_the_words_is_a_live_reference.rs`, fourteen
+  **A fork's sides and witness follow too.** The two sides of a fork and the
+  later witness that quotes both go through `Names::of_stored`; a deleted side
+  says `gone` with no address, a side pushed down follows its new address, and
+  a deleted witness says `gone` and is named on the fork. Held by
+  `a_fork_side_or_witness_that_moved_or_was_deleted_is_named_where_it_is`.
+  Held by `a_quoted_source_in_the_words_is_a_live_reference.rs`, fifteen
   tests, and `a_mekor_in_the_words_is_told_with_where_it_leads.rs`, four;
   nine mutation-table rows; and four checks in the window's chain test. Every
   guard was broken by hand and seen red in the test that names it, and the
@@ -323,8 +328,7 @@ are kept as history, not as work to pick up.
   the end of a sentence is read (F21, `95681f30`), and a pin on a link the
   reader drew comes back after reopening (F22, `95681f30`). The walk of a chain
   past a moved place runs in the names the rows were written with and was not
-  changed; the two sides of a fork go through the same function as a hop and
-  have no test of their own.
+  changed.
   **Not verified**: none of it has met a real corpus, so how many of a
   commentary's written mekoros a link stands behind is unmeasured, and so is
   the cost of asking every far sefer of a long chain where its places are
