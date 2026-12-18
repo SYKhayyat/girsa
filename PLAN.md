@@ -352,7 +352,7 @@ are kept as history, not as work to pick up.
   shelf is built and measured: 9,040 files → 8,743 works (8,623 Otzaria —
   5,806 from the 2024 mirror and 2,817 from the maintained 17 December release —
   plus 120 OtzarLib), imported as 9,324 works, 5,639 shared with Sefaria, 3,104
-  Otzaria-only and 5,81 Sefaria-only; 4,558,236 links over 6,740 shards. Every
+  Otzaria-only and 581 Sefaria-only; 4,558,236 links over 6,740 shards. Every
   work now carries its own source through `versions.json` and `read_otzaria`
   looks up `Library::version_of`, so OtzarLib's private-use terms are not
   absorbed into Otzaria's no-licence declaration; the build script writes the
@@ -366,8 +366,6 @@ are kept as history, not as work to pick up.
   `versions.json`. `shelf.sh lock-check` still passes the same manifest hash.
   **Not claimed**: no public distribution is being made, and the source-level
   flags still need a file-level review before any text ships.
-
-# Done — the ledger, clustered
 
 ## The gate, the ledger and the documentation
 
