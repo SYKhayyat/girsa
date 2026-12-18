@@ -1,0 +1,58 @@
+{
+  "what": "The exact shelf this repository was developed against, as a lockfile. It names the inputs by release and hash and the output by manifest hash, so any machine can rebuild the same 8,743 books from upstream and check that it did.",
+  "measured": "2026-12-18",
+  "inputs": [
+    {
+      "library": "Otzaria, the 2024 mirror — one file per volume, Sefaria-shaped names",
+      "repo": "Sivan22/otzaria-library",
+      "release": "latest",
+      "published": "2024-12-23",
+      "asset": "otzaria_latest.zip",
+      "bytes": 1277121920,
+      "sha256": "2cb748c031f56ed2a04e5506d3589fb37746c3b60c39edc8d744e5f0b0aa77ce",
+      "metadata_entries": 7041
+    },
+    {
+      "library": "Otzaria, the maintained release — whole seforim, volumes merged, carries links/",
+      "repo": "Otzaria/otzaria-library",
+      "release": "library-links-50092592439-1-af8a84aad326",
+      "published": "2026-12-17",
+      "asset": "otzaria_latest.zip",
+      "bytes": 1365377637,
+      "sha256": "0f4e0f516d2bdec6ce2dd98bdbe326401f0f94f8f1cb010e02f956242b1d60f9",
+      "metadata_entries": 9572
+    },
+    {
+      "library": "OtzarLib — books Otzaria has never carried",
+      "repo": "gwngdwl/seforim",
+      "commit": "4cfc8ff2da3f7816213c0806b854a849fc757e6a",
+      "note": "Git LFS: .gitattributes marks *.rar and *.pdf; a plain clone is 133-byte pointers. git lfs pull required."
+    },
+    {
+      "library": "Sefaria",
+      "by": "girsa-fetch",
+      "note": "Every Hebrew title Sefaria lists: 6,220 of 6,220, plus 6,607 schemas and the link CSVs."
+    }
+  ],
+  "output": {
+    "files": 9040,
+    "works": 8743,
+    "merged_by_title": 260,
+    "merged_by_alias": 23,
+    "merged_by_text": 14,
+    "left_apart": 48,
+    "bytes": 6226616889,
+    "manifest_sha256": "d9c5d104dc24359a17e824b6ba2f3aa83a47e5b2e8b6bb6ea3f948cd4da1785e",
+    "aliases_sha256": "a39e680dc23f4de7c5290e1562dc98b9c5e72a8c399c1630e448e35d42246729"
+  },
+  "import": {
+    "works": 9324,
+    "shared_with_sefaria": 5639,
+    "otzaria_only": 3104,
+    "sefaria_only": 581,
+    "links": "4,558,236 edges over 6,740 shards",
+    "index_bytes": 6100000000
+  },
+  "rebuild": "node tools/build-a-shelf.mjs corpus --download-otzaria --otzarlib --union, then tools/shelf.sh lock-check",
+  "terms": "Neither Otzaria release states a licence, and OtzarLib states that its contents are for private use only and forbidden for public distribution. This lock records hashes of those files and none of their text. Anything that ships the text is a decision its owner has to take, not one this file makes."
+}

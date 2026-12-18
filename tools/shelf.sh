@@ -2,6 +2,7 @@
 # shelf.sh — keep the shelf, and prove you still have it.
 #
 #   ./tools/shelf.sh verify              compare every work against docs/shelf/manifest.json
+#   ./tools/shelf.sh lock-check          compare your build against the published lock
 #   ./tools/shelf.sh save /run/media/x   write one archive you can carry
 #   ./tools/shelf.sh restore <archive>   put it back, then verify
 #
@@ -102,9 +103,32 @@ restore() {
   verify
 }
 
+# The lock, checked the cheap way: a machine that has never seen this shelf
+# builds its own from the releases named in `docs/shelf/shelf.lock.json` and
+# compares the hash of the manifest it produced. One hash instead of 8,743.
+lock-check() {
+  lock="$here/docs/shelf/shelf.lock.json"
+  [ -f "$lock" ] || { echo "no lock at $lock" >&2; return 1; }
+  built="$library/manifest.json"
+  [ -f "$built" ] || { echo "no manifest in $library — run normalize-library.mjs first" >&2; return 1; }
+  want=$(python3 -c "import json;print(json.load(open('$lock'))['output']['manifest_sha256'])")
+  have=$(sha256sum "$built" | cut -d' ' -f1)
+  if [ "$want" = "$have" ]; then
+    echo "   the same shelf: manifest $have matches the lock"
+  else
+    echo "   a different shelf" >&2
+    echo "     lock says  $want" >&2
+    echo "     you built  $have" >&2
+    echo "   Either an input moved (check the release hashes in the lock) or the" >&2
+    echo "   normaliser changed. Diff the two manifests to see which works differ." >&2
+    return 1
+  fi
+}
+
 case "$command" in
   verify) verify ;;
+  lock-check) lock-check ;;
   save) save "${2:-}" ;;
   restore) restore "${2:-}" ;;
-  *) echo "usage: tools/shelf.sh verify | save <dir> | restore <archive>" >&2; exit 2 ;;
+  *) echo "usage: tools/shelf.sh verify | lock-check | save <dir> | restore <archive>" >&2; exit 2 ;;
 esac

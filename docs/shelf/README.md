@@ -107,3 +107,37 @@ fresh clone that runs `build-a-shelf --union` reproduces the same 8,743 works
 without anyone remembering a ruling. That is the actual answer to "so we never
 have to do it again": the expensive part is in git, and the cheap part is
 scripted.
+
+## For everyone else who wants to read Girsa
+
+Three ways to give this away, in the order they are worth doing.
+
+**1. The lock.** `shelf.lock.json` names both Otzaria releases by tag and archive
+sha256, the OtzarLib commit, what `girsa-fetch` takes from Sefaria, and the hash
+of the manifest this shelf produced. Anyone with a clone can reproduce the same
+8,743 books from upstream and check it in one line:
+
+```sh
+node tools/build-a-shelf.mjs corpus --download-otzaria --otzarlib --union
+./tools/shelf.sh lock-check      # "the same shelf: manifest … matches the lock"
+```
+
+That is the whole of what this shelf is, minus the bytes: the de-duplication
+rules, the 23 rulings and the 48 verdicts are in git, so a rebuild lands on the
+same books rather than on a pile of near-duplicates. It costs a reader their own
+download, and it keeps the text where the licences put it.
+
+**2. The bytes, if you decide to ship them.** `tools/shelf.sh save` makes a 1.6 GB
+archive with the manifest inside it, which is small enough for a USB stick, a
+torrent, a bucket or a private repository. It is also **redistribution**: OtzarLib
+states its contents are for private use only and forbidden for public
+distribution, and neither Otzaria release states a licence at all. That is a
+decision for the person whose name is on the release, not a step in a build.
+
+**3. Upstream.** The 23 alias pairs and the 48 kept-apart verdicts are findings
+about Otzaria's library, not about Girsa: the same sefer shipped twice under
+`הגהות` and `הערות`, ten volumes of `יד דוד` beside the set containing them, and
+an anthology whose sources are also shipped as seforim. Their repository takes
+additions by pull request (`ADDING_BOOKS.md`). Sending them back fixes the
+duplicates for every Otzaria reader as well, which no amount of work on our side
+can do.
