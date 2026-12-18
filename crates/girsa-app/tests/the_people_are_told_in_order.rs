@@ -54,7 +54,7 @@ fn the_register_is_one_row_per_person_and_dated_people_come_first() {
     assert_eq!(rashi.en_name.as_deref(), Some("Rashi"));
     assert_eq!(
         rashi.years.as_deref(),
-        Some("1090–1090"),
+        Some("1090"),
         "years come from the catalogue"
     );
 
