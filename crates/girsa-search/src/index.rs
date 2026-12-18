@@ -1926,10 +1926,7 @@ impl SearchIndex {
                 &(
                     TopDocs::with_limit(paging.size.max(1))
                         .and_offset(paging.from)
-                        .order_by((
-                            SortBySimilarityScore,
-                            ByScoreThenId::new(),
-                        )),
+                        .order_by((SortBySimilarityScore, ByScoreThenId::new())),
                     Count,
                 ),
             )

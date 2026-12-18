@@ -36,7 +36,10 @@ fn an_import_that_stops_after_its_first_flush_leaves_the_incoming_half_unknown()
     copy_tree(girsa_fixture::linked().root(), &corpus);
     let slug = "bavli/berakhot";
     let work = corpus.join("links").join(slug);
-    assert!(work.join("edges.jsonl").is_file(), "fixture links are built");
+    assert!(
+        work.join("edges.jsonl").is_file(),
+        "fixture links are built"
+    );
     fs::write(work.join("inbound.jsonl"), "{\"old\":true}\n").unwrap();
     fs::write(work.join("inbound.landing"), "old\n").unwrap();
     fs::write(work.join("touching.bits"), "old\n").unwrap();
@@ -67,9 +70,7 @@ fn an_import_that_stops_after_its_first_flush_leaves_the_incoming_half_unknown()
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     while corpus.join("links/inbound.built").exists() {
         if let Some(status) = child.try_wait().unwrap() {
-            panic!(
-                "girsa-link-import exited ({status}) while still holding the built marker"
-            );
+            panic!("girsa-link-import exited ({status}) while still holding the built marker");
         }
         assert!(
             std::time::Instant::now() < deadline,
@@ -78,10 +79,19 @@ fn an_import_that_stops_after_its_first_flush_leaves_the_incoming_half_unknown()
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 
-    assert!(!work.join("inbound.jsonl").exists(), "old inbound half is gone");
-    assert!(!work.join("inbound.landing").exists(), "old landing is gone");
+    assert!(
+        !work.join("inbound.jsonl").exists(),
+        "old inbound half is gone"
+    );
+    assert!(
+        !work.join("inbound.landing").exists(),
+        "old landing is gone"
+    );
     assert!(!work.join("touching.bits").exists(), "old masks are gone");
-    assert!(!corpus.join("links/companions.jsonl").exists(), "old companions are gone");
+    assert!(
+        !corpus.join("links/companions.jsonl").exists(),
+        "old companions are gone"
+    );
 
     // Release the input and let the import finish. The incoming half stays
     // unknown until girsa-link-types rebuilds it; there is never a built marker

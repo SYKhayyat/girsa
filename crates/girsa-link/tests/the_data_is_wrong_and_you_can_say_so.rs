@@ -209,11 +209,7 @@ fn a_pin_on_a_link_i_drew_comes_back_with_the_link() {
         direction: girsa_link::Direction::Declared,
         source_label: String::new(),
     });
-    let bound = girsa_corpus::span::Anchored::new(
-        id("bavli/berakhot", 3),
-        2..5,
-        "abc",
-    );
+    let bound = girsa_corpus::span::Anchored::new(id("bavli/berakhot", 3), 2..5, "abc");
     repairs.pin_named(&name, &bound, "me").expect("pins");
 
     let (repairs, trouble) = Repairs::open(&root.join("personal"));

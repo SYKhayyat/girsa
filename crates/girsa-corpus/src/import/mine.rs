@@ -639,9 +639,7 @@ pub fn decode(bytes: &[u8]) -> (String, &'static str) {
 /// reading, which is the one a `.txt` off a Windows machine uses.
 fn is_iso_8859_8(bytes: &[u8]) -> bool {
     let windows_only = bytes.iter().any(|b| {
-        (0x80..=0x9F).contains(b)
-            || (0xC0..=0xD8).contains(b)
-            || matches!(b, 0xA1 | 0xBF)
+        (0x80..=0x9F).contains(b) || (0xC0..=0xD8).contains(b) || matches!(b, 0xA1 | 0xBF)
     });
     if windows_only {
         return false;
@@ -1046,11 +1044,11 @@ mod tests {
         let drawn = [0x8D, 0x8C, 0x85, 0x92, b' ', 0x8D, 0x85, 0x8C, 0x99];
         assert_eq!(decode(&read).1, "cp862");
         let (text, how) = decode(&drawn);
-        assert_eq!(text, "שלום עולם", "the letters are turned into reading order");
-        assert!(
-            how.starts_with("cp862") && how.contains("turned"),
-            "{how}"
+        assert_eq!(
+            text, "שלום עולם",
+            "the letters are turned into reading order"
         );
+        assert!(how.starts_with("cp862") && how.contains("turned"), "{how}");
 
         // The same of a Windows file, which is what ISO-8859-8 is by rule.
         let (text, how) = decode(&[0xED, 0xE5, 0xEC, 0xF9]);
@@ -1083,7 +1081,10 @@ mod tests {
         // And visual-order ISO is turned into reading order and says so.
         let (text, how) = decode(&[0xED, 0xE5, 0xEC, 0xF9, 0xA4]);
         assert_eq!(text, "שלום¤");
-        assert!(how.starts_with("iso-8859-8") && how.contains("turned"), "{how}");
+        assert!(
+            how.starts_with("iso-8859-8") && how.contains("turned"),
+            "{how}"
+        );
     }
 
     #[test]

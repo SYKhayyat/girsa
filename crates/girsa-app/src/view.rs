@@ -1733,11 +1733,7 @@ impl CommentatorsView {
                 era: person.era_spoken().map(str::to_string),
                 years: person.written(),
                 works: person.works.len(),
-                on: person
-                    .on
-                    .iter()
-                    .map(|slug| named(slug, slug))
-                    .collect(),
+                on: person.on.iter().map(|slug| named(slug, slug)).collect(),
                 doubted: person
                     .works
                     .iter()

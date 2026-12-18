@@ -12,9 +12,7 @@ use crate::{Shared, State};
 /// Every commentator the catalogue names, in chronological order with the
 /// undated last, and the counts of what the register cannot place.
 #[tauri::command(async)]
-pub(crate) fn commentators(
-    shared: tauri::State<'_, Shared>,
-) -> Result<CommentatorsView, String> {
+pub(crate) fn commentators(shared: tauri::State<'_, Shared>) -> Result<CommentatorsView, String> {
     let state = shared.lock().map_err(|_| State::poisoned())?;
     let shelf = state.shelf()?;
     Ok(CommentatorsView::of(&shelf))

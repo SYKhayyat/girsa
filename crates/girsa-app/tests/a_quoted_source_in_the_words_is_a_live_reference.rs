@@ -858,7 +858,8 @@ fn import_as(root: &Path, work: &Work, segments: Vec<RawSegment>) -> ImportedWor
 
 fn quoted_forks(root: &Path, personal: &Path, at: &SegmentId) -> girsa_app::chaining::Forked {
     let shelf = Shelf::open(root, personal).expect("the shelf opens");
-    let timeline = girsa_corpus::era::Timeline::across(root, personal).expect("the catalogue reads");
+    let timeline =
+        girsa_corpus::era::Timeline::across(root, personal).expect("the catalogue reads");
     let names = girsa_app::Names::new(
         &shelf,
         Some(&timeline),
@@ -894,19 +895,11 @@ fn a_fork_side_or_witness_that_moved_or_was_deleted_is_named_where_it_is() {
     let third = id_saying(&siman, THIRD);
 
     let work_a = dated_work(SIDE_A, "1700 CE");
-    let a = import_as(
-        &root,
-        &work_a,
-        vec![seif(1, FIRST), seif(2, LINE)],
-    );
+    let a = import_as(&root, &work_a, vec![seif(1, FIRST), seif(2, LINE)]);
     let a_at = id_saying(&a, LINE);
 
     let work_b = dated_work(SIDE_B, "1710 CE");
-    let b = import_as(
-        &root,
-        &work_b,
-        vec![seif(1, SECOND), seif(2, LINE)],
-    );
+    let b = import_as(&root, &work_b, vec![seif(1, SECOND), seif(2, LINE)]);
     let b_at = id_saying(&b, LINE);
 
     let witness_work = dated_work(WITNESS, "1900 CE");
@@ -938,8 +931,16 @@ fn a_fork_side_or_witness_that_moved_or_was_deleted_is_named_where_it_is() {
             works.contains(&SIDE_A) && works.contains(&SIDE_B)
         })
         .expect("the two later seforim fork");
-    let side_a = if pair.a.work == SIDE_A { &pair.a } else { &pair.b };
-    let side_b = if pair.b.work == SIDE_B { &pair.b } else { &pair.a };
+    let side_a = if pair.a.work == SIDE_A {
+        &pair.a
+    } else {
+        &pair.b
+    };
+    let side_b = if pair.b.work == SIDE_B {
+        &pair.b
+    } else {
+        &pair.a
+    };
     assert_eq!(side_a.at, a_at.to_string());
     assert_eq!(side_a.address, printed(&shelf, &a_at));
     assert!(!side_a.gone);
@@ -977,8 +978,16 @@ fn a_fork_side_or_witness_that_moved_or_was_deleted_is_named_where_it_is() {
             works.contains(&SIDE_A) && works.contains(&SIDE_B)
         })
         .expect("the fork is still in the graph");
-    let side_a = if pair.a.work == SIDE_A { &pair.a } else { &pair.b };
-    let side_b = if pair.b.work == SIDE_B { &pair.b } else { &pair.a };
+    let side_a = if pair.a.work == SIDE_A {
+        &pair.a
+    } else {
+        &pair.b
+    };
+    let side_b = if pair.b.work == SIDE_B {
+        &pair.b
+    } else {
+        &pair.a
+    };
 
     assert!(side_a.gone, "the deleted side says it is gone");
     assert_eq!(side_a.address, "");

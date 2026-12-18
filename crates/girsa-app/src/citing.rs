@@ -286,22 +286,10 @@ mod tests {
         // to the sentence, not to the address. A comma was already outside the
         // address but was being included in the link's span.
         for (prose, expected) in [
-            (
-                "Orach Chayim 1:3.",
-                "girsa:shulchan-arukh/orach-chayim/1:3",
-            ),
-            (
-                "Orach Chayim 1:3;",
-                "girsa:shulchan-arukh/orach-chayim/1:3",
-            ),
-            (
-                "Orach Chayim 1:3:",
-                "girsa:shulchan-arukh/orach-chayim/1:3",
-            ),
-            (
-                "Orach Chayim 1:3,",
-                "girsa:shulchan-arukh/orach-chayim/1:3",
-            ),
+            ("Orach Chayim 1:3.", "girsa:shulchan-arukh/orach-chayim/1:3"),
+            ("Orach Chayim 1:3;", "girsa:shulchan-arukh/orach-chayim/1:3"),
+            ("Orach Chayim 1:3:", "girsa:shulchan-arukh/orach-chayim/1:3"),
+            ("Orach Chayim 1:3,", "girsa:shulchan-arukh/orach-chayim/1:3"),
         ] {
             let found = linkify(&lexicon(), prose);
             assert_eq!(found.len(), 1, "{prose}: {found:?}");

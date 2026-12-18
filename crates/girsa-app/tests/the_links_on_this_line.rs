@@ -227,7 +227,10 @@ fn a_pin_on_a_link_the_reader_drew_survives_reopening_the_shelf() {
         .expect("the line is there");
     let base = segment.text.clone();
     let letters: Vec<char> = base.chars().collect();
-    assert!(letters.len() > 6, "the line has words to pin and others to miss");
+    assert!(
+        letters.len() > 6,
+        "the line has words to pin and others to miss"
+    );
     let pinned: String = letters[..2].iter().collect();
     let elsewhere = shelf
         .read(RAMBAM)

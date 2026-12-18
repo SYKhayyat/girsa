@@ -256,7 +256,6 @@ fn the_release_tools_archive_packs_every_step_of_the_shelf_build() {
     );
 }
 
-
 /// #89: the extractor order follows the archive's extension and a failed
 /// extractor's stderr is kept quiet until every one has failed. GNU tar on
 /// Linux used to print five errors on every `.zip` before the `unzip` that
@@ -265,7 +264,9 @@ fn the_release_tools_archive_packs_every_step_of_the_shelf_build() {
 #[test]
 fn the_extractor_that_matches_the_archive_is_tried_first_and_failures_stay_quiet() {
     let shelf = read(&repo(), "tools/build-a-shelf.mjs");
-    let start = shelf.find("function unzip(").expect("build-a-shelf has unzip");
+    let start = shelf
+        .find("function unzip(")
+        .expect("build-a-shelf has unzip");
     let end = shelf[start..]
         .find("\n}\n")
         .map(|at| start + at + 3)
@@ -410,8 +411,11 @@ fn a_git_lfs_pointer_in_a_checkout_is_named_and_refused_not_laid_out() {
         "version https://git-lfs.github.com/spec/v1\noid sha256:0123456789abcdef\nsize 42\n",
     )
     .unwrap();
-    std::fs::write(real.join("books/book.pdf"), "not a pointer, and long enough to skip by size")
-        .unwrap();
+    std::fs::write(
+        real.join("books/book.pdf"),
+        "not a pointer, and long enough to skip by size",
+    )
+    .unwrap();
 
     let tool = root.join("tools/build-a-shelf.mjs");
     let script = r#"
@@ -449,7 +453,10 @@ try {
     );
     let _ = std::fs::remove_dir_all(&scratch);
     assert!(out.status.success(), "node did not finish:\n{said}");
-    assert!(said.contains("REAL_OK"), "a non-pointer was refused:\n{said}");
+    assert!(
+        said.contains("REAL_OK"),
+        "a non-pointer was refused:\n{said}"
+    );
     assert!(
         said.contains("POINTERS_REFUSED:")
             && said.contains("1 Git LFS pointer file")

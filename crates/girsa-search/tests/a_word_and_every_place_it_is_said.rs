@@ -575,7 +575,6 @@ fn a_walk_inside_one_sefer_is_that_sefer_and_all_of_it() {
     assert_eq!(walked, in_shemot);
 }
 
-
 /// #86: equal scores break by `SegmentId::Ord` — work, then the ordinal as a
 /// number — and not by the document address or the written id's lexical text
 /// (which would put `#10` before `#9`). The documents are inserted in reverse
@@ -596,11 +595,7 @@ fn equal_scores_break_by_the_segment_id_as_a_number_and_not_as_text() {
         ("b", 10),
     ];
     for (slug, n) in plans {
-        let id = SegmentId::new(
-            slug,
-            vec![n.to_string()],
-            Ordinal::root(n),
-        );
+        let id = SegmentId::new(slug, vec![n.to_string()], Ordinal::root(n));
         writer
             .add(
                 &Segment {

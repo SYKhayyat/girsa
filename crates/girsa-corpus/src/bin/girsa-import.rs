@@ -895,10 +895,9 @@ mod tests {
     /// the named releases' counts are what the spec's markers have to mean.
     #[test]
     fn the_spec_counts_agree_with_the_checked_in_shelf_lock() {
-        let lock: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../docs/shelf/shelf.lock.json"
-        ))
-        .expect("the shelf lock is JSON");
+        let lock: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../docs/shelf/shelf.lock.json"))
+                .expect("the shelf lock is JSON");
         let works = usize::try_from(lock["import"]["works"].as_u64().unwrap()).unwrap();
         let only = usize::try_from(lock["import"]["otzaria_only"].as_u64().unwrap()).unwrap();
         let shared =
@@ -933,7 +932,12 @@ mod tests {
         // Two libraries named directly are not the union shelf, so those rows
         // are printed rather than failed — and still printed with both values.
         let mut apart = Checks::default();
-        apart.check("not the same measurement", 978, 9_324, Tolerance::NotComparable);
+        apart.check(
+            "not the same measurement",
+            978,
+            9_324,
+            Tolerance::NotComparable,
+        );
         assert_eq!(apart.rows[0].3, None);
     }
 }

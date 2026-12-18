@@ -665,7 +665,10 @@ impl Repairs {
             // Everything else the reader said about this same pair — a pin, a
             // verdict, a retype — is filed under the drawn edge's name too.
             // Applying only the `Drawn` record lost the pin on reopen (F22).
-            let records = self.by_edge.get(&record.edge).map_or(&[][..], Vec::as_slice);
+            let records = self
+                .by_edge
+                .get(&record.edge)
+                .map_or(&[][..], Vec::as_slice);
             apply_records(&mut repaired, records);
             Some(repaired)
         })

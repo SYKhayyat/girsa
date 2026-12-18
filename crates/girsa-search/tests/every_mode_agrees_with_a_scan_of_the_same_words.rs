@@ -535,9 +535,9 @@ fn the_same_word_typed_twice_is_asked_for_once_in_every_mode() {
         ] {
             let chips = literal(together);
             match together {
-                Together::Anywhere => agree(&shelf, &bar, typed, &chips, |line| {
-                    says_all(line, &once)
-                }),
+                Together::Anywhere => {
+                    agree(&shelf, &bar, typed, &chips, |line| says_all(line, &once))
+                }
                 Together::Phrase => agree(&shelf, &bar, typed, &chips, |line| {
                     says_together(line, &once)
                 }),
