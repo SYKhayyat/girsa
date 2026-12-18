@@ -625,27 +625,29 @@ jobs:
       # for anyone who has not built them first — CI's own shell job included. A
       # separate asset costs one download and couples nothing.
       #
-      # **Five of them, and it was three.** Filling a shelf is five commands and
-      # this step shipped the first, third and last of them: `girsa-link-import`
-      # and `girsa-link-types` were missing from every release archive ever
-      # built. A reader who installed Girsa and followed the README got two
-      # steps in, found no binary of that name anywhere on their machine, and
-      # had no way to build the link graph — which is *the mefarshim on every
-      # daf*. The README learned that those two steps exist in `658c11b`; this
-      # step never did, and nothing compares the two lists. So the fix belongs
-      # here rather than in the page: the page was already right.
+      # **Six of them, and it was three.** Filling a shelf is six commands and
+      # this step once shipped the first, third and last of them:
+      # `girsa-link-import` and `girsa-link-types` were missing from every
+      # release archive ever built, and then `girsa-companions` was missing too
+      # (F20). A reader who installed Girsa and followed the README got part of
+      # the way in, found no binary of that name anywhere on their machine, and
+      # could not build the whole shelf. The list is now read out of this file
+      # and held to `tools/build-a-shelf.mjs` by
+      # `the_shelf_build_order_is_written_once.rs`.
       - name: The corpus tools
         shell: bash
         run: |
           cargo build --release -p girsa-corpus --bin girsa-fetch --bin girsa-import
           cargo build --release -p girsa-link --bin girsa-link-import --bin girsa-link-types
           cargo build --release -p girsa-search --bin girsa-index
+          cargo build --release -p girsa-app --bin girsa-companions
           mkdir -p tools-out
           cp target/release/girsa-fetch${{ matrix.ext }} \
              target/release/girsa-import${{ matrix.ext }} \
              target/release/girsa-link-import${{ matrix.ext }} \
              target/release/girsa-link-types${{ matrix.ext }} \
-             target/release/girsa-index${{ matrix.ext }} tools-out/
+             target/release/girsa-index${{ matrix.ext }} \
+             target/release/girsa-companions${{ matrix.ext }} tools-out/
           cp README.md tools-out/
 
       - uses: actions/upload-artifact@v4

@@ -102,13 +102,12 @@ fn a_hebrew_text_file_off_dos_is_read_as_its_letters_and_not_as_punctuation() {
 }
 
 #[test]
-fn a_file_kept_the_way_the_screen_drew_it_says_its_words_are_backwards() {
+fn a_file_kept_the_way_the_screen_drew_it_opens_in_reading_order_and_says_it_was_turned() {
     let dir = scratch("girsa-mine-visual");
     let personal = dir.join("personal");
     // `שלום עולם` as DOS kept it more often than not: in the order the
-    // letters stood on the screen, left to right. The letters are right and
-    // every word is backwards, and the work has to say so, because the words
-    // are not turned round here.
+    // letters stood on the screen, left to right. The importer turns it into
+    // reading order and the work has to say that it was turned.
     let file = write(
         &dir,
         "מסך.txt",
@@ -117,12 +116,12 @@ fn a_file_kept_the_way_the_screen_drew_it_says_its_words_are_backwards() {
 
     let added = import::mine::add(&personal, &file, None).expect("it is added");
     assert_eq!(
-        added.segments[0].text, "םלוע םולש",
-        "kept as it was written, not half turned"
+        added.segments[0].text, "שלום עולם",
+        "the visual line is turned into reading order"
     );
     let read_as = added.work.version.map(|v| v.edition).unwrap_or_default();
     assert!(
-        read_as.contains("cp862") && read_as.contains("backwards"),
+        read_as.contains("cp862") && read_as.contains("turned"),
         "the work says what a reader will see: {read_as}"
     );
 }

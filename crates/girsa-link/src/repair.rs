@@ -614,55 +614,8 @@ impl Repairs {
         // record processed, which made your repair attribute to whichever
         // kind happened to sort last after a restart. The state each record
         // sets is per-kind and idempotent; the attribution was the drift.
-        let mut records = self.about(&shipped).to_vec();
-        records.sort_by_key(|record| record.when);
-        for record in records {
-            match &record.repair {
-                Repair::Judged { verdict } => match verdict {
-                    Verdict::Confirmed => {
-                        repaired.confirmed = true;
-                        repaired.rejected = false;
-                    }
-                    Verdict::Rejected => {
-                        repaired.rejected = true;
-                        repaired.confirmed = false;
-                    }
-                },
-                Repair::Retyped { edge_type } => {
-                    let Some(edge_type) = crate::touching::type_named(edge_type) else {
-                        continue;
-                    };
-                    repaired.edge.edge_type = edge_type;
-                }
-                Repair::Reanchored { from, to } => {
-                    let (Some(from), Some(to)) = (anchor(from), anchor(to)) else {
-                        continue;
-                    };
-                    repaired.edge.from = from;
-                    repaired.edge.to = to;
-                }
-                Repair::Pinned {
-                    at,
-                    from_char,
-                    to_char,
-                    was,
-                } => {
-                    let Ok(at) = at.parse() else {
-                        continue;
-                    };
-                    repaired.pinned = Some(girsa_corpus::span::Anchored::new(
-                        at,
-                        *from_char..*to_char,
-                        was.clone(),
-                    ));
-                }
-                // A drawn edge is not an override of a shipped one.
-                Repair::Drawn { .. } => continue,
-            }
-            repaired.changed.push(record.repair.as_str());
-            repaired.who = Some(record.who.clone());
-            repaired.when = Some(record.when);
-        }
+        let records = self.about(&shipped);
+        apply_records(&mut repaired, records);
         if !repaired.changed.is_empty() {
             repaired.shipped = Some(shipped);
         }
@@ -709,6 +662,11 @@ impl Repairs {
             repaired.changed.push("drawn");
             repaired.who = Some(record.who.clone());
             repaired.when = Some(record.when);
+            // Everything else the reader said about this same pair — a pin, a
+            // verdict, a retype — is filed under the drawn edge's name too.
+            // Applying only the `Drawn` record lost the pin on reopen (F22).
+            let records = self.by_edge.get(&record.edge).map_or(&[][..], Vec::as_slice);
+            apply_records(&mut repaired, records);
             Some(repaired)
         })
     }
@@ -735,6 +693,62 @@ impl Repairs {
             .flat_map(|(_, records)| records)
             .filter(|record| !matches!(record.repair, Repair::Drawn { .. }))
             .collect()
+    }
+}
+
+/// Put every statement about one edge onto the repaired row, in time order.
+///
+/// A `Drawn` record is the edge's existence and not an override of it, so it is
+/// always skipped here; the caller has already recorded *drawn* in `changed`.
+fn apply_records(repaired: &mut Repaired, records: &[Record]) {
+    let mut records = records.to_vec();
+    records.sort_by_key(|record| record.when);
+    for record in records {
+        match &record.repair {
+            Repair::Judged { verdict } => match verdict {
+                Verdict::Confirmed => {
+                    repaired.confirmed = true;
+                    repaired.rejected = false;
+                }
+                Verdict::Rejected => {
+                    repaired.rejected = true;
+                    repaired.confirmed = false;
+                }
+            },
+            Repair::Retyped { edge_type } => {
+                let Some(edge_type) = crate::touching::type_named(edge_type) else {
+                    continue;
+                };
+                repaired.edge.edge_type = edge_type;
+            }
+            Repair::Reanchored { from, to } => {
+                let (Some(from), Some(to)) = (anchor(from), anchor(to)) else {
+                    continue;
+                };
+                repaired.edge.from = from;
+                repaired.edge.to = to;
+            }
+            Repair::Pinned {
+                at,
+                from_char,
+                to_char,
+                was,
+            } => {
+                let Ok(at) = at.parse() else {
+                    continue;
+                };
+                repaired.pinned = Some(girsa_corpus::span::Anchored::new(
+                    at,
+                    *from_char..*to_char,
+                    was.clone(),
+                ));
+            }
+            // A drawn edge is not an override of a shipped one.
+            Repair::Drawn { .. } => continue,
+        }
+        repaired.changed.push(record.repair.as_str());
+        repaired.who = Some(record.who.clone());
+        repaired.when = Some(record.when);
     }
 }
 

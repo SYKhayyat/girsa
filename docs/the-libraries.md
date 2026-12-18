@@ -106,17 +106,31 @@ one.
 
 > **The address used to be `Sivan22/otzaria-library`**, whose only release is
 > 2024-12-23 and which has not been pushed to since 2025-02-01. That mirror
-> holds 5,962 `.txt` files, one per volume, named the way Sefaria names things;
-> the maintained release holds 2,947 files, whole seforim with the volumes
-> merged, under Otzaria's own names — and the acharonim `spec.md` §2.3 names are
-> in **it**, not in the mirror. The two are not interchangeable: imported side
-> by side they merge with Sefaria at 17 works against the mirror's 5,637, which
-> is #92. `--union` builds one tree out of both, collapsing what is provably the
-> same sefer by title and by text, and writing the pairs it will not decide to
-> `near-misses.json`.
+> holds 5,962 `.txt` files, one per volume, named the way Sefaria names things,
+> with 7,041 entries in `metadata.json`; the maintained release holds 2,947
+> files, whole seforim with the volumes merged, under Otzaria's own names,
+> with 9,572 entries in `metadata.json` — and the acharonim `spec.md` §2.3 names
+> are in **it**, not in the mirror. The two are not interchangeable: imported
+> side by side they merge with Sefaria at 17 works against the mirror's 5,637,
+> which is #92. `--union` builds one tree out of both, collapsing what is
+> provably the same sefer by title and by text, and writing the pairs it will
+> not decide to `near-misses.json`.
+
+**The releases §2.3 is measured against (2026-12-18):**
+
+| release | tag | published | archive sha256 | `metadata.json` |
+|---|---|---|---|---|
+| maintained | `library-links-50092592439-1-af8a84aad326` | 2026-12-17 | `0f4e0f516d2bdec6ce2dd98bdbe326401f0f94f8f1cb010e02f956242b1d60f9` | 9,572 entries |
+| 2024 mirror | `latest` | 2024-12-23 | `2cb748c031f56ed2a04e5506d3589fb37746c3b60c39edc8d744e5f0b0aa77ce` | 7,041 entries |
+
+With OtzarLib at commit `4cfc8ff2da3f7816213c0806b854a849fc757e6a`, those two
+archives collapse from 9,040 files to 8,743 works and import as **9,324 works,
+5,639 shared with Sefaria, 3,104 Otzaria-only, 581 Sefaria-only**.
+`docs/shelf/shelf.lock.json` is the machine-readable record, and
+`spec.md` §2.3's marked counts are held to it by a test.
 
 It is the library behind the [Otzaria app](https://github.com/Otzaria/otzaria),
-and it carries roughly a thousand seforim Sefaria has no text for at all — the
+and the union shelf carries 3,104 seforim Sefaria has no text for at all — the
 acharonim layer, which is disproportionately what you actually reach for at
 11pm.
 

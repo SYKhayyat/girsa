@@ -57,7 +57,8 @@ girsa_corpus::spelled!(Match {
 /// How the words of a query relate to each other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Together {
-    /// All of them, anywhere in the segment. An **and**, never an or.
+    /// All of them, anywhere in the segment. An **and**, never an or. A word
+    /// typed more than once is asked for once (#84).
     #[default]
     Anywhere,
     /// Adjacent, in the order they were typed.
@@ -181,12 +182,20 @@ impl Query {
     }
 
     /// Exactly what will be asked of the index.
+    ///
+    /// A word typed twice is one word (#84): the box is a search box, not a
+    /// query language, so `שמע שמע` asks for `שמע` once in every mode rather
+    /// than becoming "twice" in proximity and "once" in anywhere. Repetitions
+    /// are dropped in first-seen order, which keeps phrase order the order the
+    /// reader wrote.
     #[must_use]
     pub fn plan(&self) -> Plan {
-        let words: Vec<String> = normalize(&self.text)
-            .split_whitespace()
-            .map(str::to_string)
-            .collect();
+        let mut words: Vec<String> = Vec::new();
+        for word in normalize(&self.text).split_whitespace() {
+            if !words.iter().any(|seen| seen == word) {
+                words.push(word.to_string());
+            }
+        }
         let patterns = words.iter().map(|w| self.pattern_for(w)).collect();
         let (slop, orderings) = match self.together {
             Together::Anywhere => (0, 1),
@@ -272,7 +281,7 @@ pub fn matches_under(matching: Match, typed: &str, indexed: &str) -> bool {
 /// checked against the thing that runs, not beside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {
-    /// The typed words, with their marks off. In order.
+    /// The typed words, with their marks off, in order and each distinct.
     pub words: Vec<String>,
     /// What each word becomes for the index. Equal to `words` in the plain
     /// case, which is the point.
@@ -390,6 +399,29 @@ mod tests {
         );
         // A shape that does not reorder never counts more than one.
         assert_eq!(Query::new("א ב ג").plan().orderings, 1);
+    }
+
+    #[test]
+    fn a_word_typed_twice_is_asked_for_once() {
+        // #84: one rule across every shape — `X X` is `X`, and `X X Y` is
+        // `X Y` in the order first written.
+        for together in [
+            Together::Anywhere,
+            Together::Phrase,
+            Together::Near { words: 0 },
+            Together::Near { words: 3 },
+        ] {
+            let plan = Query::new("א ב א").together(together).plan();
+            assert_eq!(plan.words, ["א", "ב"], "{together:?}");
+            assert_eq!(plan.patterns, ["א", "ב"], "{together:?}");
+        }
+        assert_eq!(
+            Query::new("א א")
+                .together(Together::Near { words: 1 })
+                .plan()
+                .orderings,
+            1
+        );
     }
 
     #[test]

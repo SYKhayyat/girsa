@@ -54,7 +54,7 @@ Everything below was verified by reading the real files, not from documentation.
 <root>/
   אוצריא/          category folders → .txt books (6,618 files, ~4.0 GB)
   links/           <BookTitle>_links.json (5,819 files, ~2.3 GB)
-  metadata.json    7,041 entries
+  metadata.json    7,041 entries in the 2024 mirror; 9,572 in the 2026 release
 ```
 
 **Text format.** UTF-8 `.txt`, **one segment per line**. Structure is inline HTML:
@@ -148,14 +148,31 @@ for nikud, gershayim and punctuation:
 
 | Shared | Otzaria-only | Sefaria-only | Union |
 |---|---|---|---|
-| 5,637 (85% of Otzaria) | **978**<!--=otzaria-only--> | 961 | ~7,576<!--=union-works--> |
+| 5,639 (60% of the union) | **3,104**<!--=otzaria-only--> | 581 | **9,324**<!--=union-works--> |
 
 The two marked cells are read back by `girsa-import`, which compares them
 against the corpus it just wrote and exits non-zero when they disagree
 (`girsa_corpus::spec`). The mark renders as nothing; the importer sees the
 claim.
 
-**The 978 are not marginal — they are disproportionately the learning material.**
+**The library these rows measure (2026-12-18).** The shelf in `docs/shelf/` is
+both Otzaria releases plus OtzarLib, collapsed by `tools/normalize-library.mjs`
+from 9,040 files to 8,743 works and imported against Sefaria's 6,220 Hebrew
+titles. The maintained release is `Otzaria/otzaria-library`, tag
+`library-links-50092592439-1-af8a84aad326`, published 2026-12-17, archive
+`otzaria_latest.zip` of 1,365,377,637 bytes, sha256
+`0f4e0f516d2bdec6ce2dd98bdbe326401f0f94f8f1cb010e02f956242b1d60f9`, whose
+`metadata.json` has 9,572 entries. The 2024 mirror is
+`Sivan22/otzaria-library`, release `latest`, published 2024-12-23, sha256
+`2cb748c031f56ed2a04e5506d3589fb37746c3b60c39edc8d744e5f0b0aa77ce`, whose
+`metadata.json` has 7,041 entries. `docs/shelf/shelf.lock.json` records both,
+the OtzarLib commit, and the output manifest's sha256; the other six §2 rows
+still measure Mishnah Berurah 18,120 segments / 701 headings, S.A. Orach
+Chayim 697 simanim / 4,171 se'ifim, and no malformed or empty ids. A row that
+cannot be reproduced from the named releases is a documentation failure, not a
+moving target.
+
+**The 3,104 are not marginal — they are disproportionately the learning material.**
 Sampling them: גליוני הש"ס · אבני נזר · קרן אורה על נדרים · חידושי הראב"ד ·
 מהר"ם שיק · שו"ת ישועות מלכו · אמת ליעקב · תורת חיים על חולין · קובץ שיטות קמאי ·
 מגיני שלמה · ראשון לציון · מגיד משנה-era acharonim throughout. This is exactly the
@@ -287,8 +304,8 @@ Browsable the way seforim are actually organized — Tanach / Shas / Halacha /
 Machshava / Chassidus / Responsa / yours — **with the arrangement editable.** The
 shipped taxonomy is a default, not a fact.
 
-- **The full union ships.** All ~7,576 works (Sefaria ∪ Otzaria-txt), ~5 GB after
-  merge. Nothing is ever missing, and "is it in there?" stops being a question you
+- **The full union ships.** All ~9,324 works (Sefaria ∪ Otzaria-txt ∪ OtzarLib),
+  ~6 GB after merge. Nothing is ever missing, and "is it in there?" stops being a question you
   have to think about. Packs remain in the model for *ordering* the download and
   for user-added material, but they are not a v1 gate.
 - First run is therefore a real download. It must be resumable, backgroundable, and
@@ -959,10 +976,14 @@ anyway because they are nearly free:
 ## 14. Non-goals
 
 - **Not a web app.** Offline desktop is the product. Network use is sanctioned in
-  exactly two places and both are a button somebody presses: a corpus update, and
-  bringing in a semantic-lane model (§9.9) — the second behind a setting that is
-  off in a fresh install. Nothing Girsa does to read, search, cite or write needs
-  the network at any point.
+  exactly three places and each is a button somebody presses: a corpus update,
+  bringing in a semantic-lane model (§9.9) — behind a setting that is off in a
+  fresh install — and asking GitHub whether a newer release exists. The release
+  check never runs on start and has no background timer. Two further sites reach
+  only this machine and ship in nothing: the browser fallback reads its own
+  bundled fixture, and a developer harness asks its own loopback browser for a
+  page list. Nothing Girsa does to read, search, cite or write needs the network
+  at any point.
 - **Not a social network.** No public sheets, no feeds, no profiles.
 - **Not a translation project.** Ship what exists.
 - **Not a paskening machine.** The semantic lane assists retrieval. It does not
@@ -1038,7 +1059,7 @@ document is worth more than another month of ingest.
 | 14 | Rust + tantivy + Tauri + TS, crates shared with Ksav (§12) |
 | 15 | **Three repos** — `girsa`, `ksav`, and a shared-crates repo. Both apps stay standalone (§12) |
 | 16 | Girsa is **MIT OR Apache-2.0**, matching Ksav — forced by crate sharing (§13) |
-| 17 | **Full union ships** — all ~7,576 works, no reduced v1 corpus (§5) |
+| 17 | **Full union ships** — all ~9,324 works, no reduced v1 corpus (§5) |
 | 18 | **Build the whole spec**, not a spike or an MVP. Milestones are a build *order*, not a scope cut (§15) |
 | 19 | The org tree (`otzaria-library`) is **not** ingested — 41 real new titles, 8,106 artifacts (§2.3a) |
 | 20 | **The semantic lane is side-loaded and opt-in.** You point it at a model; Girsa fetches none unless you turn fetching on and press the button, which is off in a fresh install — so §14 becomes *never needs the network* and T7's licence line holds either way, because nothing is vendored. What gets embedded is your choice, at any granularity, in the background, and the lane always states its own coverage (§9.9) |
@@ -1062,8 +1083,8 @@ Not blocking; each is decidable inside its milestone.
 2. **Root table scope** (M3). How many words earn a hand-written entry before the
    effort stops paying.
 
-*Resolved by measurement — see §2.3: download is ~2.2 GB; overlap is 5,637 shared,
-978 Otzaria-only, 961 Sefaria-only.*
+*Resolved by measurement — see §2.3: the union shelf is ~6.2 GB; overlap is 5,639
+shared, 3,104 Otzaria-only, 581 Sefaria-only against the releases named there.*
 
 ---
 

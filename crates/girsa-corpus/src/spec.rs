@@ -14,7 +14,7 @@
 //! So the number lives in `spec.md`, marked the way the README's are —
 //!
 //! ```text
-//! | 5,637 | **978**<!--=otzaria-only--> | 961 | ~7,576<!--=union-works--> |
+//! | 5,639 (60% of the union) | **3,104**<!--=otzaria-only--> | 581 | **9,324**<!--=union-works--> |
 //! ```
 //!
 //! — and the program that measures it reads it back rather than remembering it.
@@ -56,7 +56,7 @@ pub fn claim(name: &str) -> Option<usize> {
 /// The rule `the_numbers_in_the_readme_are_measurements` uses, and it is
 /// deliberately the same one: the number is whatever digits and commas run
 /// backwards from the marker, with `*`, `` ` `` and `_` allowed between them.
-/// So `**978**<!--=x-->` and `~7,576<!--=y-->` both read, and `**fifty**` reads
+/// So `**3,104**<!--=x-->` and `~9,324<!--=y-->` both read, and `**fifty**` reads
 /// as nothing — which is the point of marking digits rather than words.
 fn read_back(before: &str) -> Option<usize> {
     let mut digits = String::new();
@@ -91,12 +91,16 @@ mod tests {
                 "spec.md marks `{name}`, and it no longer does"
             );
         }
+        // And they are the measurement named in §2.3 and pinned by
+        // docs/shelf/shelf.lock.json (#93), not the older mirror's.
+        assert_eq!(claim("union-works"), Some(9_324));
+        assert_eq!(claim("otzaria-only"), Some(3_104));
     }
 
     #[test]
     fn a_number_is_read_through_emphasis_and_a_tilde() {
-        assert_eq!(read_back("| **978**"), Some(978));
-        assert_eq!(read_back("| ~7,576"), Some(7576));
+        assert_eq!(read_back("| **3,104**"), Some(3104));
+        assert_eq!(read_back("| ~9,324"), Some(9324));
         assert_eq!(read_back("| `1,024`"), Some(1024));
     }
 

@@ -11,8 +11,9 @@
 //          tools/build-a-shelf.mjs ...
 //
 // with `GIRSA_CANNED_RESPONSE` naming a file shaped like
-// `otzaria-release.response.json` beside this one, and `fetch` answers the one
-// request that file names with the status, the headers and the bytes it holds.
+// `otzaria-release.response.json` beside this one, and `fetch` answers each
+// request that file names with the status, the headers and the bytes it holds
+// (the release list, its provenance, and the archive itself).
 // Any other request fails the way a machine with no network fails it, and
 // says which request it was.
 //
@@ -29,23 +30,37 @@ const from = process.env.GIRSA_CANNED_RESPONSE;
 if (!from) {
   throw new Error("GIRSA_CANNED_RESPONSE names no file, so there is nothing to answer with.");
 }
-const { request, response } = JSON.parse(readFileSync(from, "utf8"));
-if (response.body.encoding !== "hex") {
-  throw new Error(`${from} holds a body in ${response.body.encoding}, and only hex is read here.`);
+const fixture = JSON.parse(readFileSync(from, "utf8"));
+const answers = fixture.answers ?? [{ request: fixture.request, response: fixture.response }];
+
+function bodyOf(response) {
+  if (response.body.encoding === "hex") {
+    return Buffer.from(response.body.lines.join(""), "hex");
+  }
+  if (response.body.encoding === "utf8") {
+    return Buffer.from(response.body.text, "utf8");
+  }
+  throw new Error(`${from} holds a body in ${response.body.encoding}, and cannot be read here.`);
 }
-const body = Buffer.from(response.body.lines.join(""), "hex");
+
+for (const answer of answers) {
+  answer.body = bodyOf(answer.response);
+}
 
 globalThis.fetch = async (url, options = {}) => {
   const method = (options.method ?? "GET").toUpperCase();
-  if (String(url) !== request.url || method !== request.method) {
+  const answer = answers.find(
+    ({ request }) => String(url) === request.url && method === request.method,
+  );
+  if (!answer) {
+    const known = answers.map(({ request }) => `${request.method} ${request.url}`).join(", ");
     throw new TypeError(
-      `fetch failed: ${method} ${url} was asked for, and ${from} holds the answer to ` +
-        `${request.method} ${request.url} and to nothing else`,
+      `fetch failed: ${method} ${url} was asked for, and ${from} holds only ${known}`,
     );
   }
-  return new Response(body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: response.headers,
+  return new Response(answer.body, {
+    status: answer.response.status,
+    statusText: answer.response.statusText,
+    headers: answer.response.headers,
   });
 };

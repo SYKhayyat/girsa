@@ -125,40 +125,13 @@ fn main() -> std::process::ExitCode {
     let mut resolver = Resolver::new(&lexicon);
     let mut writer = store::Writer::default();
 
-    // Which of a `commentary` row's two ends is the commentary. Read off the
-    // work index, because the row itself does not say and Sefaria writes it
-    // both ways round — see `girsa_link::orient`.
-    let bases = girsa_link::orient::Bases::of(&works);
-    let mut oriented = girsa_link::orient::Orienting::new(&bases);
-    eprintln!("  {} works declare a base text", bases.declaring());
-
-    let sefaria = import_sefaria(
-        &corpus_root,
-        &mut resolver,
-        &index,
-        &mut writer,
-        &mut oriented,
-    );
-    let otzaria = import_otzaria(
-        &corpus_root,
-        &links_dirs,
-        &works,
-        &mut resolver,
-        &index,
-        &mut writer,
-        &mut oriented,
-    );
-    eprintln!("  {}", oriented.tally().said());
-
-    if let Err(e) = writer.flush(&corpus_root) {
-        eprintln!("could not write the last of the edges: {e}");
-        return std::process::ExitCode::FAILURE;
-    }
-
-    // The shards are new; every cache derived from what they used to say is
-    // now a lie with a fingerprint that does not know it. Take them down here,
-    // at the boundary, so a reader who skips `girsa-link-types` is told the
-    // incoming half is unknown rather than handed last year's graph.
+    // The shards are about to be rewritten; every cache derived from what they
+    // used to say is now a lie with a fingerprint that does not know it. Take
+    // them down *before* the first shard is touched, so even an import that
+    // stops after its first flush leaves the incoming half unknown rather than
+    // a built marker over last year's graph. A reader who skips
+    // `girsa-link-types` is then told the incoming half is unknown, which every
+    // reader of these caches already knows how to say.
     match girsa_link::invalidate_derived(&corpus_root) {
         Ok(gone) => {
             if gone.inbound + gone.landings + gone.masks > 0 || gone.marker || gone.companions {
@@ -188,6 +161,36 @@ fn main() -> std::process::ExitCode {
             );
             return std::process::ExitCode::FAILURE;
         }
+    }
+
+    // Which of a `commentary` row's two ends is the commentary. Read off the
+    // work index, because the row itself does not say and Sefaria writes it
+    // both ways round — see `girsa_link::orient`.
+    let bases = girsa_link::orient::Bases::of(&works);
+    let mut oriented = girsa_link::orient::Orienting::new(&bases);
+    eprintln!("  {} works declare a base text", bases.declaring());
+
+    let sefaria = import_sefaria(
+        &corpus_root,
+        &mut resolver,
+        &index,
+        &mut writer,
+        &mut oriented,
+    );
+    let otzaria = import_otzaria(
+        &corpus_root,
+        &links_dirs,
+        &works,
+        &mut resolver,
+        &index,
+        &mut writer,
+        &mut oriented,
+    );
+    eprintln!("  {}", oriented.tally().said());
+
+    if let Err(e) = writer.flush(&corpus_root) {
+        eprintln!("could not write the last of the edges: {e}");
+        return std::process::ExitCode::FAILURE;
     }
 
     let unsettled = match write_unsettled(&corpus_root, &resolver) {

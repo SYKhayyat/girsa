@@ -1,37 +1,76 @@
 {
   "about": [
-    "What GitHub answered for the Otzaria release archive, cut down to a size a repository can carry.",
-    "Recorded on 2026-12-01 with a HEAD request that followed one redirect (302, then 200): the status,",
-    "and the accept-ranges, content-disposition and content-type headers, are the server's own.",
+    "What GitHub answered for the Otzaria release, cut down to a size a repository can carry.",
+    "Recorded on 2026-12-17: the maintained release list, its otzaria_release_provenance.json, and the",
+    "archive response shape from a HEAD request that followed one redirect (302, then 200).",
     "Put in by hand: the body, which is the two-sefer archive the test builds as the_older_archive()",
-    "in place of the 1,277,121,920 bytes the release holds, and the content-length, which is that",
-    "body's. Left out: the redirect itself, and the etag and last-modified of the real archive.",
-    "The body is hex, in lines; the lines are joined in order."
+    "in place of the 1,277,121,920 bytes the release holds, the release JSON cut down to that shape,",
+    "the provenance whose sha256/size are of that hand-made body, and the content-length, which is",
+    "that body's. Left out: the redirect itself, and the etag and last-modified of the real archive.",
+    "The body is hex, in lines; the lines are joined in order. The API and provenance answers are utf8."
   ],
-  "request": {
-    "method": "GET",
-    "url": "https://github.com/Sivan22/otzaria-library/releases/download/latest/otzaria_latest.zip"
-  },
-  "response": {
-    "status": 200,
-    "statusText": "OK",
-    "headers": {
-      "accept-ranges": "bytes",
-      "content-disposition": "attachment; filename=otzaria_latest.zip",
-      "content-type": "application/octet-stream",
-      "content-length": "318"
+  "answers": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/Otzaria/otzaria-library/releases?per_page=20"
+      },
+      "response": {
+        "status": 200,
+        "statusText": "OK",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "encoding": "utf8",
+          "text": "[{\"tag_name\": \"library-links-50092592439-1-af8a84aad326\", \"published_at\": \"2026-12-17T10:00:00Z\", \"assets\": [{\"name\": \"otzaria_latest.zip\", \"size\": 318, \"browser_download_url\": \"https://github.com/Otzaria/otzaria-library/releases/download/library-links-50092592439-1-af8a84aad326/otzaria_latest.zip\"}, {\"name\": \"otzaria_release_provenance.json\", \"size\": 400, \"browser_download_url\": \"https://github.com/Otzaria/otzaria-library/releases/download/library-links-50092592439-1-af8a84aad326/otzaria_release_provenance.json\"}]}]"
+        }
+      }
     },
-    "body": {
-      "encoding": "hex",
-      "lines": [
-        "504b030414000008000000002100b09dbc27090000000900000016000000d790d795d7a6d7a8d799d7902f6669727374",
-        "2e747874617320697420776173504b030414000008000000002100fc5be9ef0f0000000f00000026000000d790d795d7",
-        "a6d7a8d799d7902f6f6e6c792d696e2d7468652d6f6c6465722d6f6e652e74787474616b656e206f75742073696e6365",
-        "504b0102140014000008000000002100b09dbc270900000009000000160000000000000000000000000000000000d790",
-        "d795d7a6d7a8d799d7902f66697273742e747874504b0102140014000008000000002100fc5be9ef0f0000000f000000",
-        "26000000000000000000000000003d000000d790d795d7a6d7a8d799d7902f6f6e6c792d696e2d7468652d6f6c646572",
-        "2d6f6e652e747874504b0506000000000200020098000000900000000000"
-      ]
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://github.com/Otzaria/otzaria-library/releases/download/library-links-50092592439-1-af8a84aad326/otzaria_release_provenance.json"
+      },
+      "response": {
+        "status": 200,
+        "statusText": "OK",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "encoding": "utf8",
+          "text": "{\"schema_version\": 1, \"tag\": \"library-links-50092592439-1-af8a84aad326\", \"asset\": {\"name\": \"otzaria_latest.zip\", \"sha256\": \"e171bf70ee65e9fa05d052f86c2a63da7424a9e64567f0241c09e2bd5fcfacfc\", \"size\": 318}}"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://github.com/Otzaria/otzaria-library/releases/download/library-links-50092592439-1-af8a84aad326/otzaria_latest.zip"
+      },
+      "response": {
+        "status": 200,
+        "statusText": "OK",
+        "headers": {
+          "accept-ranges": "bytes",
+          "content-disposition": "attachment; filename=otzaria_latest.zip",
+          "content-type": "application/octet-stream",
+          "content-length": "318"
+        },
+        "body": {
+          "encoding": "hex",
+          "lines": [
+            "504b030414000008000000002100b09dbc27090000000900000016000000d790d795d7a6d7a8d799d7902f6669727374",
+            "2e747874617320697420776173504b030414000008000000002100fc5be9ef0f0000000f00000026000000d790d795d7",
+            "a6d7a8d799d7902f6f6e6c792d696e2d7468652d6f6c6465722d6f6e652e74787474616b656e206f75742073696e6365",
+            "504b0102140314000008000000002100b09dbc270900000009000000160000000000000000000000000000000000d790",
+            "d795d7a6d7a8d799d7902f66697273742e747874504b0102140314000008000000002100fc5be9ef0f0000000f000000",
+            "26000000000000000000000000003d000000d790d795d7a6d7a8d799d7902f6f6e6c792d696e2d7468652d6f6c646572",
+            "2d6f6e652e747874504b0506000000000200020098000000900000000000"
+          ]
+        }
+      }
     }
-  }
+  ]
 }

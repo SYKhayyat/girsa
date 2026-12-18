@@ -62,7 +62,7 @@ runs.
 | girsa-personal | the personal layer: append-only logs, tombstones, compaction, six stores | unit tests in the crate, including M2/M3 |
 | girsa-corpus | import, continuity, sections, taxonomy, work, redirects | **9**<!--=integration-girsa-corpus--> integration files, including the re-import invariants |
 | girsa-search | the index, citation, facets, the widening ladder, proximity, the concordance | **23**<!--=integration-girsa-search--> integration files |
-| girsa-link | the link graph, inbound caches, repair | **5**<!--=integration-girsa-link--> integration files |
+| girsa-link | the link graph, inbound caches, repair | **6**<!--=integration-girsa-link--> integration files |
 | girsa-fix | corrections and their application | unit tests and **3**<!--=integration-girsa-fix--> integration files |
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
 | girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |

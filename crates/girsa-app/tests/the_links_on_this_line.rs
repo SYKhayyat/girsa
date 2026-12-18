@@ -211,6 +211,87 @@ fn a_link_you_draw_shows_up_beside_the_shipped_ones() {
 }
 
 #[test]
+fn a_pin_on_a_link_the_reader_drew_survives_reopening_the_shelf() {
+    // F22. Draw a link, pin it on words of the line, open the shelf again. The
+    // row's span is those words, and `touching_words` asked about other words
+    // drops it.
+    let root = corpus();
+    let personal = scratch("drawn-pin");
+    let mut shelf = Shelf::open(root, &personal).expect("the shelf opens");
+    let at = first_mishnah(&shelf);
+    let sefer = shelf.read(MISHNAH).expect("the sefer opens");
+    let segment = sefer
+        .segments
+        .iter()
+        .find(|s| s.id == at)
+        .expect("the line is there");
+    let base = segment.text.clone();
+    let letters: Vec<char> = base.chars().collect();
+    assert!(letters.len() > 6, "the line has words to pin and others to miss");
+    let pinned: String = letters[..2].iter().collect();
+    let elsewhere = shelf
+        .read(RAMBAM)
+        .expect("the Rambam is on the shelf")
+        .segments
+        .first()
+        .map(|s| s.id.clone())
+        .expect("it has segments");
+    shelf
+        .repairs_mut()
+        .draw(
+            girsa_link::Anchor::point(at.clone()),
+            girsa_link::Anchor::point(elsewhere),
+            EdgeType::Codifies,
+            "the test",
+        )
+        .expect("draws");
+    let link = girsa_app::touching(&shelf, shelf.repairs(), &standing(&shelf, &at))
+        .links
+        .into_iter()
+        .find(|link| link.repaired.mine)
+        .expect("the drawn link");
+    let name = girsa_link::repair::name_of(&link.repaired.edge);
+    let bound = girsa_corpus::span::Anchored::new(at.clone(), 0..2, pinned.clone());
+    shelf
+        .repairs_mut()
+        .pin_named(&name, &bound, "the test")
+        .expect("pins");
+    drop(shelf);
+
+    let shelf = Shelf::open(root, &personal).expect("the shelf opens again");
+    let touching = girsa_app::touching(&shelf, shelf.repairs(), &standing(&shelf, &at));
+    let mut mine = touching
+        .links
+        .into_iter()
+        .find(|link| link.repaired.mine)
+        .expect("the drawn link is still there");
+    let sefer = shelf.read(MISHNAH).expect("the sefer opens");
+    let segment = sefer
+        .segments
+        .iter()
+        .find(|s| s.id == at)
+        .expect("the line is there");
+    girsa_app::links::place(
+        &mut mine,
+        &standing(&shelf, &at),
+        &base,
+        sefer.as_printed(&at),
+        &segment.anchors,
+        None,
+        Pointing::Full,
+    );
+    let span = mine.span.expect("the pin came back with the link");
+    let came_back: String = base.chars().skip(span.start).take(span.len()).collect();
+    assert_eq!(came_back, pinned);
+    assert!(
+        !girsa_app::links::touching_words(vec![mine], 3..5)
+            .iter()
+            .any(|link| link.repaired.mine),
+        "asking about other words drops the pinned drawn link"
+    );
+}
+
+#[test]
 fn rashi_says_which_words_he_is_on_and_they_are_found_in_the_gemara() {
     // W24 on the real corpus. Sefaria marks the dibur hamatchil in the text —
     // 43,890 of them in Berakhot alone — so *which words a link is about* is

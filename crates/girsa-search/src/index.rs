@@ -40,7 +40,10 @@ use girsa_corpus::CacheProvenance;
 use girsa_link::EdgeType;
 use girsa_scan::reading::Reader;
 use serde::{Deserialize, Serialize};
-use tantivy::collector::{Collector, Count, SegmentCollector, TopDocs};
+use tantivy::collector::sort_key::{Comparator, SortBySimilarityScore};
+use tantivy::collector::{
+    Collector, Count, SegmentCollector, SegmentSortKeyComputer, SortKeyComputer, TopDocs,
+};
 use tantivy::columnar::StrColumn;
 use tantivy::query::{
     BooleanQuery, Occur, PhraseQuery, Query, RegexPhraseQuery, RegexQuery, TermQuery,
@@ -111,7 +114,11 @@ pub fn looks_like_an_index(dir: &Path) -> bool {
 /// anticipated: an index built at 2 is not *wrong*, it is **incomplete** — it
 /// has every scan in the library as a row of blank pages — and reading it as
 /// though it were complete is the silent gap §9.7 forbids. So it is refused.
-pub const SCHEMA_VERSION: u32 = 3;
+///
+/// **4** — #86 made `id` a fast field, so tie-breaking equal scores can be done
+/// inside the collector by `SegmentId` rather than only inside one page after
+/// the collector had already chosen which rows went on which page.
+pub const SCHEMA_VERSION: u32 = 4;
 
 /// How many hits the index's own probes return.
 ///
@@ -532,6 +539,98 @@ fn orderings<T: Clone>(patterns: &[T]) -> Vec<Vec<T>> {
     out
 }
 
+/// The order every answer is in: score first, then permanent name.
+///
+/// `#86`: tantivy's ordinary score collector breaks a tie by `DocAddress`,
+/// which follows merge history and the page limit — so two equal-scored rows
+/// could swap places when the caller changed page size, and a reader scrolling
+/// a page at a time saw one row twice and missed another. This key is what
+/// makes the whole result a total order: `SegmentId::cmp` is already
+/// work-then-ordinal, reading order, so equal scores break the way a citation
+/// does.
+///
+/// The string column gives the fast sort key lazily: a document whose score is
+/// below the current top-K threshold is never asked for its id.
+#[derive(Debug, Clone)]
+struct ByScoreThenId;
+
+impl ByScoreThenId {
+    fn new() -> Self {
+        Self
+    }
+}
+
+impl SortKeyComputer for ByScoreThenId {
+    type SortKey = (Score, String);
+    type Child = ByScoreThenIdSegment;
+    type Comparator = ByScoreThenIdComparison;
+
+    fn requires_scoring(&self) -> bool {
+        true
+    }
+
+    fn segment_sort_key_computer(
+        &self,
+        segment_reader: &SegmentReader,
+    ) -> tantivy::Result<Self::Child> {
+        let ids = segment_reader.fast_fields().str(Fields::ID)?;
+        Ok(ByScoreThenIdSegment { ids })
+    }
+}
+
+#[derive(Debug, Clone)]
+struct ByScoreThenIdSegment {
+    ids: Option<StrColumn>,
+}
+
+impl SegmentSortKeyComputer for ByScoreThenIdSegment {
+    type SortKey = (Score, String);
+    type SegmentSortKey = (Score, String);
+    type SegmentComparator = ByScoreThenIdComparison;
+
+    fn segment_sort_key(&mut self, doc: DocId, score: Score) -> Self::SegmentSortKey {
+        let mut id = String::new();
+        if let Some(column) = &self.ids {
+            if let Some(ord) = column.term_ords(doc).next() {
+                let _ = column.ord_to_str(ord, &mut id);
+            }
+        }
+        (score, id)
+    }
+
+    fn convert_segment_sort_key(&self, sort_key: Self::SegmentSortKey) -> Self::SortKey {
+        sort_key
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct ByScoreThenIdComparison;
+
+impl Comparator<(Score, String)> for ByScoreThenIdComparison {
+    fn compare(&self, lhs: &(Score, String), rhs: &(Score, String)) -> std::cmp::Ordering {
+        // TopDocs puts the greatest key first. Score descending, and among
+        // equal scores the smaller `SegmentId` first — which is `Ord`'s
+        // work-then-ordinal reading order. The id comparison is therefore
+        // reversed here so that a smaller id is the greater sort key.
+        lhs.0
+            .total_cmp(&rhs.0)
+            .then_with(|| compare_segment_id_text(&rhs.1, &lhs.1))
+    }
+}
+
+/// The same order as `SegmentId::cmp`, from its written form.
+///
+/// Comparing the id strings lexically would put `#10` before `#9`; parsing
+/// back to `SegmentId` is the one implementation of the order the rest of the
+/// tree uses. An unparseable id falls back to its text, so a damaged document
+/// still has a deterministic place.
+fn compare_segment_id_text(lhs: &str, rhs: &str) -> std::cmp::Ordering {
+    match (lhs.parse::<SegmentId>(), rhs.parse::<SegmentId>()) {
+        (Ok(lhs), Ok(rhs)) => lhs.cmp(&rhs),
+        _ => lhs.cmp(rhs),
+    }
+}
+
 /// How many combinations of alternatives these positions have between them.
 ///
 /// Computed before any of them is built, so a query too wide to ask exactly is
@@ -620,7 +719,7 @@ impl Fields {
                     .set_index_option(IndexRecordOption::WithFreqsAndPositions),
             )
             .set_stored();
-        builder.add_text_field(Self::ID, STRING | STORED);
+        builder.add_text_field(Self::ID, STRING | STORED | FAST);
         builder.add_text_field(Self::WORK, STRING | STORED | FAST);
         builder.add_text_field(Self::KIND, STRING | STORED | FAST);
         // Indexed *and* fast, because a facet is two things at once: a count
@@ -1827,38 +1926,21 @@ impl SearchIndex {
                 &(
                     TopDocs::with_limit(paging.size.max(1))
                         .and_offset(paging.from)
-                        .order_by_score(),
+                        .order_by((
+                            SortBySimilarityScore,
+                            ByScoreThenId::new(),
+                        )),
                     Count,
                 ),
             )
             .map_err(IndexError::from_tantivy)?;
         let mut hits = Vec::with_capacity(found.len());
-        for (score, address) in found {
+        for ((score, _id), address) in found {
             let doc: TantivyDocument = searcher.doc(address)?;
             if let Some(hit) = self.hit(&doc, score) {
                 hits.push(hit);
             }
         }
-        // Score first, then the permanent name. What this buys is honest and
-        // smaller than it looks, so it is said exactly: **within one page**, a
-        // tie is ordered by the permanent name rather than by which thread
-        // indexed what. It cannot promise more. Which hits land on which page
-        // was decided before this line ran — tantivy's top-K heap keeps the
-        // best `from + size` documents and breaks score ties by `DocAddress`,
-        // which follows the index's merge history — so a tie group spanning a
-        // page boundary is split by `DocAddress`, not by name, and each half
-        // sorts among itself. Rebuilding the index can move a tied hit from
-        // page 3 to page 4 while its equal-scored twin stays put.
-        //
-        // A global promise needs a total order inside the collector, which
-        // means collecting every hit of every query to sort what paging exists
-        // to avoid collecting. Within-page determinism is the part of that
-        // contract that is free, and it is the part claimed here.
-        hits.sort_by(|a, b| {
-            b.score
-                .total_cmp(&a.score)
-                .then_with(|| a.id.to_string().cmp(&b.id.to_string()))
-        });
         Ok((hits, total))
     }
 

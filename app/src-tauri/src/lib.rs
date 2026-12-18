@@ -51,7 +51,6 @@ pub(crate) use state::{
     buffer_said, hold, hold_marks, lane_said, make_searchable, personal_of, searchable, State,
 };
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -67,7 +66,7 @@ pub(crate) type Shared = Mutex<State>;
 #[cfg(test)]
 mod adapter_tests;
 
-use commands::search::{open_corpus, Opened};
+use commands::search::open_corpus;
 use commands::shelf::{
     add_mine, companions, recent, search, shelf_make, shelf_pin, shelf_put_shelf, shelf_put_work,
     shelf_rename, shelf_reset, shelf_tree, shelf_works, titles,

@@ -235,14 +235,21 @@ fn holds(
         .all(|(word, wanted)| have.get(word).copied().unwrap_or(0) >= *wanted)
 }
 
-/// Every word, anywhere in the segment. An **and**, never an or.
+/// Every distinct word, anywhere in the segment. An **and**, never an or. A
+/// word typed twice is one word (#84), so the scan counts each once too.
 fn says_all(line: &str, words: &[&str]) -> bool {
     let terms = terms(line);
     let mut have = std::collections::BTreeMap::new();
     for term in terms {
         *have.entry(term).or_insert(0) += 1;
     }
-    holds(&counted(words), &have)
+    let mut unique: Vec<&str> = Vec::new();
+    for word in words {
+        if !unique.contains(word) {
+            unique.push(word);
+        }
+    }
+    holds(&counted(&unique), &have)
 }
 
 /// Adjacent, in the order they were typed.
@@ -389,18 +396,11 @@ fn agree(shelf: &Shelf, bar: &Bar, typed: &str, chips: &Chips, scan: impl Fn(&st
     }
 }
 
-/// Query words, all different — and why that is a decision and not a dodge.
+/// Query words, all different, for the generated population.
 ///
-/// A query that asks for the same word twice is answered three different ways
-/// by the engine today: `X X` anywhere lands on every segment that says `X`
-/// once, `X X` within zero lands only on the two words adjacent, and `X X Y`
-/// within one ignores the duplicate again. Three rules for one query is a
-/// question for the product rather than a fence ([#84][]) — measured here, not
-/// asserted — so the generated population asks for distinct words and the
-/// oracle counts occurrences, which is the stricter reading of the chip and
-/// agrees with the engine everywhere a query is not degenerate.
-///
-/// [#84]: https://github.com/SYKhayyat/girsa/issues/84
+/// The duplicate case is asserted on its own below: #84 settled that a word
+/// typed twice is one word in every mode, and the scan deduplicates through
+/// [`says_all`] and the shared `unique` helper there.
 fn distinct<'a>(rng: &mut Rng, count: usize) -> Vec<&'a str> {
     let mut out: Vec<&'a str> = Vec::with_capacity(count);
     while out.len() < count {
@@ -508,6 +508,59 @@ fn near_is_the_gap_the_chip_names_and_the_scan_measures_the_same_gap() {
     }
 }
 
+/// The words as the product asks them after #84: repeated words once, in the
+/// order first typed.
+fn unique<'a>(words: &[&'a str]) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    for word in words {
+        if !out.contains(word) {
+            out.push(*word);
+        }
+    }
+    out
+}
+
+#[test]
+fn the_same_word_typed_twice_is_asked_for_once_in_every_mode() {
+    let shelf = Shelf::new("girsa-parity-repeats");
+    let bar = shelf.bar();
+    for typed in ["שמע שמע", "קרא שמע קרא", "אבר גדל ספר אבר"] {
+        let words: Vec<&str> = typed.split_whitespace().collect();
+        let once = unique(&words);
+        for together in [
+            Together::Anywhere,
+            Together::Phrase,
+            Together::Near { words: 0 },
+            Together::Near { words: 1 },
+        ] {
+            let chips = literal(together);
+            match together {
+                Together::Anywhere => agree(&shelf, &bar, typed, &chips, |line| {
+                    says_all(line, &once)
+                }),
+                Together::Phrase => agree(&shelf, &bar, typed, &chips, |line| {
+                    says_together(line, &once)
+                }),
+                Together::Near { words: gap } => {
+                    let once = once.clone();
+                    agree(&shelf, &bar, typed, &chips, move |line| {
+                        says_within(line, &once, gap)
+                    });
+                }
+            }
+        }
+    }
+    // Regex mode follows the same rule, even under the phrase chip.
+    let regex = Chips {
+        mode: Mode::Regex,
+        together: Together::Phrase,
+        ..Chips::default()
+    };
+    agree(&shelf, &bar, "קרא קרא", &regex, |line| {
+        says_matching(line, Pattern::Exact("קרא"))
+    });
+}
+
 #[test]
 fn a_pattern_reaches_the_whole_terms_it_matches_and_no_term_it_does_not() {
     let shelf = Shelf::new("girsa-parity-regex");
@@ -546,18 +599,13 @@ fn a_pattern_reaches_the_whole_terms_it_matches_and_no_term_it_does_not() {
 ///    in the list and are invisible in a count, which is why `total` cannot be
 ///    the fence for them.
 /// 3. **No seam** — the pages of a size `k` answer, concatenated, are the rows of
-///    the whole answer with the same scores in the same order, *for the scores*.
-///    The row *identities* are checked as a multiset rather than a sequence here
-///    and as a sequence in the test below, because the sequence does not hold
-///    today: [#86] — two rows with the same score swap places depending on the
-///    page size, so this fence holds the part that is true and the next one
-///    states the part that is not.
+///    the whole answer in the same order: same scores and same permanent names.
+///    #86 made that true globally rather than only inside one page; ties now
+///    break by `SegmentId::Ord` inside the collector.
 ///
 /// The population is every query shape that returns rows — one word, two words
 /// and three — against every page size down to one row, so every boundary the
 /// window can land on is visited.
-///
-/// [#86]: https://github.com/SYKhayyat/girsa/issues/86
 #[test]
 fn the_rows_come_back_ranked_and_no_page_repeats_or_drops_one() {
     let shelf = Shelf::new("girsa-parity-pages");
@@ -601,16 +649,13 @@ fn the_rows_come_back_ranked_and_no_page_repeats_or_drops_one() {
                 paged.len(),
                 whole.len()
             );
-            let mut theirs = paged
+            let theirs = paged
                 .iter()
                 .map(|hit| hit.id.to_string())
                 .collect::<Vec<_>>();
-            let mut ours = whole.clone();
-            theirs.sort();
-            ours.sort();
             assert_eq!(
-                theirs, ours,
-                "`{typed}` at {size} a page: the pages are not the whole answer"
+                theirs, whole,
+                "`{typed}` at {size} a page: the pages are not the whole answer in order"
             );
             let paged_scores: Vec<f32> = paged.iter().map(|hit| hit.score).collect();
             let whole_scores: Vec<f32> = all.hits.iter().map(|hit| hit.score).collect();
@@ -648,56 +693,4 @@ fn pages(
         );
     }
     paged
-}
-
-/// **A page boundary between two rows of the same score is not stable.**
-///
-/// This test asserts a defect rather than a promise, the way
-/// `an_upstream_split_leaves_the_tail_of_a_seif_out_of_the_anchors_reach` does:
-/// it passes for as long as [#86] is open and **fails the moment it is fixed**,
-/// which is the signal to delete this test and tighten the identity check in
-/// `the_rows_come_back_ranked_and_no_page_repeats_or_drops_one` from a multiset
-/// to a sequence.
-///
-/// Measured: the whole answer (`Paging::first()`) and the same answer taken one
-/// row at a time disagree at the first place two rows share a score, and the two
-/// rows that swap have **equal** scores — so this is not a re-ranking, it is an
-/// order the engine does not have. A reader scrolling a page at a time therefore
-/// sees one row twice and misses another.
-///
-/// [#86]: https://github.com/SYKhayyat/girsa/issues/86
-#[test]
-fn a_page_boundary_between_two_rows_of_the_same_score_is_not_stable() {
-    let shelf = Shelf::new("girsa-parity-ties");
-    let bar = shelf.bar();
-    let chips = literal(Together::Anywhere);
-
-    let mut seen_a_tie_move = false;
-    for typed in ["קרא", "קרא שמע", "אבר גדל ספר", "תמך"] {
-        let all = ask(&bar, typed, &chips);
-        for size in [1, 2, 3] {
-            let paged = pages(&bar, typed, &chips, size, all.total);
-            for (at, (whole, one)) in all.hits.iter().zip(&paged).enumerate() {
-                if whole.id == one.id {
-                    continue;
-                }
-                assert_eq!(
-                    whole.score, one.score,
-                    "`{typed}` at {size} a page: row {at} is {} ({}) in the whole answer and {} ({}) in the pages — \
-                     a row moved across another row of a different score, which is a re-ranking and not a tie",
-                    whole.score,
-                    whole.text,
-                    one.score,
-                    one.text
-                );
-                seen_a_tie_move = true;
-            }
-        }
-    }
-    assert!(
-        seen_a_tie_move,
-        "no two rows of equal score changed places at any page size — the engine breaks ties now, \
-         so delete this test and make the page identity check in \
-         `the_rows_come_back_ranked_and_no_page_repeats_or_drops_one` an equality of sequences"
-    );
 }

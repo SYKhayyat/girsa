@@ -574,3 +574,67 @@ fn a_walk_inside_one_sefer_is_that_sefer_and_all_of_it() {
     }
     assert_eq!(walked, in_shemot);
 }
+
+
+/// #86: equal scores break by `SegmentId::Ord` — work, then the ordinal as a
+/// number — and not by the document address or the written id's lexical text
+/// (which would put `#10` before `#9`). The documents are inserted in reverse
+/// and interleaved order, so neither insertion order nor segment order can
+/// accidentally be the expected answer.
+#[test]
+fn equal_scores_break_by_the_segment_id_as_a_number_and_not_as_text() {
+    let index = SearchIndex::in_memory().expect("an index in memory");
+    let mut writer = index.writer().expect("a writer");
+    let plans = [
+        ("b", 2_u32),
+        ("a", 10),
+        ("b", 9),
+        ("a", 2),
+        ("a", 9),
+        ("b", 1),
+        ("a", 1),
+        ("b", 10),
+    ];
+    for (slug, n) in plans {
+        let id = SegmentId::new(
+            slug,
+            vec![n.to_string()],
+            Ordinal::root(n),
+        );
+        writer
+            .add(
+                &Segment {
+                    id,
+                    kind: SegmentKind::Text,
+                    text: "כארי".to_string(),
+                    anchors: Vec::new(),
+                },
+                &[],
+            )
+            .expect("adding a segment");
+    }
+    writer.commit().expect("committing");
+    index.reload().expect("reloading");
+
+    let hits = index.words("כארי").expect("a lookup");
+    assert_eq!(hits.len(), plans.len());
+    let first = hits[0].score;
+    for hit in &hits {
+        assert_eq!(hit.score, first, "the documents are meant to tie: {hit:?}");
+    }
+    let got: Vec<String> = hits.iter().map(|hit| hit.id.to_string()).collect();
+    assert_eq!(
+        got,
+        [
+            "girsa:a/1#1",
+            "girsa:a/2#2",
+            "girsa:a/9#9",
+            "girsa:a/10#10",
+            "girsa:b/1#1",
+            "girsa:b/2#2",
+            "girsa:b/9#9",
+            "girsa:b/10#10",
+        ],
+        "ties are in reading order, numeric ordinal and work first"
+    );
+}

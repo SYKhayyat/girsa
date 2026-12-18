@@ -177,11 +177,15 @@ impl Query {
     /// [`RegexError`], every arm of which is a pattern that would have matched
     /// nothing for a reason the reader could not have seen.
     pub fn parse(text: &str, together: Together) -> Result<Self, RegexError> {
-        let patterns: Vec<String> = text
-            .split_whitespace()
-            .map(str::to_string)
-            .filter(|p| !p.is_empty())
-            .collect();
+        // #84: a word typed twice is one word, in this mode as in the literal
+        // one. A repeated pattern is dropped in first-seen order before the
+        // size bound is counted, because it asks the index the same pass once.
+        let mut patterns: Vec<String> = Vec::new();
+        for pattern in text.split_whitespace().filter(|p| !p.is_empty()) {
+            if !patterns.iter().any(|seen| seen == pattern) {
+                patterns.push(pattern.to_string());
+            }
+        }
         if patterns.is_empty() {
             return Err(RegexError::Empty);
         }
@@ -267,6 +271,12 @@ impl Query {
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
+
+    #[test]
+    fn a_pattern_typed_twice_is_asked_for_once() {
+        let query = Query::parse("ק.*ש ק.*ש", Together::Phrase).expect("a pattern");
+        assert_eq!(query.patterns(), ["ק.*ש"]);
+    }
 
     #[test]
     fn a_pattern_is_taken_exactly_as_typed() {

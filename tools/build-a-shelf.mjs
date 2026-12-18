@@ -107,11 +107,12 @@ import { fileURLToPath } from "node:url";
  * went on growing — the acharonim in `spec.md` §2.3 are in the second and were
  * in neither, so the constant is now a default and not a fact (#90).
  *
- * Which library a shelf should be built from is **not settled**: importing the
- * 2026 release alone merges with Sefaria at 17 works against the mirror's
- * 5,637, because volumes are merged and the titles are Otzaria's own (#92).
- * Until that is ruled on, the repository is a flag with the maintained one as
- * its default, so a run says which library it used and can be told otherwise.
+ * A shelf is built from **both** releases plus OtzarLib, collapsed by
+ * `tools/normalize-library.mjs` once they are on disk (`--union`): importing
+ * the 2026 release alone merges with Sefaria at 17 works against the mirror's
+ * 5,637 because volumes are merged and the titles are Otzaria's own (#92).
+ * The repository is a flag with the maintained one as its default, so a run
+ * says which library it used and can be told otherwise.
  */
 const OTZARIA_REPO = "Otzaria/otzaria-library";
 const OTZARLIB_GIT = "https://github.com/gwngdwl/seforim.git";
@@ -135,23 +136,61 @@ async function libraryAsset(repo) {
     );
   }
   for (const release of await response.json()) {
-    const asset = (release.assets ?? []).find((one) => one.name === "otzaria_latest.zip");
-    if (asset) {
-      console.log(
-        `   newest in ${repo}: ${release.tag_name} (${release.published_at.slice(0, 10)}), ` +
-          `${(asset.size / 1048576).toFixed(0)} MB`,
-      );
-      return asset.browser_download_url;
-    }
+    const assets = release.assets ?? [];
+    const asset = assets.find((one) => one.name === "otzaria_latest.zip");
+    if (!asset) continue;
+    // The release also publishes the provenance of the archive: its sha256 and
+    // size. Downloading it is one small request and turns "the server sent this
+    // many bytes" into "these are the bytes the release says it published".
+    const provenance = assets.find((one) => one.name === "otzaria_release_provenance.json");
+    console.log(
+      `   newest in ${repo}: ${release.tag_name} (${release.published_at.slice(0, 10)}), ` +
+        `${(asset.size / 1048576).toFixed(0)} MB`,
+    );
+    return {
+      url: asset.browser_download_url,
+      provenanceUrl: provenance?.browser_download_url ?? null,
+      tag: release.tag_name,
+    };
   }
   throw new Error(`${repo}: no release there carries otzaria_latest.zip`);
+}
+
+/**
+ * The sha256 and size a release says its archive has.
+ *
+ * `otzaria_release_provenance.json` sits beside `otzaria_latest.zip` in the
+ * maintained repository's release. Without it a download could only be held
+ * to its `content-length`, which is a length, not a proof of the bytes.
+ */
+async function archiveProvenance(url) {
+  const response = await fetch(url, { headers: { accept: "application/json" } });
+  if (!response.ok) throw new Error(`${url} — ${response.status} ${response.statusText}`);
+  const document = await response.json();
+  const asset = document.asset;
+  if (
+    !asset ||
+    typeof asset.sha256 !== "string" ||
+    !/^[0-9a-f]{64}$/.test(asset.sha256) ||
+    !Number.isSafeInteger(asset.size) ||
+    asset.size <= 0
+  ) {
+    throw new Error(`${url} has no asset sha256 and size to hold the archive to`);
+  }
+  console.log(`   release provenance: sha256 ${asset.sha256}, ${asset.size} bytes`);
+  return { sha256: asset.sha256, size: asset.size, tag: document.tag };
 }
 
 /** Where the archive comes from: given, or resolved through the API. */
 async function libraryZip() {
   const given = value("--otzaria-url");
-  if (given) return given;
-  return libraryAsset(value("--otzaria-repo") ?? OTZARIA_REPO);
+  if (given) return { url: given, expected: null };
+  const chosen = await libraryAsset(value("--otzaria-repo") ?? OTZARIA_REPO);
+  const expected = chosen.provenanceUrl ? await archiveProvenance(chosen.provenanceUrl) : null;
+  if (!expected) {
+    console.log("   no otzaria_release_provenance.json in this release; recording what arrives");
+  }
+  return { url: chosen.url, expected, tag: chosen.tag };
 }
 
 /**
@@ -193,7 +232,13 @@ const words = argv.filter(
 );
 const dryRun = has("--dry-run");
 
-if (words.length !== 1 || has("--help") || has("-h")) {
+// Imported by a test, this file is a library of its functions and not a run.
+const isMain =
+  typeof process.argv[1] === "string" &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invoked = isMain ? words : words.slice(0, 1).length ? words : ["."];
+
+if (isMain && (words.length !== 1 || has("--help") || has("-h"))) {
   console.log(`usage: node tools/build-a-shelf.mjs <corpus> [options]
 
   <corpus>              where the shelf is written. 15 GB when it is done.
@@ -223,7 +268,7 @@ if (words.length !== 1 || has("--help") || has("-h")) {
   process.exit(words.length === 1 ? 0 : 2);
 }
 
-const corpus = resolve(words[0]);
+const corpus = resolve(invoked[0]);
 const index = resolve(value("--index") ?? "index");
 // Downloaded libraries land here rather than in whatever directory this was
 // run from. A fresh clone is run from the repository root, and 1 GB of
@@ -322,12 +367,28 @@ function unzip(archive, into) {
   let candidates = [tar, zip, rar, winzip];
   if (named.endsWith(".rar")) candidates = [rar, unrar, sevenZip];
   else if (named.endsWith(".zip")) candidates = [zip, tar, winzip];
+  else if (/\.(tar|tar\.gz|tgz|tar\.xz|tar\.bz2|tar\.zst)$/.test(named)) {
+    candidates = [tar, sevenZip, zip, rar, winzip];
+  }
+
+  // The child's locale, so a UTF-8 name in the archive is read as a UTF-8
+  // name. bsdtar on macOS under `C`/unset locale turned `אוצריא` into `??????`
+  // and the tree looked like no library at all (#80).
+  const utf8Locale = process.platform === "darwin" ? "en_US.UTF-8" : "C.UTF-8";
+  const locale = {
+    ...process.env,
+    LANG: process.env.LANG || utf8Locale,
+    LC_ALL: process.env.LC_ALL || process.env.LANG || utf8Locale,
+  };
 
   const failures = [];
   for (const [command, args] of candidates) {
     console.log(`   ${command} ${args.join(" ")}`);
     if (dryRun) return;
-    const result = spawnSync(command, args, { stdio: ["ignore", "inherit", "pipe"] });
+    const result = spawnSync(command, args, {
+      stdio: ["ignore", "inherit", "pipe"],
+      env: locale,
+    });
     if (!result.error && result.status === 0) return;
     if (result.error) {
       failures.push(`${command}: ${result.error.code ?? result.error.message}`);
@@ -394,8 +455,10 @@ function settleLfs(clone) {
   });
   if (pulled.error || pulled.status !== 0) {
     throw new Error(
-      `this checkout keeps its books in Git LFS and git-lfs is not installed, so most of it\n` +
-        `is 133-byte pointers rather than seforim. Install git-lfs, then\n` +
+      `this checkout has ${pointers.length} Git LFS pointer file` +
+        `${pointers.length === 1 ? "" : "s"} (such as ${basename(pointers[0])}), not books, ` +
+        `and git-lfs is not installed.\n` +
+        `They are 133-byte pointers rather than seforim. Install git-lfs, then\n` +
         `  git -C ${clone} lfs pull\n` +
         `and run again. A shelf built without that holds only the loose .txt files.`,
     );
@@ -411,19 +474,26 @@ function settleLfs(clone) {
  * progress bar and never checked against what arrived, and the truncated file
  * was left in place to be "resumed" from for ever. Now the count is compared
  * when the stream ends, the write is awaited before anything is claimed, and
- * any failure takes the partial file with it. There is no published checksum
- * for these archives to check against; length is the one fact on offer, and
- * not checking it is how 1.28 GB of truncation looked like success.
+ * any failure takes the partial file with it. A release that publishes
+ * `otzaria_release_provenance.json` also says the archive's sha256, and the
+ * same hash is checked before the bytes are kept (#90); where no provenance
+ * asset exists the recorded sha256 is still what the next run is held to.
  *
  * What it answers with is what arrived — the count and the sha256 — which is
  * what the marker records and `held` measures the file against afterwards.
  */
-async function download(url, to) {
+async function download(url, to, expected = null) {
   console.log(`   GET ${url}`);
   if (dryRun) return;
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok) throw new Error(`${url} — ${response.status} ${response.statusText}`);
   const total = Number(response.headers.get("content-length") ?? 0);
+  if (expected && total > 0 && expected.size !== total) {
+    throw new Error(
+      `${url} — the server says ${total} bytes but the release provenance says ` +
+        `${expected.size}; the partial file was deleted`,
+    );
+  }
   const out = createWriteStream(to);
   const hash = createHash("sha256");
   let seen = 0;
@@ -452,13 +522,27 @@ async function download(url, to) {
           `${(total / 1048576).toFixed(0)} MB; the partial file was deleted`,
       );
     }
+    if (expected && seen !== expected.size) {
+      throw new Error(
+        `${url} — the archive is ${seen} bytes and the release provenance says ` +
+          `${expected.size}; the partial file was deleted`,
+      );
+    }
   } catch (error) {
     out.destroy();
     rmSync(to, { force: true });
     throw error;
   }
+  const sha256 = hash.digest("hex");
+  if (expected && sha256 !== expected.sha256) {
+    rmSync(to, { force: true });
+    throw new Error(
+      `${url} — sha256 ${sha256} is not the release provenance's ${expected.sha256}; ` +
+        `the file was deleted`,
+    );
+  }
   process.stdout.write("\n");
-  return { bytes: seen, sha256: hash.digest("hex") };
+  return { bytes: seen, sha256 };
 }
 
 /** What a file on disk is: how many bytes, and their sha256. */
@@ -833,13 +917,18 @@ async function main() {
         }
         const arriving = `${zip}.part`;
         const otzariaZip = await libraryZip();
-        const arrived = await download(otzariaZip, arriving);
+        const arrived = await download(otzariaZip.url, arriving, otzariaZip.expected);
         // Written only after `download` verified what it got; and never
         // during --dry-run, where there is no archive to measure. The record
         // first, then the name -- the order in which a run stopped between the
         // two leaves a record with no archive, and never the reverse.
         if (!dryRun) {
-          const record = { ...arrived, from: otzariaZip, at: new Date().toISOString() };
+          const record = {
+            ...arrived,
+            from: otzariaZip.url,
+            ...(otzariaZip.tag ? { release: otzariaZip.tag } : {}),
+            at: new Date().toISOString(),
+          };
           writeFileSync(settled, `${JSON.stringify(record)}\n`);
           renameSync(arriving, zip);
           from = arrived.sha256;
@@ -967,7 +1056,11 @@ Done. Point Girsa at it:
 Girsa looks there first, then beside the executable, then two levels up.`);
 }
 
-main().catch((error) => {
-  console.error(`\n${error.message}`);
-  process.exit(1);
-});
+export { settleLfs, unzip };
+
+if (isMain) {
+  main().catch((error) => {
+    console.error(`\n${error.message}`);
+    process.exit(1);
+  });
+}

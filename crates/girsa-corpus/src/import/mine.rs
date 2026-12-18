@@ -569,12 +569,17 @@ pub fn paragraphs(text: &str) -> Vec<RawSegment> {
 
 /// Read bytes as text, and say how.
 ///
-/// UTF-8 first, with or without a BOM, then UTF-16 if it says so, then one of
-/// the two Hebrew code pages: **windows-1255** — which is what a Hebrew `.txt`
-/// off a Windows machine is, and which as UTF-8 is not a string at all — or
-/// **cp862** where `is_dos_hebrew` says the letters are DOS's. Which one was
-/// used goes into the work's `edition`, because a reader looking at a mangled
-/// word deserves to be able to see what it was read as.
+/// UTF-8 first, with or without a BOM, then UTF-16 if it says so, then the
+/// Hebrew code pages: **cp862** where `is_dos_hebrew` says the letters are
+/// DOS's, **iso-8859-8** where its own punctuation identifies it, and otherwise
+/// **windows-1255** — what a Hebrew `.txt` off a Windows machine is, and which
+/// as UTF-8 is not a string at all. Which one was used goes into the work's
+/// `edition`, because a reader looking at a mangled word deserves to see what
+/// it was read as.
+///
+/// Text stored in visual order — the order a screen drew it, which ISO-8859-8
+/// uses by definition and which DOS files often do — is turned round into
+/// reading order. The edition says that it was turned.
 #[must_use]
 pub fn decode(bytes: &[u8]) -> (String, &'static str) {
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
@@ -599,22 +604,49 @@ pub fn decode(bytes: &[u8]) -> (String, &'static str) {
             .collect();
         return (String::from_utf16_lossy(&wide), "utf-16");
     }
-    if is_dos_hebrew(bytes) {
-        let text = from_862(bytes);
-        let how = if is_drawn(&text) {
-            "cp862, in the order the screen drew it, so every word is backwards"
-        } else {
-            "cp862"
-        };
-        return (text, how);
-    }
-    let text = from_1255(bytes);
-    let how = if is_drawn(&text) {
-        "windows-1255, in the order the screen drew it, so every word is backwards"
+    let (text, encoding, turned_label) = if is_dos_hebrew(bytes) {
+        (
+            from_862(bytes),
+            "cp862",
+            "cp862, turned from the order the screen drew it into reading order",
+        )
+    } else if is_iso_8859_8(bytes) {
+        (
+            from_8859_8(bytes),
+            "iso-8859-8",
+            "iso-8859-8, turned from the order the screen drew it into reading order",
+        )
     } else {
-        "windows-1255"
+        (
+            from_1255(bytes),
+            "windows-1255",
+            "windows-1255, turned from the order the screen drew it into reading order",
+        )
     };
-    (text, how)
+    if is_drawn(&text) {
+        return (turn_visual(&text), turned_label);
+    }
+    (text, encoding)
+}
+
+/// Whether bytes carry ISO-8859-8's own punctuation rather than Windows-1255's.
+///
+/// The letters are in the same place in both code pages. The differences are
+/// punctuation and marks: Windows-1255 has smart quotes, dashes and nikud on
+/// 0x80..=0x9F and 0xC0..=0xD8, while ISO-8859-8 has a currency sign at 0xA4
+/// and a double low line at 0xDF, and leaves the Windows blocks undefined. A
+/// file with only Hebrew letters is indistinguishable and keeps the Windows
+/// reading, which is the one a `.txt` off a Windows machine uses.
+fn is_iso_8859_8(bytes: &[u8]) -> bool {
+    let windows_only = bytes.iter().any(|b| {
+        (0x80..=0x9F).contains(b)
+            || (0xC0..=0xD8).contains(b)
+            || matches!(b, 0xA1 | 0xBF)
+    });
+    if windows_only {
+        return false;
+    }
+    bytes.iter().any(|b| matches!(b, 0xA4 | 0xDF | 0xFD | 0xFE))
 }
 
 /// Whether Hebrew was written down in the order a screen drew it, left to
@@ -622,10 +654,7 @@ pub fn decode(bytes: &[u8]) -> (String, &'static str) {
 ///
 /// DOS had no notion of direction, so a good many of its files are this way,
 /// and ISO-8859-8 is this way by definition. The letters decode correctly and
-/// every word is backwards. Nothing here turns them round — that needs to know
-/// which runs were numbers and Latin and where a bracket was mirrored, and a
-/// wrong guess is a sefer rearranged under permanent ids — so the one thing
-/// done is to **say so** on the work.
+/// every word is backwards; [`turn_visual`] turns them round.
 ///
 /// The five final letters tell: `ך ם ן ף ץ` close a word, so text in which
 /// more words open on one than close on one is being read from the wrong end.
@@ -651,6 +680,46 @@ fn is_drawn(text: &str) -> bool {
         close += usize::from(is_final(last));
     }
     open > close
+}
+
+/// Turn a line written in visual order back into reading order.
+///
+/// Reverse the characters, keeping each base letter with its points, then
+/// reverse runs of Latin letters, digits and punctuation so `123` and `abc`
+/// read forwards again. Spaces and Hebrew stay where the whole-line reversal
+/// put them.
+fn turn_visual(text: &str) -> String {
+    let is_mark = |c: char| ('\u{0591}'..='\u{05C7}').contains(&c);
+    let mut clusters: Vec<String> = Vec::new();
+    for c in text.chars() {
+        if is_mark(c) {
+            if let Some(last) = clusters.last_mut() {
+                last.push(c);
+                continue;
+            }
+        }
+        clusters.push(c.to_string());
+    }
+    clusters.reverse();
+    let is_hebrew = |cluster: &str| cluster.chars().any(|c| ('א'..='ת').contains(&c));
+    let mut out: Vec<String> = Vec::new();
+    let mut run: Vec<String> = Vec::new();
+    for cluster in clusters {
+        if is_hebrew(&cluster) || cluster.chars().all(char::is_whitespace) {
+            if !run.is_empty() {
+                run.reverse();
+                out.append(&mut run);
+            }
+            out.push(cluster);
+        } else {
+            run.push(cluster);
+        }
+    }
+    if !run.is_empty() {
+        run.reverse();
+        out.append(&mut run);
+    }
+    out.concat()
 }
 
 /// Whether these bytes are Hebrew off DOS rather than off Windows.
@@ -739,6 +808,58 @@ fn from_1255(bytes: &[u8]) -> String {
             0x91 | 0x92 => '\'',
             0x93 | 0x94 => '"',
             0x85 => '…',
+            _ => char::REPLACEMENT_CHARACTER,
+        })
+        .collect()
+}
+
+/// ISO-8859-8, the older Hebrew code page.
+///
+/// Same Hebrew letters as windows-1255, its own punctuation table: the Windows
+/// smart quotes and nikud blocks are not here, 0xA4 is the currency sign, and
+/// 0xDF is a double low line. Undefined bytes stay visibly `U+FFFD`.
+fn from_8859_8(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .map(|byte| match byte {
+            0x00..=0x7F => char::from(*byte),
+            0xA0 => ' ',
+            0xA1 => '¡',
+            0xA2 => '¢',
+            0xA3 => '£',
+            0xA4 => '¤',
+            0xA5 => '¥',
+            0xA6 => '¦',
+            0xA7 => '§',
+            0xA8 => '¨',
+            0xA9 => '©',
+            0xAA => '×',
+            0xAB => '«',
+            0xAC => '¬',
+            0xAD => '\u{00AD}',
+            0xAE => '®',
+            0xAF => '¯',
+            0xB0 => '°',
+            0xB1 => '±',
+            0xB2 => '²',
+            0xB3 => '³',
+            0xB4 => '´',
+            0xB5 => 'µ',
+            0xB6 => '¶',
+            0xB7 => '·',
+            0xB8 => '¸',
+            0xB9 => '¹',
+            0xBA => '÷',
+            0xBB => '»',
+            0xBC => '¼',
+            0xBD => '½',
+            0xBE => '¾',
+            0xBF => '¿',
+            0xDF => '‗',
+            // א through ת.
+            0xE0..=0xFA => point(0x05D0 + u32::from(byte - 0xE0)),
+            0xFD => '\u{200E}',
+            0xFE => '\u{200F}',
             _ => char::REPLACEMENT_CHARACTER,
         })
         .collect()
@@ -925,17 +1046,17 @@ mod tests {
         let drawn = [0x8D, 0x8C, 0x85, 0x92, b' ', 0x8D, 0x85, 0x8C, 0x99];
         assert_eq!(decode(&read).1, "cp862");
         let (text, how) = decode(&drawn);
-        assert_eq!(text, "םלוע םולש", "the letters are not moved");
+        assert_eq!(text, "שלום עולם", "the letters are turned into reading order");
         assert!(
-            how.starts_with("cp862") && how.contains("backwards"),
+            how.starts_with("cp862") && how.contains("turned"),
             "{how}"
         );
 
         // The same of a Windows file, which is what ISO-8859-8 is by rule.
         let (text, how) = decode(&[0xED, 0xE5, 0xEC, 0xF9]);
-        assert_eq!(text, "םולש");
+        assert_eq!(text, "שלום");
         assert!(
-            how.starts_with("windows-1255") && how.contains("backwards"),
+            how.starts_with("windows-1255") && how.contains("turned"),
             "{how}"
         );
 
@@ -945,7 +1066,31 @@ mod tests {
         assert!(!is_drawn("רמב\"ם כתב"));
         // Nikud does not hide where a word ends: `שָׁלוֹם`.
         assert!(!is_drawn("שָׁלוֹם"));
-        assert!(is_drawn("םוֹלָׁש"));
+        assert!(is_drawn("םוֹלָש"));
+    }
+
+    #[test]
+    fn iso_8859_8_keeps_its_own_punctuation() {
+        // א ב ¤ ג in ISO-8859-8: 0xA4 is its currency sign, not Windows's
+        // shekel, and 0xDF is its double low line, not an undefined byte.
+        let (text, encoding) = decode(&[0xE0, 0xE1, 0xA4, 0xE2, 0xDF]);
+        assert_eq!(encoding, "iso-8859-8");
+        assert_eq!(text, "אב¤ג‗");
+        // Windows's own punctuation keeps the Windows reading.
+        let (text, encoding) = decode(&[0x93, 0xE0, 0xE1, 0x94]);
+        assert_eq!(encoding, "windows-1255");
+        assert_eq!(text, "\"אב\"");
+        // And visual-order ISO is turned into reading order and says so.
+        let (text, how) = decode(&[0xED, 0xE5, 0xEC, 0xF9, 0xA4]);
+        assert_eq!(text, "שלום¤");
+        assert!(how.starts_with("iso-8859-8") && how.contains("turned"), "{how}");
+    }
+
+    #[test]
+    fn turning_visual_order_leaves_numbers_and_latin_forwards() {
+        assert_eq!(turn_visual("םלוע 123 םולש"), "שלום 123 עולם");
+        assert_eq!(turn_visual("םלוע abc םולש"), "שלום abc עולם");
+        assert_eq!(turn_visual("םולש"), "שלום");
     }
 
     #[test]

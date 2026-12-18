@@ -247,11 +247,21 @@ function main() {
   const placed = [];
   const unplaced = [];
   const duplicates = [];
+  const skipped = new Map();
   const seen = new Map();
 
   for (const path of walk(books)) {
     const extension = extname(path);
-    if (extension !== ".txt" && extension !== ".docx") continue;
+    if (extension !== ".txt" && extension !== ".docx") {
+      // A PDF or a RAR is part of the checkout but not something
+      // `girsa-import` can shelve. Saying how many of each — rather than
+      // dropping them in silence — is the difference between "this library
+      // is smaller than its repository" and a number somebody can act on
+      // (#91).
+      const kind = extension || "(no extension)";
+      skipped.set(kind, (skipped.get(kind) ?? 0) + 1);
+      continue;
+    }
     const rel = relative(books, path).split(/[\\/]/).join("/");
     let stem = basename(path, extension);
 
@@ -325,6 +335,12 @@ function main() {
     console.log(`\n${category}  (${byCategory.get(category).length})`);
     for (const item of byCategory.get(category).sort((a, b) => a.stem.localeCompare(b.stem))) {
       console.log(`    ${(item.bytes / 1024).toFixed(0).padStart(7)} KB  ${item.stem}`);
+    }
+  }
+  if (skipped.size > 0) {
+    console.log("");
+    for (const [kind, count] of [...skipped.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      console.log(`SKIPPED ${count} ${kind} files — only .txt and .docx become seforim`);
     }
   }
   for (const [copy, original] of duplicates) {

@@ -203,12 +203,13 @@ fn main() -> std::process::ExitCode {
     }
 
     let mut checks = Checks::default();
-    // §2.3 counted the overlap between **two** corpora — Sefaria's and
-    // Otzaria's — and both numbers below are about that pair. Add a third
-    // library and `otzaria_only` stops being the quantity the spec named: it
-    // becomes *everything Sefaria does not have*, across however many trees
-    // were given. Comparing that to 978 does not fail the way a regression
-    // fails; it fails the way a different measurement fails.
+    // §2.3 measures the union shelf — both Otzaria releases plus OtzarLib,
+    // collapsed by `tools/normalize-library.mjs` — and both numbers below are
+    // about that pair with Sefaria. Name several libraries directly and
+    // `otzaria_only` stops being the quantity the spec named: it becomes
+    // *everything Sefaria does not have*, across however many trees were
+    // given. Comparing that to the marked number does not fail the way a
+    // regression fails; it fails the way a different measurement fails.
     //
     // So the rows are still printed — the numbers are worth seeing — but they
     // are not judged. BUILDER.md Appendix B.5 asks for loudness when the data
@@ -887,5 +888,52 @@ mod tests {
         let got: Vec<&str> = imported.works.iter().map(|w| w.slug.as_str()).collect();
         let want: Vec<&str> = works.iter().map(|w| w.slug.as_str()).collect();
         assert_eq!(got, want);
+    }
+
+    /// #93: the arithmetic of the §2 comparison is held against the
+    /// checked-in shelf lock, so the check needs no 4.7 GB download to run and
+    /// the named releases' counts are what the spec's markers have to mean.
+    #[test]
+    fn the_spec_counts_agree_with_the_checked_in_shelf_lock() {
+        let lock: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../docs/shelf/shelf.lock.json"
+        ))
+        .expect("the shelf lock is JSON");
+        let works = usize::try_from(lock["import"]["works"].as_u64().unwrap()).unwrap();
+        let only = usize::try_from(lock["import"]["otzaria_only"].as_u64().unwrap()).unwrap();
+        let shared =
+            usize::try_from(lock["import"]["shared_with_sefaria"].as_u64().unwrap()).unwrap();
+        let sefaria_only =
+            usize::try_from(lock["import"]["sefaria_only"].as_u64().unwrap()).unwrap();
+        assert_eq!(
+            works,
+            shared + only + sefaria_only,
+            "the lock's own tally adds up"
+        );
+
+        let mut checks = Checks::default();
+        checks.check(
+            "spec.md §2.3 · works in the union",
+            spec::claim("union-works").unwrap(),
+            works,
+            Tolerance::Approximate,
+        );
+        checks.check(
+            "spec.md §2.3 · works Sefaria does not supply",
+            spec::claim("otzaria-only").unwrap(),
+            only,
+            Tolerance::Approximate,
+        );
+        assert!(
+            checks.rows.iter().all(|(_, _, _, ok)| *ok == Some(true)),
+            "the spec and the lock measure the same shelf: {:?}",
+            checks.rows
+        );
+
+        // Two libraries named directly are not the union shelf, so those rows
+        // are printed rather than failed — and still printed with both values.
+        let mut apart = Checks::default();
+        apart.check("not the same measurement", 978, 9_324, Tolerance::NotComparable);
+        assert_eq!(apart.rows[0].3, None);
     }
 }

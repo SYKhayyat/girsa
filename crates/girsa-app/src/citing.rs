@@ -74,19 +74,59 @@ pub fn linkify(lexicon: &Lexicon, prose: &str) -> Vec<Linked> {
             let end = last_start + last_word.chars().count();
             let text: String = prose.chars().skip(start).take(end - start).collect();
 
+            // A sentence ends a citation with punctuation: `Orach Chayim 1:3.`,
+            // `... 1:3;`, `... 1:3:`. A dot or colon after a daf *is* its amud,
+            // though (`ברכות ב.`), so the whole candidate is tried first for
+            // those marks and trimmed only when it does not resolve. A comma or
+            // semicolon is never the end of an address — `ב, א` has it inside —
+            // so trimming it first keeps it out of the link's range.
+            let mut readings: Vec<(String, usize)> = Vec::new();
+            let trailing = text
+                .chars()
+                .rev()
+                .take_while(|c| matches!(c, '.' | ':' | ',' | ';'))
+                .count();
+            let whole = text.trim().to_string();
+            if trailing > 0 {
+                let trimmed: String = text
+                    .chars()
+                    .take(text.chars().count() - trailing)
+                    .collect::<String>()
+                    .trim()
+                    .to_string();
+                let last = text.chars().last().unwrap_or(' ');
+                if matches!(last, ',' | ';') {
+                    readings.push((trimmed, trailing));
+                    readings.push((whole, 0));
+                } else {
+                    readings.push((whole, 0));
+                    readings.push((trimmed, trailing));
+                }
+            } else {
+                readings.push((whole, 0));
+            }
+
             // A leading prefix letter is how citations are written in prose:
             // *וכתב בשו"ע* is the commonest shape there is. Peeled only from
             // the first word, and only when what is left resolves exactly —
             // the rules below still have to hold, so this widens where a
             // citation is found and never what it is found to be.
-            let (offset, reading) = match resolve(lexicon, text.trim()) {
-                Resolution::Exact(_) => (0, text.trim().to_string()),
-                _ => match peel(text.trim()) {
-                    Some(peeled) => (1, peeled),
-                    None => continue,
-                },
-            };
-            let Resolution::Exact(reference) = resolve(lexicon, &reading) else {
+            let mut found = None;
+            for (candidate, removed) in readings {
+                let (offset, reading) = match resolve(lexicon, candidate.trim()) {
+                    Resolution::Exact(_) => (0, candidate.clone()),
+                    _ => match peel(candidate.trim()) {
+                        Some(peeled) => (1, peeled),
+                        None => continue,
+                    },
+                };
+                let Resolution::Exact(reference) = resolve(lexicon, &reading) else {
+                    continue;
+                };
+                found = Some((offset, reading, reference, removed));
+                break;
+            }
+            let Some((offset, reading, reference, removed)) = found else {
                 continue;
             };
             // Rule 2: a bare title in prose is a subject, not a mekor.
@@ -106,7 +146,7 @@ pub fn linkify(lexicon: &Lexicon, prose: &str) -> Vec<Linked> {
                 take,
                 Linked {
                     from: start + offset,
-                    to: end,
+                    to: end - removed,
                     text: reading,
                     reference: reference.to_string(),
                 },
@@ -233,6 +273,54 @@ mod tests {
             found[0].reference,
             "girsa:shulchan-arukh/orach-chayim/121:3"
         );
+    }
+
+    #[test]
+    fn a_citation_that_ends_a_sentence_is_still_a_citation() {
+        // F21: a full stop, semicolon or colon after the last number belongs
+        // to the sentence, not to the address. A comma was already outside the
+        // address but was being included in the link's span.
+        for (prose, expected) in [
+            (
+                "Orach Chayim 1:3.",
+                "girsa:shulchan-arukh/orach-chayim/1:3",
+            ),
+            (
+                "Orach Chayim 1:3;",
+                "girsa:shulchan-arukh/orach-chayim/1:3",
+            ),
+            (
+                "Orach Chayim 1:3:",
+                "girsa:shulchan-arukh/orach-chayim/1:3",
+            ),
+            (
+                "Orach Chayim 1:3,",
+                "girsa:shulchan-arukh/orach-chayim/1:3",
+            ),
+        ] {
+            let found = linkify(&lexicon(), prose);
+            assert_eq!(found.len(), 1, "{prose}: {found:?}");
+            assert_eq!(found[0].reference, expected, "{prose}");
+            assert_eq!(found[0].text, "Orach Chayim 1:3", "{prose}");
+            let span: String = prose
+                .chars()
+                .skip(found[0].from)
+                .take(found[0].to - found[0].from)
+                .collect();
+            assert_eq!(span, "Orach Chayim 1:3", "{prose}");
+        }
+    }
+
+    #[test]
+    fn a_dot_that_is_a_daf_amud_is_not_sentence_punctuation() {
+        let found = linkify(&lexicon(), "ברכות ב.");
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].reference, "girsa:bavli/berakhot/2a");
+        assert_eq!(found[0].text, "ברכות ב.");
+        let found = linkify(&lexicon(), "ברכות ב:");
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].reference, "girsa:bavli/berakhot/2b");
+        assert_eq!(found[0].text, "ברכות ב:");
     }
 
     #[test]

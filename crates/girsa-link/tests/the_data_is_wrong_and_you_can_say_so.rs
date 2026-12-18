@@ -191,6 +191,41 @@ fn a_link_can_be_drawn_by_hand_and_is_marked_as_yours() {
 }
 
 #[test]
+fn a_pin_on_a_link_i_drew_comes_back_with_the_link() {
+    // F22: pinning a drawn row wrote a `Pinned` record under the drawn edge's
+    // name, and `Repairs::drawn` never read anything but the `Drawn` record.
+    let root = scratch("draw-pin");
+    let (mut repairs, _) = Repairs::open(&root.join("personal"));
+    let from = Anchor::point(id("bavli/berakhot", 3));
+    let to = Anchor::point(id("shulchan-arukh/orach-chayim", 9));
+    repairs
+        .draw(from.clone(), to.clone(), EdgeType::Codifies, "me")
+        .expect("takes it");
+    let name = girsa_link::repair::name_of(&girsa_link::Edge {
+        from: from.clone(),
+        to: to.clone(),
+        edge_type: EdgeType::Codifies,
+        method: Method::ByHand,
+        direction: girsa_link::Direction::Declared,
+        source_label: String::new(),
+    });
+    let bound = girsa_corpus::span::Anchored::new(
+        id("bavli/berakhot", 3),
+        2..5,
+        "abc",
+    );
+    repairs.pin_named(&name, &bound, "me").expect("pins");
+
+    let (repairs, trouble) = Repairs::open(&root.join("personal"));
+    assert!(trouble.is_empty(), "{trouble:?}");
+    let mine = repairs.drawn_in("bavli/berakhot");
+    assert_eq!(mine.len(), 1);
+    assert!(mine[0].mine);
+    assert_eq!(mine[0].pinned, Some(bound));
+    assert!(mine[0].changed.contains(&"pinned"), "{:?}", mine[0].changed);
+}
+
+#[test]
 fn two_repairs_to_one_link_both_hold() {
     // Retyping a link and then confirming it is two statements about one edge,
     // and the second must not erase the first.

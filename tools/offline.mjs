@@ -8,10 +8,11 @@
 // spec.md §14, the shortest rule in the document:
 //
 // > **Not a web app.** Offline desktop is the product. Network use is
-// > sanctioned in exactly two places and both are a button somebody presses: a
-// > corpus update, and bringing in a semantic-lane model — the second behind a
-// > setting that is off in a fresh install. **Nothing Girsa does to read,
-// > search, cite or write needs the network at any point.**
+// > sanctioned in exactly three places and each is a button somebody presses: a
+// > corpus update, bringing in a semantic-lane model — behind a setting that is
+// > off in a fresh install — and asking whether a newer release exists. Two
+// > other sites reach only this machine and ship in nothing. **Nothing Girsa
+// > does to read, search, cite or write needs the network at any point.**
 //
 // That is a claim about the whole tree, and until this file nothing measured
 // it. Every argument in the repository about offline-ness was made in prose:

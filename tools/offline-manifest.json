@@ -21,7 +21,7 @@
       "crate": "girsa-app",
       "file": "crates/girsa-app/src/newer.rs",
       "use": "asking GitHub whether there is a newer release",
-      "why": "Not one of §14's two, and no traffic a reader did not ask for: the module is written around the promise that nothing runs unless somebody presses a button — no background timer, no check on start, no setting to turn off. The button is the `check_for_update` command.",
+      "why": "spec.md §14 names it third: asking GitHub whether a newer release exists. No traffic a reader did not ask for: the module is written around the promise that nothing runs unless somebody presses a button — no background timer, no check on start, no setting to turn off. The button is the `check_for_update` command.",
       "button": "check_for_update",
       "kind": "rust"
     },

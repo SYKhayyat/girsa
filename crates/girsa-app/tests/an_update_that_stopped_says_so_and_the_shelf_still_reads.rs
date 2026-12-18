@@ -25,11 +25,12 @@
 //! 4. **The shelf that was there is still read.** After a stop at each of the
 //!    five steps every sefer of the shelf opens with the segments it had.
 //! 5. **An archive that is fetched is recorded as what arrived, or it is not
-//!    kept.** The tool's one request is answered from a file,
-//!    `tests/stand-in/otzaria-release.response.json`. What arrives whole is
-//!    on the disk byte for byte, with a record of its length and its hash that
-//!    the next run holds it to; what arrives short of the length the server
-//!    gave leaves no archive, no record and no library.
+//!    kept.** The tool's requests — the release list, its provenance, and the
+//!    archive — are answered from `tests/stand-in/otzaria-release.response.json`.
+//!    What arrives whole is on the disk byte for byte, with a record of its
+//!    length and its hash that the next run holds it to; what arrives short of
+//!    the length the server gave, or does not match the release's provenance,
+//!    leaves no archive, no record and no library.
 //!
 //! # What this does not cover
 //!
@@ -109,7 +110,16 @@ fn the_canned_response() -> Canned {
     let json: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&path).expect("the canned response is there"))
             .expect("the canned response is JSON");
-    let response = &json["response"];
+    let answers = json["answers"].as_array().expect("it holds answers");
+    let archive = answers
+        .iter()
+        .find(|answer| {
+            answer["request"]["url"]
+                .as_str()
+                .is_some_and(|url| url.ends_with("/otzaria_latest.zip"))
+        })
+        .expect("one answer is the archive");
+    let response = &archive["response"];
     let hex: String = response["body"]["lines"]
         .as_array()
         .expect("the body is lines")
@@ -121,7 +131,7 @@ fn the_canned_response() -> Canned {
         .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("the body is hex"))
         .collect();
     Canned {
-        url: json["request"]["url"]
+        url: archive["request"]["url"]
             .as_str()
             .expect("it names its request")
             .to_string(),
@@ -213,7 +223,7 @@ fn zip(entries: &[Entry]) -> Vec<u8> {
         out.extend_from_slice(name);
         out.extend_from_slice(body);
 
-        directory.extend_from_slice(&[0x50, 0x4b, 0x01, 0x02, 20, 0]);
+        directory.extend_from_slice(&[0x50, 0x4b, 0x01, 0x02, 20, 3]);
         directory.extend_from_slice(&COMMON);
         directory.extend_from_slice(&sum.to_le_bytes());
         long(&mut directory, body.len());
@@ -355,7 +365,7 @@ impl Place {
         self.run(None, extra)
     }
 
-    /// The same run, where the one request the tool makes is answered from
+    /// The same run, where every request the tool makes is answered from
     /// this file and every other request fails.
     fn build_answered_from(&self, canned: &Path, extra: &[&str]) -> Output {
         self.run(Some(canned), extra)
@@ -924,7 +934,17 @@ fn an_archive_that_arrives_short_of_what_was_promised_is_not_kept() {
     let canned = the_canned_response();
     let place = Place::new("short");
     let mut answer = canned.json.clone();
-    answer["response"]["headers"]["content-length"] = (canned.promised + 1).to_string().into();
+    let archive = answer["answers"]
+        .as_array_mut()
+        .expect("it holds answers")
+        .iter_mut()
+        .find(|answer| {
+            answer["request"]["url"]
+                .as_str()
+                .is_some_and(|url| url.ends_with("/otzaria_latest.zip"))
+        })
+        .expect("one answer is the archive");
+    archive["response"]["headers"]["content-length"] = (canned.promised + 1).to_string().into();
     let short = place.dir.join("an-answer-that-ends-a-byte-short.json");
     fs::write(&short, serde_json::to_string(&answer).unwrap()).unwrap();
 
@@ -951,5 +971,60 @@ fn an_archive_that_arrives_short_of_what_was_promised_is_not_kept() {
     assert!(
         place.ran().is_empty(),
         "a step was run for a library that never arrived:\n{said}"
+    );
+}
+
+/// What GitHub publishes beside the archive is the sha256 and size the release
+/// itself says the archive has (#90). A server that hands over different bytes
+/// of the same length — or the right bytes for another release — is refused,
+/// and nothing of it is left where a library would be looked for.
+#[test]
+fn an_archive_that_is_not_the_releases_provenance_is_refused() {
+    let canned = the_canned_response();
+    let place = Place::new("provenance");
+    let mut answer = canned.json.clone();
+    let provenance = answer["answers"]
+        .as_array_mut()
+        .expect("it holds answers")
+        .iter_mut()
+        .find(|answer| {
+            answer["request"]["url"]
+                .as_str()
+                .is_some_and(|url| url.ends_with("/otzaria_release_provenance.json"))
+        })
+        .expect("one answer is the provenance");
+    let text = provenance["response"]["body"]["text"]
+        .as_str()
+        .expect("the provenance answer is text");
+    let mut document: serde_json::Value =
+        serde_json::from_str(text).expect("the provenance is JSON");
+    document["asset"]["sha256"] = "0".repeat(64).into();
+    provenance["response"]["body"]["text"] = serde_json::to_string(&document).unwrap().into();
+    let wrong = place.dir.join("an-answer-with-another-releases-sha.json");
+    fs::write(&wrong, serde_json::to_string(&answer).unwrap()).unwrap();
+
+    let out = place.build_answered_from(&wrong, &[]);
+    let said = said(&out);
+
+    assert!(
+        !out.status.success(),
+        "an archive whose sha256 was not the release's was taken:\n{said}"
+    );
+    assert!(
+        said.contains("release provenance") && said.contains("sha256"),
+        "it does not say which provenance the archive failed:\n{said}"
+    );
+    let left: Vec<String> = everything_in(&place.libraries())
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(
+        left,
+        Vec::<String>::new(),
+        "something of an archive that failed its provenance was left behind:\n{said}"
+    );
+    assert!(
+        place.ran().is_empty(),
+        "a step was run for an archive that failed its provenance:\n{said}"
     );
 }
