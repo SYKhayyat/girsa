@@ -43,6 +43,7 @@
 // copied that is byte-identical or title-identical already; nothing is dropped
 // that is not accounted for.
 
+import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
@@ -144,81 +145,151 @@ for (const file of all) {
   if (keep !== already) byKey.set(key, keep);
 }
 
-// ── 3 · the pairs that look like one sefer and are not provably so ─────────
-// Words, not the whole title: `matchKey` removes the spaces that separate them,
-// so building the tokens from it makes every title a single token and finds
-// nothing. (That is how the first version of this reported 0 near misses
-// against the 561 measured by hand.)
-const tokens = (title) =>
-  new Set(
-    title
-      .normalize("NFKD")
-      .replace(/[\u0591-\u05c7]/g, "")
-      .replace(/[\u05f3\u05f4"'`׳״]/g, "")
-      .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
-      .filter(Boolean),
-  );
+// ── 3 · the pairs the *text* says are one sefer ───────────────────────────
+//
+// A title is a name somebody chose. The two libraries choose differently — the
+// mirror ships one file per volume named the way Sefaria names things, the 2026
+// release ships one file per sefer with the volumes merged, under Otzaria's own
+// name — so title matching finds 213 pairs where content finds many more. The
+// text is the evidence, so the text is what is compared.
+//
+// The fingerprint is up to 400 normalised lines spread through the file, hashed:
+// sampled because a sefer can be 60 MB, spread rather than the first 400 because
+// the opening lines of a base text and of its index look alike. Works that share
+// few lines are never compared — the inverted index does that — and a line that
+// appears in more than 64 works is boilerplate (a header, a blank, a daf marker)
+// and is dropped rather than making every pair of those works a candidate.
+const fingerprint = (file) => {
+  if (file.print) return file.print;
+  const lines = readFileSync(file.path, { encoding: "utf8" })
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/<[^>]*>/g, "")
+        .normalize("NFKD")
+        .replace(/[\u0591-\u05c7\u05f3\u05f4"'`׳״]/g, "")
+        .replace(/\s+/g, "")
+        .trim(),
+    )
+    .filter((line) => line.length > 20);
+  // Sampled by *content*, not by position: a line is kept when its own hash
+  // says so (about one line in 32), which means the same line is kept or
+  // skipped the same way in whichever file it appears. Uniform sampling by
+  // index cannot do that — the merged file steps every 500th line and the
+  // volume every 5th, so the two samples meet almost by accident. The first
+  // version of this did that and found 12 duplicates where content has more.
+  file.print = new Set();
+  for (const line of lines) {
+    const digest = createHash("sha1").update(line).digest();
+    if (digest.readUInt32BE(0) % 32 !== 0) continue;
+    file.print.add(digest.toString("base64"));
+    if (file.print.size >= 4000) break;
+  }
+  return file.print;
+};
 
 const kept = [...byKey.values()];
-const nearMisses = [];
-// Only titles that share a word are compared: 8,780 works against each other is
-// 77 million set operations, and everything it could find is inside these
-// lists anyway.
-const byToken = new Map();
+for (const file of kept) fingerprint(file);
+
+const buckets = new Map();
 for (const [at, file] of kept.entries()) {
-  file.tokens = tokens(file.title);
-  for (const token of file.tokens) {
-    if (!byToken.has(token)) byToken.set(token, []);
-    byToken.get(token).push(at);
+  for (const hash of file.print) {
+    if (!buckets.has(hash)) buckets.set(hash, []);
+    buckets.get(hash).push(at);
   }
 }
-for (const [at, file] of kept.entries()) {
-  if (file.tokens.size < 2) continue;
-  const shared = new Map();
-  for (const token of file.tokens) {
-    for (const other of byToken.get(token) ?? []) {
-      if (other !== at) shared.set(other, (shared.get(other) ?? 0) + 1);
+const shared = new Map();
+for (const members of buckets.values()) {
+  if (members.length < 2 || members.length > 64) continue;
+  for (let i = 0; i < members.length; i += 1) {
+    for (let j = i + 1; j < members.length; j += 1) {
+      const key = `${members[i]}:${members[j]}`;
+      shared.set(key, (shared.get(key) ?? 0) + 1);
     }
-  }
-  let best = null;
-  for (const [otherAt, count] of shared) {
-    if (count < 2) continue;
-    const other = kept[otherAt];
-    const similarity = count / (file.tokens.size + other.tokens.size - count);
-    // Tight on purpose: a title of two words that shares both shares its whole
-    // self, and 0.5 across short Hebrew titles matched 7,272 pairs, which is a
-    // list nobody reads. One title being almost the other — off by at most one
-    // word — is the shape of "the same sefer under a longer name".
-    const apart = Math.abs(file.tokens.size - other.tokens.size);
-    if (similarity >= 0.75 && apart <= 1 && (!best || similarity > best.similarity)) {
-      best = { other, similarity };
-    }
-  }
-  if (best) {
-    nearMisses.push({
-      title: file.title,
-      at: relative(file.library, file.path),
-      size: file.size,
-      looks_like: best.other.title,
-      or: relative(best.other.library, best.other.path),
-      similarity: Number(best.similarity.toFixed(2)),
-    });
   }
 }
 
-// ── 4 · write the one library ──────────────────────────────────────────────
+// How much of the smaller text is inside the larger. Containment and not
+// Jaccard, because that is the shape of the duplicate here: the volume is
+// *wholly inside* the merged file, and their Jaccard is about a third.
+const pairs = [...shared.entries()]
+  .filter(([, count]) => count >= 4)
+  .map(([key, count]) => {
+    const [i, j] = key.split(":").map(Number);
+    const one = kept[i];
+    const other = kept[j];
+    const smaller = Math.min(one.print.size, other.print.size);
+    return { one, other, count, containment: smaller === 0 ? 0 : count / smaller };
+  })
+  .sort((a, b) => b.containment - a.containment);
+
+const live = new Set(kept);
+const sameTextAs = [];
+const nearMisses = [];
+for (const pair of pairs) {
+  if (!live.has(pair.one) || !live.has(pair.other)) continue;
+  if (pair.containment < 0.5) continue;
+  if (pair.containment >= 0.9) {
+    // The same sefer. The larger text is kept — it holds the smaller — and the
+    // name it keeps is the one it had, which for a mirror work is the name
+    // Sefaria's titles match.
+    const keep = pair.one.size >= pair.other.size ? pair.one : pair.other;
+    const drop = keep === pair.one ? pair.other : pair.one;
+    keep.dropped = [...(keep.dropped ?? []), drop];
+    keep.same_text = pair.containment;
+    live.delete(drop);
+    sameTextAs.push({
+      kept: keep.title,
+      dropped: drop.title,
+      containment: Number(pair.containment.toFixed(2)),
+      kept_size: keep.size,
+      dropped_size: drop.size,
+    });
+    continue;
+  }
+  // Half to nine tenths in common: one is likely a volume of the other, or a
+  // second edition. That is a decision, so it is written down as one.
+  nearMisses.push({
+    title: pair.one.title,
+    at: relative(pair.one.library, pair.one.path),
+    size: pair.one.size,
+    looks_like: pair.other.title,
+    or: relative(pair.other.library, pair.other.path),
+    containment: Number(pair.containment.toFixed(2)),
+  });
+}
+for (const file of live) delete file.print;
+for (const file of kept) delete file.print;
+
+// ── 5 · write the one library ──────────────────────────────────────────────
 const report = {
   wrote: out,
   libraries: libraries.map((one) => relative(process.cwd(), one)),
   files_seen: all.length,
-  works_kept: kept.length,
-  same_sefer_collapsed: all.length - kept.length,
+  works_kept: live.size,
+  same_title_collapsed: all.length - kept.length,
+  same_text_collapsed: sameTextAs.length,
+  same_sefer_collapsed: all.length - live.size,
+  same_text_pairs: sameTextAs,
   near_misses: nearMisses.length,
   aliases_applied: Object.keys(aliases).length,
   from: {},
 };
-for (const file of kept) report.from[file.under] = relative(process.cwd(), file.path);
+for (const file of live) report.from[file.under] = relative(process.cwd(), file.path);
+
+// A manifest of what the library *is*, by content: the title, the size and the
+// sha256 of every work. The seforim themselves are 6 GB and will not be
+// committed anywhere; this is one megabyte, and it is what makes a library
+// reproducible — rebuild it, compare the hashes, and know whether you have the
+// same shelf or a different one.
+report.manifest = [...live]
+  .sort((a, b) => a.under.localeCompare(b.under))
+  .map((file) => ({
+    title: file.title,
+    at: file.under,
+    size: file.size,
+    sha256: createHash("sha256").update(readFileSync(file.path)).digest("hex"),
+  }));
 for (const file of all) {
   const library = relative(process.cwd(), file.library);
   report.by_library = report.by_library ?? {};
@@ -226,8 +297,9 @@ for (const file of all) {
 }
 
 console.log(
-  `   ${all.length} files → ${kept.length} works ` +
-    `(${all.length - kept.length} the same sefer twice), ${nearMisses.length} near misses kept apart`,
+  `   ${all.length} files → ${live.size} works ` +
+    `(${all.length - kept.length} by name, ${sameTextAs.length} by text), ` +
+    `${nearMisses.length} pairs left as questions`,
 );
 
 if (dryRun) {
@@ -237,7 +309,7 @@ if (dryRun) {
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, SEFORIM), { recursive: true });
-for (const file of kept) {
+for (const file of live) {
   const target = join(out, SEFORIM, file.under);
   mkdirSync(dirname(target), { recursive: true });
   copyFileSync(file.path, target);
@@ -275,9 +347,11 @@ for (const library of libraries) {
 
 writeFileSync(join(out, "union-report.json"), `${JSON.stringify(report, null, 2)}\n`);
 writeFileSync(join(out, "near-misses.json"), `${JSON.stringify(nearMisses, null, 2)}\n`);
+writeFileSync(join(out, "manifest.json"), `${JSON.stringify(report.manifest, null, 2)}\n`);
 if (!existsSync(aliasPath)) {
   writeFileSync(aliasPath, "{}\n");
 }
-console.log(`   ${kept.length} works in ${out}/${SEFORIM}`);
+console.log(`   ${live.size} works in ${out}/${SEFORIM}`);
 console.log(`   report      ${join(out, "union-report.json")}`);
 console.log(`   questions   ${join(out, "near-misses.json")}  (answer in ${aliasPath})`);
+console.log(`   manifest    ${join(out, "manifest.json")}  (${report.manifest.length} works, sha256 each)`);

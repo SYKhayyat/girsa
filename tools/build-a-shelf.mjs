@@ -206,6 +206,8 @@ if (words.length !== 1 || has("--help") || has("-h")) {
   --otzaria-url <url>   the exact archive to fetch, instead of asking the API
   --otzarlib            also clone OtzarLib and lay it out — read its terms,
                         printed when you pass it
+  --union               collapse all the libraries into one tree first, so the
+                        same sefer is imported once (see #92)
   --libraries <path>    where downloaded libraries are unpacked
                         (default: a libraries/ folder beside <corpus>)
   --index <path>        where the search index goes (default: ./index)
@@ -892,6 +894,31 @@ async function main() {
     run(process.execPath, [join(root, "tools", "lay-out-otzarlib.mjs"), clone, shelf]);
     libraries.push(shelf);
     origins.push(UNRECORDED);
+  }
+
+  // Two libraries are one library, once each.
+  //
+  // This is not tidying. `girsa-import` merges with Sefaria **by title**, and
+  // the two libraries title the same sefer differently — one file per volume
+  // under a Sefaria-shaped name in the mirror, one merged file under Otzaria's
+  // own name in the 2026 release — so imported side by side they merge at 17
+  // works instead of 5,639 and every sefer arrives twice (#92).
+  // `normalize-library.mjs` collapses what is provably the same sefer (the same
+  // title, or nine tenths of the same text), writes the questions it will not
+  // decide, and hands the importer one tree.
+  if (has("--union") && libraries.length > 1) {
+    say("one library out of them");
+    const union = join(librariesDir, "union-shelf");
+    run(process.execPath, [
+      join(root, "tools", "normalize-library.mjs"),
+      union,
+      ...libraries,
+      ...(dryRun ? ["--dry-run"] : []),
+    ]);
+    if (!dryRun) {
+      libraries.length = 0;
+      libraries.push(union);
+    }
   }
 
   library = origins.join(" + ");
