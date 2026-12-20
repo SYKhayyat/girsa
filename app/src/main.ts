@@ -80,9 +80,10 @@ import { presenceSaid } from "./presence.ts";
 import { Latest } from "./latest.ts";
 import { codeOf, sayTrouble, trouble } from "./trouble.ts";
 import { whatKey, type Pressed } from "./keys.ts";
-import { announces, ask, button, choice, glyph, region, tap } from "./controls.ts";
+import { announces, ask, button, choice, field, glyph, region, tap } from "./controls.ts";
 import { closeOthersOrder, overflowing } from "./tabs.ts";
 import { Backs, sameReturn, type ReturnPoint } from "./history.ts";
+import { homeLearning, homeRecent } from "./home.ts";
 
 const root = document.querySelector<HTMLElement>("#app");
 const backs = new Backs();
@@ -2411,16 +2412,123 @@ function nothingOpen(): HTMLElement {
     return empty;
   }
 
-  const hint = document.createElement("p");
-  hint.className = "empty-hint";
-  hint.textContent = say("emptyHint");
+  // B1: the home surface is a door with the five-minute loop in it — search
+  // first, then the recents, today's luach, and the three small steps.
+  const home = document.createElement("div");
+  home.className = "home";
+  const lead = document.createElement("p");
+  lead.className = "home-lead";
+  lead.textContent = say("homeLead");
+
+  const form = document.createElement("form");
+  form.className = "home-search";
+  const box = field(say("homeSearch"), {
+    className: "home-search-box",
+    type: "search",
+    dir: "auto",
+  });
+  box.placeholder = say("homeSearchHint");
+  const go = document.createElement("button");
+  go.type = "submit";
+  go.className = "tool";
+  go.textContent = say("search");
+  go.title = say("searchWhy");
+  form.append(box, go);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const typed = box.value.trim();
+    if (typed) void find.showPhrase(openFound, typed);
+    else search();
+  });
+
+  const actions = document.createElement("div");
+  actions.className = "home-actions";
   const open = button(say("openSefer"), say("openSeferKey"), openSomething);
   open.classList.add("empty-button");
   const browse = button(say("browseShelf"), say("browseShelfWhy"), browseShelf);
   browse.classList.add("empty-button");
-  const look = button(say("search"), say("searchWhy"), search);
-  look.classList.add("empty-button");
-  empty.append(hint, open, browse, look);
+  actions.append(open, browse);
+
+  const section = (title: string): [HTMLElement, HTMLElement] => {
+    const part = document.createElement("section");
+    part.className = "home-part";
+    const head = document.createElement("h2");
+    head.className = "home-part-title";
+    head.textContent = title;
+    const body = document.createElement("div");
+    body.className = "home-part-body";
+    part.append(head, body);
+    return [part, body];
+  };
+
+  const [recentPart, recentBody] = section(say("homeRecent"));
+  recentPart.classList.add("home-recent");
+  tap(
+    api
+      .recent()
+      .then((cards) => {
+        const shown = homeRecent(cards);
+        if (shown.length === 0) {
+          const none = document.createElement("p");
+          none.className = "home-none";
+          none.textContent = say("homeRecentNone");
+          recentBody.append(none);
+          return;
+        }
+        for (const card of shown) {
+          const row = button(sefer(card), say("openSefer"), () => openFound(card.slug, null));
+          row.classList.add("home-card");
+          recentBody.append(row);
+        }
+      })
+      .catch(() => {
+        const none = document.createElement("p");
+        none.className = "home-none";
+        none.textContent = say("homeRecentNone");
+        recentBody.append(none);
+      }),
+  );
+
+  const [todayPart, todayBody] = section(say("homeToday"));
+  todayPart.classList.add("home-today");
+  tap(
+    todaysLuach().then((luach) => {
+      const tracks = homeLearning(luach);
+      if (tracks.length === 0) {
+        const none = document.createElement("p");
+        none.className = "home-none";
+        none.textContent = say("homeTodayNone");
+        todayBody.append(none);
+        return;
+      }
+      for (const track of tracks) {
+        const row = button(`${track.said} · ${track.place}`, track.reference, () => {
+          if (!track.here) {
+            announce(`${track.place} — ${say("homeNotHere")}`, true);
+            return;
+          }
+          void goToCitation(track.reference);
+        });
+        row.classList.add("home-card");
+        if (!track.here) row.classList.add("is-quiet");
+        todayBody.append(row);
+      }
+    }),
+  );
+
+  const [loopPart, loopBody] = section(say("homeLoop"));
+  loopPart.classList.add("home-loop");
+  const steps = document.createElement("ol");
+  steps.className = "home-steps";
+  for (const key of ["homeStepSearch", "homeStepRashi", "homeStepKsav"] as const) {
+    const step = document.createElement("li");
+    step.textContent = say(key);
+    steps.append(step);
+  }
+  loopBody.append(steps);
+
+  home.append(lead, form, actions, recentPart, todayPart, loopPart);
+  empty.append(home);
   return empty;
 }
 

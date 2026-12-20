@@ -2571,6 +2571,111 @@ body {
   padding: 8px 20px;
 }
 
+/* B1: the home surface — search first, then the next doors and the five-minute
+ * loop. It lives inside `.empty` so the shelf stays the default and a reader
+ * who has opened something never sees it in place of their sefer. */
+.home {
+  width: min(780px, 92vw);
+  max-height: 82vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 2px;
+  text-align: start;
+}
+
+.home-lead {
+  margin: 0;
+  align-self: center;
+  font-family: var(--hebrew);
+  font-size: 18px;
+  color: var(--ink-quiet);
+}
+
+.home-search {
+  display: flex;
+  gap: 6px;
+}
+
+.home-search-box {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--hebrew);
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--page-raised);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  padding: 8px 11px;
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.home-part {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--page-raised);
+}
+
+.home-part-title {
+  margin: 0 0 8px;
+  font-family: var(--plain);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-quiet);
+}
+
+.home-part-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.home-card {
+  font: inherit;
+  font-family: var(--hebrew);
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.home-card:hover,
+.home-card:focus-visible {
+  border-color: var(--mark);
+  color: var(--mark);
+}
+
+.home-card.is-quiet {
+  color: var(--ink-quiet);
+}
+
+.home-none {
+  margin: 0;
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
+.home-steps {
+  margin: 0;
+  padding-inline-start: 20px;
+  font-family: var(--hebrew);
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink-quiet);
+}
+
 /* Where the corpus was looked for (finding 19). The four directories used to be
  * the whole screen, in Latin, across the top of a right-to-left window. They are
  * still exactly the same four directories — on the hover of this line, because

@@ -927,6 +927,16 @@ are kept as history, not as work to pick up.
   tests and the label checks. **Not verified**: the Tauri window was not driven;
   `gh` was signed out and the box on the issue is not ticked.
 
+- [x] #67 B1 a search-first home: the no-sefer-open surface now leads with a
+  search box (phrase search through the same `find.showPhrase` door), then
+  *Continue reading* from `api.recent()`, *Today's learning* from the existing
+  luach (both tracks, with an honest not-on-shelf sentence), the open/browse
+  doors, and the three-step five-minute loop. The shelf remains the default for
+  a reader with something open, and the no-corpus door is unchanged. Held by
+  `homeRecent`/`homeLearning` in the browser tests and the label checks. **Not
+  verified**: the Tauri window was not driven; `gh` was signed out and the box on
+  the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud
