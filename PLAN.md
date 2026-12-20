@@ -769,6 +769,23 @@ are kept as history, not as work to pick up.
   shim has no personal layer, so setting there refuses and reading answers
   none. The box on the issue is not ticked; `gh` was signed out.
 
+- [x] #67 D2–E3 links grouped by what kind of book is speaking: a corpus-class
+  facet over the existing link rows, derived from each work's own taxonomy
+  (`girsa_corpus::taxonomy::class_of`, `CLASSES`) and never hand-tagged per
+  edge. The fourteen classes plus `other` have a deliberate order (commentaries,
+  targumim, Tanakh, Mishnah, Tosefta, Talmud, Midrash, Halacha, Responsa,
+  Kabbalah, Chasidut, Machshava, Mussar, Siddur), and the links panel draws a
+  class header with its edge count above the existing sefer groups, so a daf
+  with hundreds of edges can answer *which kinds of sefer are talking about this
+  line* before *which sefer*. The sefer grouping and inline words are unchanged
+  inside each class; a targum is its own class even where the shelf files it
+  under commentary, a declared/shelf commentary is `mefarshim`, and an unfiled
+  work is `other` rather than dropped. Held by the taxonomy class tests, the
+  `links.test.mjs` grouping checks, and the wire test. **Not verified**: the
+  Tauri window was not driven, and the browser fixture's sample rows have no
+  class field so they all fall under `other`. The box on the issue is not
+  ticked; `gh` was signed out.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

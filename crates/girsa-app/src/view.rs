@@ -998,6 +998,9 @@ pub struct LinkRow {
     pub outgoing: bool,
     pub at: String,
     pub work: String,
+    /// What kind of book speaks at the other end, from the work's taxonomy
+    /// (D2, E3): `mefarshim`, `targum`, `tanakh`, … `other`.
+    pub class: &'static str,
     /// The sefer at the other end, in the window's language (W41).
     pub title: String,
     /// The first words at the other end (W37), so the row reads as a row of
@@ -1049,6 +1052,7 @@ impl LinkRow {
         link: &crate::Link,
         language: crate::session::Language,
         preview: Option<String>,
+        class: &'static str,
     ) -> Self {
         Self {
             edge: girsa_link::repair::name_of(
@@ -1062,6 +1066,7 @@ impl LinkRow {
             outgoing: link.outgoing,
             at: link.other.from.to_string(),
             work: link.work.clone(),
+            class,
             title: language
                 .title_of(&link.he_title, &link.en_title)
                 .to_string(),

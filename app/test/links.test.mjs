@@ -15,6 +15,8 @@
 
 import { check } from "./harness.mjs";
 import {
+  byClass,
+  classSaid,
   drawnOpen,
   grouped,
   placeSaid,
@@ -98,6 +100,32 @@ export function run() {
     [["c", 78]],
   );
   check("no seforim is nothing to ask for", wordsOf([]), []);
+
+  // --- corpus class first, then sefer inside it (D2, E3) --------------------
+  const mixed = [
+    { ...link("rashi", "רש\"י", "א'"), class: "mefarshim" },
+    { ...link("berakhot", "ברכות", "ב."), class: "talmud" },
+    { ...link("onkelos", "אונקלוס", "א'"), class: "targum" },
+    { ...link("rashi-2", "רש\"י ב", "ב'"), class: "mefarshim" },
+    { ...link("berakhot", "ברכות", "ב:"), class: "talmud" },
+    { ...link("mystery", "נעלם", "א'"), class: "unknown-class" },
+  ];
+  const classes = byClass(mixed);
+  check(
+    "classes come in the deliberate order, with an unknown one last",
+    classes.map((one) => one.class),
+    ["mefarshim", "targum", "talmud", "unknown-class"],
+  );
+  check("a class counts every link under it", classes.map((one) => one.links), [2, 1, 2, 1]);
+  check(
+    "a sefer stays whole inside its class",
+    classes[0].groups.map((group) => [group.work, group.links.length]),
+    [["rashi", 1], ["rashi-2", 1]],
+  );
+  check("the same sefer is gathered inside its class", classes[2].groups[0].links.length, 2);
+  check("a class with no rows is not drawn", byClass([]).length, 0);
+  check("a known class has a reader's name", classSaid("talmud") === say("linkClassTalmud"), true);
+  check("an unknown class falls back to its key", classSaid("unknown-class"), "unknown-class");
 
   // --- a quotation of something that is not there any more (#45) -------------
   //

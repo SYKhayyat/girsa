@@ -1740,6 +1740,29 @@ body {
   display: none;
 }
 
+/* The kind of book speaking, above its seforim (D2, E3). A header and not a
+ * control: the count is how many edges this class contributes to the line. */
+.link-class {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 14px 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 65%, transparent);
+  background: var(--page-raised);
+  font-family: var(--hebrew);
+  font-size: 13px;
+  color: var(--ink-quiet);
+}
+
+.link-class-count {
+  font-family: var(--plain);
+  font-size: 11px;
+  min-width: 2.2em;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--mark);
+}
+
 /* One sefer's links, behind one line.
  *
  * 280 rows from 61 seforim, and 78 of them said `כף החיים` and differed by one

@@ -41,7 +41,78 @@ export function kindSaid(kinds: LinkKind[], key: string): string {
 interface Group {
   work: string;
   title: string;
+  class: string;
   links: LinkRow[];
+}
+
+/** The links of one corpus class, with the sefer groups inside it. */
+export interface ClassGroup {
+  class: string;
+  links: number;
+  groups: Group[];
+}
+
+/**
+ * The corpus classes, in the order the panel draws them (D2, E3).
+ *
+ * Commentaries first, then the canonical kinds in the order a reader learns
+ * them, and `other` last so nothing disappears. The same order as
+ * `girsa_corpus::taxonomy::CLASSES`, held here only as the display order.
+ */
+export const LINK_CLASSES = [
+  "mefarshim",
+  "targum",
+  "tanakh",
+  "mishnah",
+  "tosefta",
+  "talmud",
+  "midrash",
+  "halacha",
+  "responsa",
+  "kabbalah",
+  "chasidut",
+  "machshava",
+  "mussar",
+  "siddur",
+  "other",
+] as const;
+
+/** The reader's word for a corpus class; an unknown key falls back to itself. */
+export function classSaid(key: string): string {
+  switch (key) {
+    case "mefarshim":
+      return say("linkClassMefarshim");
+    case "targum":
+      return say("linkClassTargum");
+    case "tanakh":
+      return say("linkClassTanakh");
+    case "mishnah":
+      return say("linkClassMishnah");
+    case "tosefta":
+      return say("linkClassTosefta");
+    case "talmud":
+      return say("linkClassTalmud");
+    case "midrash":
+      return say("linkClassMidrash");
+    case "halacha":
+      return say("linkClassHalacha");
+    case "responsa":
+      return say("linkClassResponsa");
+    case "kabbalah":
+      return say("linkClassKabbalah");
+    case "chasidut":
+      return say("linkClassChasidut");
+    case "machshava":
+      return say("linkClassMachshava");
+    case "mussar":
+      return say("linkClassMussar");
+    case "siddur":
+      return say("linkClassSiddur");
+    case "other":
+      return say("linkClassOther");
+    default:
+      return key;
+  }
 }
 
 /** How many rows a sefer may have and still be drawn open. */
@@ -111,9 +182,43 @@ export function grouped(links: LinkRow[]): Group[] {
       found.links.push(link);
       continue;
     }
-    by.set(link.work, { work: link.work, title: link.title, links: [link] });
+    by.set(link.work, {
+      work: link.work,
+      title: link.title,
+      class: link.class || "other",
+      links: [link],
+    });
   }
   return [...by.values()];
+}
+
+/**
+ * The links grouped first by corpus class, then by sefer within it (D2, E3).
+ *
+ * The class order is deliberate — that is the question *what kinds of sefer
+ * are talking about this line?* — while the sefer order inside a class stays
+ * the order the engine answered in. A class with no rows is not printed.
+ */
+export function byClass(links: LinkRow[]): ClassGroup[] {
+  const groups = grouped(links);
+  const by = new Map<string, ClassGroup>();
+  for (const group of groups) {
+    const found = by.get(group.class);
+    if (found) {
+      found.links += group.links.length;
+      found.groups.push(group);
+      continue;
+    }
+    by.set(group.class, {
+      class: group.class,
+      links: group.links.length,
+      groups: [group],
+    });
+  }
+  const order = new Map<string, number>(LINK_CLASSES.map((key, at) => [key, at]));
+  return [...by.values()].sort(
+    (a, b) => (order.get(a.class) ?? LINK_CLASSES.length) - (order.get(b.class) ?? LINK_CLASSES.length),
+  );
 }
 
 /**
@@ -346,8 +451,21 @@ export class LinksView {
     // Every sefer drawn open wants its words now. They are asked for together,
     // in one request, after the last of them is on the page.
     const open: Drawn[] = [];
-    for (const group of grouped(found.links)) {
-      this.list.append(this.sefer(group, found.types, open));
+    for (const cls of byClass(found.links)) {
+      const head = document.createElement("div");
+      head.className = "link-class";
+      head.dataset.class = cls.class;
+      const label = document.createElement("span");
+      label.className = "link-class-title";
+      label.textContent = classSaid(cls.class);
+      const total = document.createElement("span");
+      total.className = "link-class-count";
+      total.textContent = String(cls.links);
+      head.append(total, label);
+      this.list.append(head);
+      for (const group of cls.groups) {
+        this.list.append(this.sefer(group, found.types, open));
+      }
     }
     void this.words(open);
     // **Last, and folded.** It was directly under the lens row, and it is a

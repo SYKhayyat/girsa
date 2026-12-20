@@ -100,7 +100,13 @@ pub(crate) fn links(
     Ok(Links {
         links: links
             .iter()
-            .map(|l| LinkRow::of(l, language, first_words(&state, l, pointing, shemos)))
+            .map(|l| {
+                let class = shelf
+                    .work(&l.work)
+                    .map(girsa_corpus::taxonomy::class_of)
+                    .unwrap_or("other");
+                LinkRow::of(l, language, first_words(&state, l, pointing, shemos), class)
+            })
             .collect(),
         incoming_unknown: touching.incoming_unknown,
         incoming_damaged: touching.incoming_damaged,

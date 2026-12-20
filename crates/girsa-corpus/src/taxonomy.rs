@@ -792,6 +792,67 @@ pub fn shelf_of(work: &Work) -> Vec<String> {
     canonical_path(&work.categories)
 }
 
+/// The corpus classes a link row can belong to, in the order the links panel
+/// shows them (D2, E3).
+///
+/// Deliberate order: commentaries first, then the canonical kinds in the order
+/// a reader learns them. `other` is last so a work nobody has classified is
+/// still countable and visible rather than dropped.
+pub const CLASSES: [&str; 15] = [
+    "mefarshim",
+    "targum",
+    "tanakh",
+    "mishnah",
+    "tosefta",
+    "talmud",
+    "midrash",
+    "halacha",
+    "responsa",
+    "kabbalah",
+    "chasidut",
+    "machshava",
+    "mussar",
+    "siddur",
+    "other",
+];
+
+/// What kind of book speaks on the other end of a link — from the work's own
+/// taxonomy, never from an edge or a hand tag (D2, E3).
+///
+/// A targum is its own class even though it is filed as commentary; a
+/// commentary is a work that declares a base or stands on a commentary shelf;
+/// everything else follows the canonical top shelf the catalogue already puts
+/// it on. The two vocabularies the corpus uses are already one path here, so
+/// this does not repeat the mapping.
+#[must_use]
+pub fn class_of(work: &Work) -> &'static str {
+    let targum = work
+        .categories
+        .iter()
+        .any(|c| c.to_ascii_lowercase().contains("targum") || c.contains("תרגום"));
+    if targum {
+        return "targum";
+    }
+    if !work.commentary_on.is_empty() || commentary_shelf(work).is_some() {
+        return "mefarshim";
+    }
+    match shelf_of(work).first().map(String::as_str) {
+        Some("תנ״ך") => "tanakh",
+        Some("משנה") => "mishnah",
+        Some("תוספתא") => "tosefta",
+        Some("תלמוד") => "talmud",
+        Some("מדרש") => "midrash",
+        Some("הלכה") => "halacha",
+        Some("שו״ת") => "responsa",
+        Some("קבלה") => "kabbalah",
+        Some("חסידות") => "chasidut",
+        Some("מחשבה") => "machshava",
+        Some("מוסר") => "mussar",
+        Some("תפילה") => "siddur",
+        _ => "other",
+    }
+}
+
 /// The top shelf, and how many of the work's own categories it used up.
 fn top_of(categories: &[&str]) -> (Vec<String>, usize) {
     for (from, to) in PREFIX {
@@ -1599,5 +1660,43 @@ mod tests {
             shelf(&["Talmud", "Bavli", "Commentary on Minor Tractates"]),
             "תלמוד/בבלי/מפרשים על מסכתות קטנות"
         );
+    }
+    #[test]
+    fn a_link_class_comes_from_the_work_and_not_the_edge() {
+        let rashi = work_of(
+            "bavli/rashi-on-berakhot",
+            &["Talmud", "Bavli", "Rishonim on Talmud", "Rashi"],
+            &["bavli/berakhot"],
+        );
+        let berakhot = work_of("bavli/berakhot", &["Talmud", "Bavli", "Seder Zeraim"], &[]);
+        let targum = work_of("onkelos", &["Tanakh", "Targum"], &[]);
+        let tanakh = work_of("bereshit", &["Tanakh", "Torah"], &[]);
+        let mishnah = work_of("mishnah/berakhot", &["Mishnah", "Seder Zeraim"], &[]);
+        let halacha = work_of(
+            "shulchan-arukh/orach-chayim",
+            &["Halakhah", "Shulchan Arukh"],
+            &[],
+        );
+        let other = work_of("machshava", &["Jewish Thought", "Musar"], &[]);
+        assert_eq!(class_of(&rashi), "mefarshim");
+        assert_eq!(class_of(&berakhot), "talmud");
+        assert_eq!(class_of(&targum), "targum");
+        assert_eq!(class_of(&tanakh), "tanakh");
+        assert_eq!(class_of(&mishnah), "mishnah");
+        assert_eq!(class_of(&halacha), "halacha");
+        assert_eq!(class_of(&other), "machshava");
+    }
+
+    #[test]
+    fn a_class_keeps_the_deliberate_order_and_other_is_last() {
+        assert_eq!(CLASSES[0], "mefarshim");
+        assert_eq!(CLASSES[1], "targum");
+        assert_eq!(CLASSES[CLASSES.len() - 1], "other");
+        let mut seen = CLASSES.to_vec();
+        let square = work_of("unfiled", &[], &[]);
+        assert_eq!(class_of(&square), "other");
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), CLASSES.len());
     }
 }
