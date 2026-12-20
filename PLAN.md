@@ -916,6 +916,17 @@ are kept as history, not as work to pick up.
   verified**: the Tauri window was not driven; `gh` was signed out and the box on
   the issue is not ticked.
 
+- [x] #67 D6 the back stack: navigation through a link, commentary, contents row
+  or citation records a per-tab return point (tab, focused pane, sefer, segment,
+  and whether the links panel was open plus the line it showed); the toolbar
+  offers *Back to …* naming the destination, and pressing it pops the stack,
+  focuses the old pane (or reopens its sefer if the pane is gone), returns to the
+  segment, and restores the links panel at the line it was showing. Stack state
+  is cleared when tabs are closed, reordered, or a desk replaces the workspace;
+  duplicate returns are not stacked. Held by `Backs`/`sameReturn` in the browser
+  tests and the label checks. **Not verified**: the Tauri window was not driven;
+  `gh` was signed out and the box on the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

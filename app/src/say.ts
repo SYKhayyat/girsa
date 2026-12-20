@@ -70,6 +70,9 @@ const WORDS = {
   ] as Both,
   openNewTab: ["פתח בלשונית חדשה", "Open in a new tab"] as Both,
   closeTab: ["סגור", "Close"] as Both,
+  backTo: ["חזרה אל {to}", "Back to {to}"] as Both,
+  backWhy: ["חזרה למקום שממנו באת", "go back to the place you came from"] as Both,
+  noBack: ["אין לאן לחזור", "nowhere to go back to"] as Both,
   closeOthers: ["סגור אחרים", "Close others"] as Both,
   closeOthersWhy: [
     "לסגור את כל הלשוניות חוץ מזו שנבחרה",

@@ -82,8 +82,10 @@ import { codeOf, sayTrouble, trouble } from "./trouble.ts";
 import { whatKey, type Pressed } from "./keys.ts";
 import { announces, ask, button, choice, glyph, region, tap } from "./controls.ts";
 import { closeOthersOrder, overflowing } from "./tabs.ts";
+import { Backs, sameReturn, type ReturnPoint } from "./history.ts";
 
 const root = document.querySelector<HTMLElement>("#app");
+const backs = new Backs();
 const picker = new Picker();
 const shelf = new ShelfView();
 const find = new SearchView();
@@ -196,6 +198,7 @@ async function main(): Promise<void> {
     // rebuilt rather than patched.
     views.clear();
     scans.clear();
+    backs.clear();
     void reload();
   });
   // Sitting down at another arrangement replaces every tab and every pane, so
@@ -204,6 +207,7 @@ async function main(): Promise<void> {
   desksview.onChanged(async () => {
     views.clear();
     scans.clear();
+    backs.clear();
     await reload();
   });
   // The one setting that cannot be redrawn into place — see
@@ -1459,6 +1463,7 @@ function dragTab(holder: HTMLElement, index: number): void {
     if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) return;
     tap((async () => {
       await api.moveTab(from, to);
+      backs.clear();
       await reload();
     })());
   });
@@ -1468,6 +1473,7 @@ function closeTabAt(open: Tab, index: number): void {
   tap((async () => {
     try {
       await api.closeTab(index);
+      backs.clear();
       for (const pane of open.panes) {
         views.delete(pane.id);
         scans.delete(pane.id);
@@ -1482,6 +1488,7 @@ function closeTabAt(open: Tab, index: number): void {
 function closeOtherTabs(tabs: Tab[], active: number): void {
   tap((async () => {
     try {
+      backs.clear();
       for (const at of closeOthersOrder(tabs.length, active)) {
         await api.closeTab(at);
         const closed = tabs[at];
@@ -1642,6 +1649,58 @@ function search(): void {
   void find.toggle(openFound);
 }
 
+/** The place and panel state to restore when *back* is pressed (D6). */
+function returnPoint(): ReturnPoint | null {
+  const open = tab();
+  if (!open || !state) return null;
+  const pane = open.focused;
+  const slug = open.panes.find((p) => p.id === pane)?.slug;
+  if (!slug) return null;
+  const at = views.get(pane)?.here() ?? scans.get(pane)?.currentId() ?? null;
+  return {
+    tab: state.workspace.active,
+    pane,
+    slug,
+    at,
+    linksOpen: linksview.isOpen,
+    linksAt: linksview.openedAt,
+  };
+}
+
+function rememberReturn(before: ReturnPoint | null): void {
+  if (!before || !state) return;
+  const now = returnPoint();
+  if (now && sameReturn(before, now)) return;
+  backs.push(state.workspace.active, before);
+}
+
+/** Return to the passage and panel the last navigation left (D6). */
+async function goBack(): Promise<void> {
+  const active = state?.workspace.active ?? 0;
+  const point = backs.pop(active);
+  if (!point) {
+    announce(say("noBack"), true);
+    return;
+  }
+  try {
+    const paneExists =
+      state?.workspace.tabs.some((t) => t.panes.some((p) => p.id === point.pane)) ?? false;
+    if (paneExists) await api.focus(point.pane);
+    else await api.openTab(point.slug, false);
+    await reload();
+    const open = tab();
+    const pane =
+      open?.panes.find((p) => p.id === point.pane) ??
+      (paneExists ? undefined : open?.panes.find((p) => p.slug === point.slug));
+    if (pane && point.at) views.get(pane.id)?.goTo({ kind: "at", ids: [point.at] }, "linked");
+    if (point.linksOpen && point.linksAt) await linksview.show(point.linksAt);
+    else if (!point.linksOpen && linksview.isOpen) linksview.close();
+  } catch (e) {
+    const t = trouble(e, "general");
+    announce(t.said, true, t.detail);
+  }
+}
+
 /// A result, opened: the sefer in a tab, at the segment that was found.
 ///
 /// The scroll goes through the same `goTo` the commentary column uses, so a hit
@@ -1653,6 +1712,7 @@ async function openFound(
   marked?: string[],
   where: "tab" | "here" | "fresh" = "tab",
 ): Promise<void> {
+  const before = returnPoint();
   // Three landings, and the two that are not the default are the reader's:
   // *"ctrl-enter is supposed to open in the same tab"* and *"there is no way to
   // open one sefer in two tabs via search"*. See `search.ts:landingOf`.
@@ -1662,6 +1722,7 @@ async function openFound(
     if (beside !== null) {
       await openBeside(beside, [slug]);
       if (id !== null) views.get(beside)?.goTo({ kind: "at", ids: [id] }, "linked");
+      rememberReturn(before);
       return;
     }
     // Nothing open to open beside, so a tab — the same answer `shelf.ts`'s
@@ -1672,16 +1733,23 @@ async function openFound(
   // No id is *open it where it was left*: a scan whose pages nobody has read
   // has no segment worth landing on, and the pane it opens is the one carrying
   // the control that reads it (W26).
-  if (id === null) return;
+  if (id === null) {
+    rememberReturn(before);
+    return;
+  }
   const open = tab();
   const pane = open?.panes.find((p) => p.slug === slug);
-  if (!pane) return;
+  if (!pane) {
+    rememberReturn(before);
+    return;
+  }
   views.get(pane.id)?.goTo({ kind: "at", ids: [id] }, "linked");
   // A hit on a page of a scan is highlighted with a rectangle on the
   // photograph rather than a span of text — spec.md §9.7's *only the highlight
   // differs*. The words come from the search that ran, not from what was typed.
   const scan = scans.get(pane.id);
   if (scan && marked?.length) scan.markWords(marked.map(bareWord));
+  rememberReturn(before);
 }
 
 /** A word without its marks, for comparing with what is drawn on a page. */
@@ -1805,6 +1873,18 @@ function toolBar(): HTMLElement {
   // settings rather than gestures, and a toolbar that carried one of the two
   // taught a reader that the other did not exist.
   const setup = button(say("settings"), say("settingsWhy"), () => void settingsview.toggle());
+  const activeTab = state?.workspace.active ?? 0;
+  const returnTo = backs.peek(activeTab);
+  if (returnTo) {
+    const back = button(
+      fill("backTo", { to: titleOf(returnTo.slug) }),
+      say("backWhy"),
+      () => void goBack(),
+    );
+    back.classList.add("tool-wide");
+    back.dataset.back = returnTo.slug;
+    bar.append(back);
+  }
   bar.append(daf, theme, ruler, nikud, showing, smaller, bigger, setup, where);
 
   // Presence (spec.md §10.6): the affordance is never offered when it would

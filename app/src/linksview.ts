@@ -303,6 +303,11 @@ export class LinksView {
     return this.element.classList.contains("is-open");
   }
 
+  /** The line the panel is showing — what a return point restores (D6). */
+  get openedAt(): string | null {
+    return this.at;
+  }
+
   constructor() {
     this.element = document.createElement("section");
     this.element.className = "links";
