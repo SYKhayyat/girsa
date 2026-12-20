@@ -194,6 +194,20 @@ async function main(): Promise<void> {
   const chrome = document.createElement("div");
   chrome.className = "app";
   root.append(chrome, ...panelElements());
+  // C10: the page's verbs at the pointer — the same actions as the toolbar and
+  // keys, put where the reader is already looking.
+  root.addEventListener("contextmenu", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest("input, textarea, select, [contenteditable='true'], .book-menu")) return;
+    const paneEl = target.closest<HTMLElement>(".pane");
+    if (!paneEl) return;
+    const paneId = Number(paneEl.dataset.pane);
+    if (!Number.isInteger(paneId)) return;
+    event.preventDefault();
+    void whenFocused(paneId);
+    openPageMenu(event.clientX, event.clientY, paneId);
+  });
   settingsview.onChanged(() => {
     // Everything on that panel can change how a sefer is drawn, so the panes are
     // rebuilt rather than patched.
@@ -3289,6 +3303,61 @@ async function keepQuery(typed: string): Promise<void> {
     const t = trouble(e, "keep_query");
     announce(t.said, true, t.detail);
   }
+}
+
+let pageMenuCleanup: (() => void) | null = null;
+
+function closePageMenu(): void {
+  document.querySelector(".page-menu")?.remove();
+  pageMenuCleanup?.();
+  pageMenuCleanup = null;
+}
+
+/** C10: right-click a text page for the verbs that were spread across panels. */
+function openPageMenu(x: number, y: number, paneId: PaneId): void {
+  closePageMenu();
+  const view = views.get(paneId);
+  if (!view) return;
+  const menu = document.createElement("div");
+  menu.className = "page-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", say("pageMenu"));
+  const item = (label: string, why: string, run: () => void): void => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "book-menu-item";
+    b.setAttribute("role", "menuitem");
+    b.textContent = label;
+    b.title = why;
+    b.addEventListener("click", (event) => {
+      event.stopPropagation();
+      closePageMenu();
+      run();
+    });
+    menu.append(b);
+  };
+  item(say("menuCopy"), say("menuCopyWhy"), () => tap(copySource()));
+  item(say("menuNote"), say("menuNoteWhy"), () => tap(noteHere()));
+  item(say("menuMark"), say("menuMarkWhy"), () => tap(markHere(false)));
+  item(say("menuBookmark"), say("menuBookmarkWhy"), () => tap(markHere(true)));
+  item(say("menuCorrect"), say("menuCorrectWhy"), () => correct());
+  item(say("links"), say("linksWhy"), () => tap(showLinks()));
+  document.body.append(menu);
+  menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - 240))}px`;
+  menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - 230))}px`;
+  const away = (event: PointerEvent): void => {
+    if (!menu.contains(event.target as Node)) closePageMenu();
+  };
+  const key = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") closePageMenu();
+  };
+  document.addEventListener("pointerdown", away, true);
+  document.addEventListener("keydown", key, true);
+  pageMenuCleanup = () => {
+    document.removeEventListener("pointerdown", away, true);
+    document.removeEventListener("keydown", key, true);
+  };
+  menu.querySelector<HTMLButtonElement>("button")?.focus();
 }
 
 /**

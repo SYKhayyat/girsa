@@ -937,6 +937,15 @@ are kept as history, not as work to pick up.
   verified**: the Tauri window was not driven; `gh` was signed out and the box on
   the issue is not ticked.
 
+- [x] #67 C10 right-click on a text page opens the page menu: copy the passage
+  with its citation, add a note, mark the selected words, bookmark the place,
+  correct a word, and open the links on the line — the existing commands, put at
+  the pointer instead of spread across panels. A right-click first focuses that
+  pane; Escape, an outside click, or choosing an item closes it. Kept out of
+  inputs and menus, and it has its own fixed class so `collision.test.mjs` still
+  knows one module owns it. **Not verified**: the Tauri window was not driven;
+  `gh` was signed out and the box on the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud
