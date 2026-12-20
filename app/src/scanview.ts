@@ -36,6 +36,7 @@ import { glyphsOf } from "./glyphs.ts";
 import { sayTrouble } from "./trouble.ts";
 import { area, button, choice, field, tap, toolStrip } from "./controls.ts";
 import { fill, say } from "./say.ts";
+import { pageText } from "./scantext.ts";
 
 /**
  * pdf.js, loaded the first time a scan is opened and not before.
@@ -113,6 +114,9 @@ export class ScanView {
   private yours: ScanMark[] = [];
   private readonly overlay: HTMLElement;
   private readonly reading: HTMLElement;
+  private readonly stage: HTMLElement;
+  private readonly textPane: HTMLElement;
+  private textMode = false;
   /** Set while the read-the-scan job is running; cleared to stop it. */
   private job = false;
   /** The render in flight, so a reader holding the arrow key down does not
@@ -179,6 +183,7 @@ export class ScanView {
       this.pageBox,
       back,
       this.goBox,
+      this.textButton(),
       this.mapButton(),
       this.readButton(),
       this.correctButton(),
@@ -199,7 +204,11 @@ export class ScanView {
     this.canvas.className = "scan-canvas";
     this.overlay = el("div", "scan-marks");
     sheet.append(this.canvas, this.overlay);
-    this.body.append(sheet);
+    this.textPane = el("aside", "scan-text");
+    this.textPane.dir = "auto";
+    this.stage = el("div", "scan-stage");
+    this.stage.append(sheet, this.textPane);
+    this.body.append(this.stage);
     this.element.append(this.body);
 
     this.body.addEventListener("pointerdown", () => this.onFocus(this.id));
@@ -359,6 +368,7 @@ export class ScanView {
     this.yours = yours;
     this.paint();
     this.drawMarks();
+    this.paintText();
     // Where the reader is, so the scan reopens on the page they left it on and
     // so a pane following this one is told. The id is the page's permanent id,
     // which is what every other pane in this window reports.
@@ -571,6 +581,7 @@ export class ScanView {
           this.words = await api.scanFix(this.slug, this.page, index, says);
           this.stopCorrecting();
           this.drawMarks();
+          this.paintText();
           await after?.();
         } catch (e) {
           sayTrouble(this.note, e, "fix");
@@ -755,6 +766,75 @@ export class ScanView {
     }
     this.reading.textContent = fill("scanPagesRead", { read: where.read, pages: where.pages });
     this.reading.classList.add("is-empty");
+  }
+
+  /** C5: read the page as text beside its photograph. */
+  private textButton(): HTMLElement {
+    const btn = button(say("scanText"), say("scanTextWhy"), () => {
+      this.textMode = !this.textMode;
+      this.body.classList.toggle("is-text", this.textMode);
+      btn.classList.toggle("is-active", this.textMode);
+      btn.setAttribute("aria-pressed", String(this.textMode));
+      this.paintText();
+    });
+    btn.setAttribute("aria-pressed", "false");
+    return btn;
+  }
+
+  /**
+   * The page's own text beside the image, with what read it and whether a
+   * machine guessed at it. The image stays the ground truth; this is the
+   * convenience for copying and checking what search sees.
+   */
+  private paintText(): void {
+    if (!this.textMode) return;
+    this.textPane.replaceChildren();
+    const head = el("div", "scan-text-head");
+    const badge = el("span", "scan-text-badge");
+    const status = el("span", "scan-text-status");
+    const copy = button(say("scanCopyText"), say("scanCopyTextWhy"), () => void this.copyPageText());
+    head.append(badge, status, copy);
+    this.textPane.append(head);
+    if (!this.words || this.words.words.length === 0) {
+      badge.textContent = say("scanTextBadgeNone");
+      badge.classList.remove("is-ocr");
+      status.textContent = say("scanTextProofNone");
+      copy.disabled = true;
+      const none = el("p", "scan-text-none");
+      none.textContent = say("scanTextNone");
+      this.textPane.append(none);
+      return;
+    }
+    const by = this.words.by ?? "";
+    badge.textContent = this.words.guessed ? say("scanTextBadgeOcr") : say("scanTextBadgeFile");
+    badge.classList.toggle("is-ocr", this.words.guessed);
+    if (this.words.guessed) {
+      status.textContent = by
+        ? fill("scanTextProofOcr", { by })
+        : say("scanTextProofOcrNoBy");
+    } else {
+      status.textContent = by
+        ? fill("scanTextProofFile", { by })
+        : say("scanTextProofFileNoBy");
+    }
+    const body = el("p", "scan-text-body");
+    body.textContent = pageText(this.words.words);
+    this.textPane.append(body);
+  }
+
+  private async copyPageText(): Promise<void> {
+    const status = this.textPane.querySelector<HTMLElement>(".scan-text-status");
+    const text = this.words ? pageText(this.words.words) : "";
+    if (!text) {
+      if (status) status.textContent = say("scanTextNone");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      if (status) status.textContent = say("copied");
+    } catch (e) {
+      if (status) sayTrouble(status, e, "copy_scan");
+    }
   }
 
   /** *Say which page is which daf* — the once-per-sefer chore. */

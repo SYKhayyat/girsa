@@ -876,6 +876,14 @@ are kept as history, not as work to pick up.
   window was not driven; `gh` was signed out and the box on the issue is not
   ticked.
 
+- [x] #67 C5 text mode for a scan: the scan's bar offers *Text* to show the
+  page's read text beside its photograph, with its OCR/file badge, what read it
+  (machine or file text), and a *Copy page text* button that says when the page
+  has not been read yet or the clipboard refuses. Correcting a word updates the
+  text beside the image too. Held by `pageText` in the browser tests and the
+  label checks. **Not verified**: the Tauri window was not driven; `gh` was
+  signed out and the box on the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

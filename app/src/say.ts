@@ -1585,6 +1585,25 @@ const WORDS = {
   scanSayOnce: ["אמור איזה עמוד הוא איזה דף, פעם אחת", "say which page is which daf, once"] as Both,
   scanRead: ["קרא", "Read"] as Both,
   scanReadWhy: ["קרא את המילים שבסריקה — אפשר להפסיק בכל רגע", "read the words in the scan — you can stop at any moment"] as Both,
+  scanText: ["טקסט", "Text"] as Both,
+  scanTextWhy: [
+    "הצג את הטקסט שלצד התמונה — מה שהחיפוש קורא",
+    "show the text beside the image — what search reads",
+  ] as Both,
+  scanTextBadgeOcr: ["OCR", "OCR"] as Both,
+  scanTextBadgeFile: ["טקסט הקובץ", "File text"] as Both,
+  scanTextBadgeNone: ["לא נקרא", "Not read"] as Both,
+  scanTextProofOcr: ["מכונה קראה · {by}", "machine-read · {by}"] as Both,
+  scanTextProofOcrNoBy: ["מכונה קראה", "machine-read"] as Both,
+  scanTextProofFile: ["נקרא מהקובץ · {by}", "read from the file · {by}"] as Both,
+  scanTextProofFileNoBy: ["נקרא מהקובץ", "read from the file"] as Both,
+  scanTextProofNone: ["העמוד הזה עוד לא נקרא", "this page has not been read yet"] as Both,
+  scanTextNone: [
+    "אין כאן טקסט עדיין — לחצו ״קרא״ כדי לקרוא את הסריקה",
+    "no text here yet — press Read to read the scan",
+  ] as Both,
+  scanCopyText: ["העתק טקסט", "Copy page text"] as Both,
+  scanCopyTextWhy: ["העתק את מה שהחיפוש קורא בעמוד", "copy what search reads on this page"] as Both,
   /** Correcting the engine on the photograph itself (W21). `scan_fix` was a
    * command with no door: a word plainly wrong on the page had nothing to
    * click. */

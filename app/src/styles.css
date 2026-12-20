@@ -3780,10 +3780,93 @@ body {
    page — so a rectangle given in fractions of the page is positioned in
    percentages and stays right at every zoom. A mark positioned in pixels of
    the render would sit in the margin the moment the window is resized. */
+.scan-stage {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
 .scan-sheet {
   position: relative;
   display: inline-block;
   line-height: 0;
+}
+
+.scan-text {
+  display: none;
+  flex: 1;
+  min-width: 220px;
+  max-width: 46ch;
+  align-self: stretch;
+  font-family: var(--hebrew);
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--ink);
+  background: var(--page-raised);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.scan-body.is-text .scan-text {
+  display: block;
+}
+
+.scan-text-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
+.scan-text-badge {
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.scan-text-badge.is-ocr {
+  border-color: var(--mark);
+  color: var(--mark);
+}
+
+.scan-text-status {
+  flex: 1;
+  min-width: 8ch;
+}
+
+.scan-text-head button {
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.scan-text-head button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.scan-text-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scan-text-none {
+  margin: 0;
+  color: var(--ink-quiet);
+  font-family: var(--plain);
+  font-size: 13px;
 }
 
 .scan-sheet::after {
