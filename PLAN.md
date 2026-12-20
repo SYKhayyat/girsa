@@ -959,6 +959,19 @@ are kept as history, not as work to pick up.
   knows one module owns it. **Not verified**: the Tauri window was not driven;
   `gh` was signed out and the box on the issue is not ticked.
 
+- [x] #67 C9 select a region of a scan: the scan bar's *Select region* toggle
+  lets the reader drag a rectangle over the photograph; the page's OCR word
+  boxes are filtered to those overlapping the rectangle (`regionText`, same
+  reading-order line grouping as the whole page), and the result panel shows the
+  text with *Copy text*, *Search this region* (opens the search panel with the
+  phrase), and *Save image* (crops the rendered canvas to a PNG download), plus
+  a clear action. A page nobody has read says so instead of inventing text, and
+  a rectangle over no words says there is nothing recognized there. The
+  selection box is drawn in percentages of the page and survives redraws.
+  **Not verified**: the Tauri window and a real drag were not driven in this
+  session; the browser suite holds `regionText` directly, and `gh` was signed
+  out so the box is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

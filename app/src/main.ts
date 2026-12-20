@@ -789,7 +789,9 @@ async function draw(): Promise<void> {
     redrawTabs();
 
     if (text.work.scan) {
-      const scan = new ScanView(pane.id, pane.slug, whenMoved, whenFocused);
+      const scan = new ScanView(pane.id, pane.slug, whenMoved, whenFocused, (text) => {
+        void find.showPhrase(openFound, text);
+      });
       scans.set(pane.id, scan);
       addScanControls(scan, pane.id);
       slot.replaceChildren(scan.element);

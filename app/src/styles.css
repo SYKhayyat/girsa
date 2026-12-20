@@ -4026,6 +4026,69 @@ body {
   cursor: default;
 }
 
+/* C9: the region drag on a scan. The box rides above the marks and below the
+ * correction field; it never takes the pointer itself, because the sheet's
+ * pointerdown is what starts a new rectangle. */
+.scan-body.is-selecting .scan-sheet {
+  cursor: crosshair;
+}
+
+.scan-region {
+  flex: 1;
+  min-width: 220px;
+  max-width: 46ch;
+  align-self: stretch;
+  font-family: var(--hebrew);
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--ink);
+  background: var(--page-raised);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.scan-region[hidden] {
+  display: none;
+}
+
+.scan-region-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-family: var(--plain);
+  font-size: 12px;
+}
+
+.scan-region-actions button {
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.scan-region-actions button:hover,
+.scan-region-actions button:focus-visible {
+  border-color: var(--mark);
+  color: var(--mark);
+}
+
+.scan-region-box {
+  position: absolute;
+  z-index: 1;
+  border: 1.5px solid var(--mark);
+  background: color-mix(in srgb, var(--mark) 12%, transparent);
+  pointer-events: none;
+}
+
+.scan-region-box[hidden] {
+  display: none;
+}
+
 .scan-text-body {
   margin: 0;
   white-space: pre-wrap;

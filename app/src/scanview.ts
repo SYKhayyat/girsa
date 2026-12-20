@@ -36,7 +36,7 @@ import { glyphsOf } from "./glyphs.ts";
 import { sayTrouble } from "./trouble.ts";
 import { area, button, choice, field, tap, toolStrip } from "./controls.ts";
 import { fill, say } from "./say.ts";
-import { pageText } from "./scantext.ts";
+import { pageText, regionText } from "./scantext.ts";
 import { aspectRatio, quantizedWidth, spreadPair } from "./scanpage.ts";
 
 /**
@@ -122,6 +122,10 @@ export class ScanView {
   private readonly sheet: HTMLElement;
   private readonly secondSheet: HTMLElement;
   private readonly secondCanvas: HTMLCanvasElement;
+  private readonly regionPane: HTMLElement;
+  private readonly regionBox: HTMLElement;
+  private region: { left: number; top: number; right: number; bottom: number } | null = null;
+  private selecting = false;
   private spread = false;
   /** Set while the read-the-scan job is running; cleared to stop it. */
   private job = false;
@@ -138,6 +142,7 @@ export class ScanView {
     slug: string,
     private readonly onMove: (pane: PaneId, at: string) => void,
     private readonly onFocus: (pane: PaneId) => void,
+    private readonly onSearch: (text: string) => void = () => undefined,
   ) {
     this.id = id;
     this.slug = slug;
@@ -191,6 +196,7 @@ export class ScanView {
       this.goBox,
       this.textButton(),
       this.spreadButton(),
+      this.regionButton(),
       this.mapButton(),
       this.readButton(),
       this.correctButton(),
@@ -218,11 +224,17 @@ export class ScanView {
     this.secondSheet.append(this.secondCanvas);
     this.textPane = el("aside", "scan-text");
     this.textPane.dir = "auto";
+    this.regionPane = el("aside", "scan-region");
+    this.regionPane.hidden = true;
+    this.regionBox = el("div", "scan-region-box");
+    this.regionBox.hidden = true;
     this.stage = el("div", "scan-stage");
-    this.stage.append(this.sheet, this.secondSheet, this.textPane);
+    this.stage.append(this.sheet, this.secondSheet, this.textPane, this.regionPane);
+    this.sheet.append(this.regionBox);
     this.body.append(this.stage);
     this.element.append(this.body);
 
+    this.sheet.addEventListener("pointerdown", (event) => this.regionStart(event));
     this.body.addEventListener("pointerdown", () => this.onFocus(this.id));
     this.body.addEventListener("focus", () => this.onFocus(this.id));
     this.body.addEventListener("keydown", (event) => {
@@ -359,6 +371,7 @@ export class ScanView {
   }
 
   private async draw(): Promise<void> {
+    this.clearRegion();
     const known = aspects.get(this.slug);
     if (known !== undefined) this.canvas.style.aspectRatio = String(known);
     const mine = this.drawing.then(async () => {
@@ -633,6 +646,7 @@ export class ScanView {
           this.stopCorrecting();
           this.drawMarks();
           this.paintText();
+          this.paintRegion();
           await after?.();
         } catch (e) {
           sayTrouble(this.note, e, "fix");
@@ -675,16 +689,21 @@ export class ScanView {
 
   /** *Highlight words* — the toggle that makes a click pick instead of correct. */
   private markButton(): HTMLElement {
-    return button(say("scanMark"), say("scanMarkWhy"), () => {
+    const btn = button(say("scanMark"), say("scanMarkWhy"), () => {
       this.marking = !this.marking;
       // The two modes are exclusive. Both make every box clickable and a click
       // cannot mean two things, so turning one on turns the other off rather
       // than leaving a reader to find out which one they are in by clicking.
-      if (this.marking) this.correcting = false;
+      if (this.marking) {
+        this.correcting = false;
+        this.stopSelecting();
+      }
       this.from = null;
       this.stopCorrecting();
       this.drawMarks();
     });
+    btn.classList.add("scan-mark-btn");
+    return btn;
   }
 
   private stopCorrecting(): void {
@@ -694,13 +713,18 @@ export class ScanView {
 
   /** *Correct a word* — the toggle that makes every box on the page clickable. */
   private correctButton(): HTMLElement {
-    return button(say("scanFix"), say("scanFixWhy"), () => {
+    const btn = button(say("scanFix"), say("scanFixWhy"), () => {
       this.correcting = !this.correcting;
-      if (this.correcting) this.marking = false;
+      if (this.correcting) {
+        this.marking = false;
+        this.stopSelecting();
+      }
       this.from = null;
       this.stopCorrecting();
       this.drawMarks();
     });
+    btn.classList.add("scan-fix-btn");
+    return btn;
   }
 
   /**
@@ -899,6 +923,198 @@ export class ScanView {
     } catch (e) {
       if (status) sayTrouble(status, e, "copy_scan");
     }
+  }
+
+  /** C9: drag a rectangle on the picture and take its text or its crop. */
+  private regionButton(): HTMLElement {
+    const btn = button(say("scanRegion"), say("scanRegionWhy"), () => {
+      this.setSelecting(!this.selecting, btn);
+    });
+    btn.classList.add("scan-region-btn");
+    btn.setAttribute("aria-pressed", "false");
+    return btn;
+  }
+
+  private setSelecting(on: boolean, btn?: HTMLButtonElement): void {
+    this.selecting = on;
+    this.body.classList.toggle("is-selecting", on);
+    const target =
+      btn ?? this.element.querySelector<HTMLButtonElement>(".scan-region-btn");
+    target?.classList.toggle("is-active", on);
+    target?.setAttribute("aria-pressed", String(on));
+    if (on) {
+      this.correcting = false;
+      this.marking = false;
+      this.from = null;
+      this.stopCorrecting();
+      this.drawMarks();
+    } else if (!this.region) {
+      this.regionBox.hidden = true;
+    }
+    this.paintRegion();
+  }
+
+  private stopSelecting(): void {
+    if (this.selecting) this.setSelecting(false);
+  }
+
+  private showRegionBox(rect: {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  }): void {
+    this.regionBox.hidden = false;
+    this.regionBox.style.left = `${rect.left * 100}%`;
+    this.regionBox.style.top = `${rect.top * 100}%`;
+    this.regionBox.style.width = `${(rect.right - rect.left) * 100}%`;
+    this.regionBox.style.height = `${(rect.bottom - rect.top) * 100}%`;
+  }
+
+  private clearRegion(): void {
+    this.region = null;
+    this.regionBox.hidden = true;
+    this.regionPane.hidden = true;
+    this.regionPane.replaceChildren();
+  }
+
+  private regionStart(event: PointerEvent): void {
+    if (!this.selecting || event.button !== 0) return;
+    const sheet = this.sheet.getBoundingClientRect();
+    if (sheet.width <= 0 || sheet.height <= 0) return;
+    event.preventDefault();
+    const previous = this.region;
+    const at = (pointer: { clientX: number; clientY: number }): [number, number] => [
+      Math.min(1, Math.max(0, (pointer.clientX - sheet.left) / sheet.width)),
+      Math.min(1, Math.max(0, (pointer.clientY - sheet.top) / sheet.height)),
+    ];
+    const [x0, y0] = at(event);
+    const apply = (pointer: { clientX: number; clientY: number }) => {
+      const [x1, y1] = at(pointer);
+      const rect = {
+        left: Math.min(x0, x1),
+        top: Math.min(y0, y1),
+        right: Math.max(x0, x1),
+        bottom: Math.max(y0, y1),
+      };
+      this.showRegionBox(rect);
+      return rect;
+    };
+    const move = (ev: PointerEvent): void => {
+      apply(ev);
+    };
+    const up = (ev: PointerEvent): void => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      const rect = apply(ev);
+      if (rect.right - rect.left < 0.01 || rect.bottom - rect.top < 0.01) {
+        this.region = previous;
+        if (previous) this.showRegionBox(previous);
+        else this.regionBox.hidden = true;
+        this.paintRegion();
+        return;
+      }
+      this.region = rect;
+      this.paintRegion();
+      this.setSelecting(false);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  private paintRegion(): void {
+    if (!this.region) {
+      if (!this.selecting) {
+        this.regionPane.hidden = true;
+        this.regionPane.replaceChildren();
+        return;
+      }
+      this.regionPane.hidden = false;
+      this.regionPane.replaceChildren();
+      const head = el("div", "scan-text-head");
+      const badge = el("span", "scan-text-badge");
+      badge.textContent = say("scanRegionTitle");
+      head.append(badge);
+      const hint = el("p", "scan-text-none");
+      hint.textContent = say("scanRegionEmpty");
+      this.regionPane.append(head, hint);
+      return;
+    }
+    this.regionPane.hidden = false;
+    const text = this.words ? regionText(this.words.words, this.region) : "";
+    this.regionPane.replaceChildren();
+    const head = el("div", "scan-text-head");
+    const badge = el("span", "scan-text-badge");
+    badge.textContent = say("scanRegionTitle");
+    const status = el("span", "scan-text-status");
+    const clear = button(say("scanRegionClear"), say("scanRegionClearWhy"), () => {
+      this.clearRegion();
+      this.stopSelecting();
+    });
+    head.append(badge, status, clear);
+    this.regionPane.append(head);
+    if (!this.words) {
+      const none = el("p", "scan-text-none");
+      none.textContent = say("scanRegionUnread");
+      this.regionPane.append(none);
+      return;
+    }
+    if (!text) {
+      const none = el("p", "scan-text-none");
+      none.textContent = say("scanRegionNone");
+      this.regionPane.append(none);
+      return;
+    }
+    const actions = el("div", "scan-region-actions");
+    const copy = button(say("scanRegionCopy"), say("scanRegionCopyWhy"), () =>
+      this.copyRegion(text, status),
+    );
+    const look = button(say("scanRegionSearch"), say("scanRegionSearchWhy"), () => {
+      this.onSearch(text);
+    });
+    const save = button(say("scanRegionSave"), say("scanRegionSaveWhy"), () =>
+      this.saveRegion(status),
+    );
+    actions.append(copy, look, save);
+    const body = el("p", "scan-text-body");
+    body.textContent = text;
+    this.regionPane.append(actions, body);
+  }
+
+  private async copyRegion(text: string, status: HTMLElement): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = say("copied");
+    } catch (e) {
+      sayTrouble(status, e, "copy_scan");
+    }
+  }
+
+  private async saveRegion(status: HTMLElement): Promise<void> {
+    if (!this.region) return;
+    const source = this.canvas;
+    const sx = Math.round(source.width * this.region.left);
+    const sy = Math.round(source.height * this.region.top);
+    const sw = Math.max(1, Math.round(source.width * (this.region.right - this.region.left)));
+    const sh = Math.max(1, Math.round(source.height * (this.region.bottom - this.region.top)));
+    const crop = document.createElement("canvas");
+    crop.width = sw;
+    crop.height = sh;
+    const context = crop.getContext("2d");
+    if (!context) return;
+    context.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
+    const blob = await new Promise<Blob | null>((give) => crop.toBlob(give, "image/png"));
+    if (!blob) {
+      status.textContent = say("scanRegionNone");
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `girsa-${this.slug.replace(/[^a-z0-9-]+/gi, "-")}-p${this.page}.png`;
+    link.click();
+    URL.revokeObjectURL(url);
+    status.textContent = say("scanRegionSaved");
   }
 
   /** *Say which page is which daf* — the once-per-sefer chore. */

@@ -26,3 +26,23 @@ export function pageText(words: readonly WordBox[]): string {
   }
   return out.trim();
 }
+
+/** The part of a page's OCR words that falls inside a rectangle, as page text.
+ *
+ * A word belongs to the region when its box overlaps it at all: a reader
+ * dragging around a line clips the edge of a letter, not a word. The words stay
+ * in the engine's reading order and use the same line grouping as the whole
+ * page, so a region reads the same way the page does. */
+export function regionText(
+  words: readonly WordBox[],
+  rect: { left: number; top: number; right: number; bottom: number },
+): string {
+  const inside = words.filter(
+    (word) =>
+      word.right > rect.left &&
+      word.left < rect.right &&
+      word.bottom > rect.top &&
+      word.top < rect.bottom,
+  );
+  return pageText(inside);
+}

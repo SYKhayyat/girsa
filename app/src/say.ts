@@ -1633,6 +1633,27 @@ const WORDS = {
   scanCopyTextWhy: ["העתק את מה שהחיפוש קורא בעמוד", "copy what search reads on this page"] as Both,
   scanSpread: ["שני עמודים", "Spread"] as Both,
   scanSpreadWhy: ["הצג שני עמודים זה לצד זה", "show two pages side by side"] as Both,
+  scanRegion: ["קטע מהתמונה", "Select region"] as Both,
+  scanRegionWhy: [
+    "גררו מלבן על התמונה כדי לקחת את הטקסט והתמונה שלו",
+    "drag a rectangle on the image to take its text and crop",
+  ] as Both,
+  scanRegionTitle: ["הקטע הנבחר", "Selected region"] as Both,
+  scanRegionCopy: ["העתק טקסט", "Copy text"] as Both,
+  scanRegionCopyWhy: ["העתק את הטקסט שבתוך המלבן", "copy the text inside the rectangle"] as Both,
+  scanRegionSearch: ["חפש את הקטע", "Search this region"] as Both,
+  scanRegionSearchWhy: ["חפש את מילות הקטע במדף", "search the shelf for this region's words"] as Both,
+  scanRegionSave: ["שמור תמונה", "Save image"] as Both,
+  scanRegionSaveWhy: ["שמור את המלבן כתמונת PNG", "save the rectangle as a PNG"] as Both,
+  scanRegionClear: ["נקה", "Clear"] as Both,
+  scanRegionClearWhy: ["בטל את בחירת הקטע", "clear the region selection"] as Both,
+  scanRegionNone: ["אין כאן טקסט מזוהה", "no recognized text in this region"] as Both,
+  scanRegionUnread: [
+    "העמוד הזה עוד לא נקרא, אז אין טקסט לבחור",
+    "this page has not been read yet, so there is no text to take",
+  ] as Both,
+  scanRegionEmpty: ["בחרו מלבן על התמונה", "drag a rectangle on the image"] as Both,
+  scanRegionSaved: ["התמונה נשמרה", "image saved"] as Both,
   /** Correcting the engine on the photograph itself (W21). `scan_fix` was a
    * command with no door: a word plainly wrong on the page had nothing to
    * click. */
