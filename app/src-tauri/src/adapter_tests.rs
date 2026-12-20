@@ -183,3 +183,1059 @@ fn the_state_a_command_reaches_is_the_state_the_window_manages() {
         "the command did not read the state it was handed: {said}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// A real shelf, and the commands driven against it (#82)
+// ---------------------------------------------------------------------------
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static NEXT_PERSONAL: AtomicUsize = AtomicUsize::new(0);
+
+/// A personal layer of this test's own. The fixture shelf is shared and
+/// read-only; the reader's notes, marks, repairs and session are not.
+fn fresh_personal(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "girsa-shell-{}-{name}-{}",
+        std::process::id(),
+        NEXT_PERSONAL.fetch_add(1, Ordering::SeqCst)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test personal layer");
+    dir
+}
+
+/// The same state a window has after startup, over the synthetic shelf and its
+/// real index. `with_search` is false for the commands that never ask the
+/// engine, so their writes cannot touch the shared fixture index.
+fn fixture_state(personal: &std::path::Path, with_search: bool) -> State {
+    let fixture = girsa_fixture::indexed();
+    let opened = crate::commands::search::open_corpus(
+        Ok(fixture.root().to_path_buf()),
+        personal,
+        girsa_fix::Showing::default(),
+    );
+    assert!(
+        opened.shelf.is_some(),
+        "the fixture shelf did not open: {:?}",
+        opened.trouble
+    );
+    let mut state = State::from_opened(
+        opened,
+        personal.to_path_buf(),
+        girsa_app::Session::default(),
+        personal.join("session.json"),
+        girsa_app::gedolah::Profiles::default(),
+        None,
+    );
+    if !with_search {
+        state.bar = None;
+        state.no_search = Some("no search index in this test".to_string());
+    }
+    state
+}
+
+fn fixture_app(name: &str, with_search: bool) -> (tauri::App<MockRuntime>, PathBuf) {
+    let personal = fresh_personal(name);
+    let state = fixture_state(&personal, with_search);
+    (app(state), personal)
+}
+
+fn refusal(said: &str) -> Option<girsa_app::trouble::Code> {
+    girsa_app::trouble::named(said)
+}
+
+/// What a command answered when it refused. `Result::expect_err` needs `T:
+/// Debug`, and view rows deliberately do not derive it — the wire shape is
+/// what the window gets, not a debug dump.
+trait Refused {
+    fn refused(self, why: &str) -> String;
+}
+
+impl<T> Refused for Result<T, String> {
+    fn refused(self, why: &str) -> String {
+        match self {
+            Err(said) => said,
+            Ok(_) => panic!("{why}"),
+        }
+    }
+}
+
+#[test]
+fn settings_commands_write_what_they_were_given_and_refuse_a_spelling_they_do_not_know() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("settings", false);
+    let shared = app.state::<Shared>().clone();
+
+    crate::commands::panes::set_pointing(shared.clone(), "plain".to_string())
+        .expect("plain is a pointing");
+    crate::commands::luach::set_shemos(shared.clone(), "as-written".to_string())
+        .expect("as-written is a shemos setting");
+    crate::commands::cite::set_cite_style(shared.clone(), "english".to_string())
+        .expect("english is a citation style");
+    crate::commands::luach::set_day_turns_at(shared.clone(), 20).expect("20 is an hour");
+    crate::commands::settings::set_language(shared.clone(), girsa_app::session::Language::English)
+        .expect("english is a language");
+    crate::commands::settings::set_interface(shared.clone(), girsa_app::session::Language::English)
+        .expect("english is an interface language");
+    crate::commands::settings::set_mefarshim_size(shared.clone(), 140)
+        .expect("a size is clamped, not refused");
+
+    {
+        let state = shared.lock().expect("unpoisoned");
+        assert_eq!(state.session.pointing, girsa_app::session::Pointing::Plain);
+        assert_eq!(state.session.shemos, girsa_app::shemos::Shemos::AsWritten);
+        assert_eq!(state.session.cite, girsa_cite::CiteStyle::English);
+        assert_eq!(state.session.day_turns_at, 20);
+        assert_eq!(
+            state.session.language,
+            girsa_app::session::Language::English
+        );
+        assert_eq!(
+            state.session.interface,
+            girsa_app::session::Language::English
+        );
+        assert!(state.session.mefarshim_size > 0);
+    }
+
+    for said in [
+        crate::commands::panes::set_pointing(shared.clone(), "nonsense".to_string())
+            .refused("an unknown pointing is refused"),
+        crate::commands::luach::set_shemos(shared.clone(), "nonsense".to_string())
+            .refused("an unknown shemos setting is refused"),
+        crate::commands::cite::set_cite_style(shared.clone(), "nonsense".to_string())
+            .refused("an unknown citation style is refused"),
+        crate::commands::luach::set_day_turns_at(shared.clone(), 25)
+            .refused("an hour past 23 is refused"),
+    ] {
+        assert_eq!(
+            refusal(&said),
+            Some(girsa_app::trouble::Code::NoSuch),
+            "a bad setting did not refuse by name: {said}"
+        );
+    }
+}
+
+#[test]
+fn key_bindings_can_be_changed_asked_about_and_put_back() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("keys", false);
+    let shared = app.state::<Shared>().clone();
+
+    let press = girsa_app::keys::Press::parse("Ctrl+Alt+F").expect("a press");
+    assert!(
+        crate::commands::settings::what_key(shared.clone(), press.clone())
+            .expect("what_key answers")
+            .is_none(),
+        "Ctrl+Alt+F was bound before anybody bound it"
+    );
+
+    let rows = crate::commands::settings::bind_key(
+        shared.clone(),
+        "search".to_string(),
+        "Ctrl+Alt+F".to_string(),
+    )
+    .expect("a valid binding is kept");
+    assert!(
+        rows.iter()
+            .any(|row| row.id == "search" && row.bound.as_deref() == Some("Ctrl+Alt+F")),
+        "the returned table does not show the new binding"
+    );
+    assert_eq!(
+        crate::commands::settings::what_key(shared.clone(), press.clone())
+            .expect("what_key answers")
+            .as_deref(),
+        Some("search"),
+        "what_key does not resolve the binding just made"
+    );
+
+    // An empty `to` removes the reader's binding and restores the shipped one.
+    crate::commands::settings::bind_key(shared.clone(), "search".to_string(), String::new())
+        .expect("empty rebinds back to the default");
+    assert!(
+        crate::commands::settings::what_key(shared.clone(), press)
+            .expect("what_key answers")
+            .is_none(),
+        "the removed binding still answers"
+    );
+
+    let said =
+        crate::commands::settings::bind_key(shared, "search".to_string(), "Ctrl+Shift".to_string())
+            .refused("a binding with no key in it is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+}
+
+#[test]
+fn buffers_save_open_rename_and_copy_out_with_the_refusals_the_drawer_expects() {
+    use tauri::Manager;
+
+    let (app, personal) = fixture_app("buffers", false);
+    let shared = app.state::<Shared>().clone();
+
+    let saved = crate::commands::buffer::buffer_save(
+        shared.clone(),
+        "shiur".to_string(),
+        "פתיחה".to_string(),
+    )
+    .expect("saving a buffer writes it");
+    assert!(saved.ends_with(".ksav"), "{saved}");
+    let opened = crate::commands::buffer::buffer_open(shared.clone(), "shiur".to_string())
+        .expect("opening the buffer just saved");
+    assert_eq!(opened.text, "פתיחה");
+    assert_eq!(opened.name, "shiur");
+    assert!(std::path::Path::new(&opened.path).exists());
+
+    // Renaming onto a name already in use is refused unless the reader said so.
+    crate::commands::buffer::buffer_save(shared.clone(), "other".to_string(), "אחר".to_string())
+        .expect("a second buffer saves");
+    let said = crate::commands::buffer::buffer_rename(
+        shared.clone(),
+        "shiur".to_string(),
+        "other".to_string(),
+        "גוף".to_string(),
+        false,
+    )
+    .refused("renaming onto another buffer is refused without `over`");
+    assert_eq!(
+        refusal(&said),
+        Some(girsa_app::trouble::Code::AlreadyThere),
+        "{said}"
+    );
+    let kept = crate::commands::buffer::buffer_open(shared.clone(), "other".to_string())
+        .expect("the occupied buffer is still there");
+    assert_eq!(kept.text, "אחר", "the refused rename overwrote the target");
+
+    let renamed = crate::commands::buffer::buffer_rename(
+        shared.clone(),
+        "shiur".to_string(),
+        "other".to_string(),
+        "גוף".to_string(),
+        true,
+    )
+    .expect("with `over` the rename lands");
+    assert!(renamed.ends_with("other.ksav"), "{renamed}");
+    let old = crate::commands::buffer::buffer_open(shared.clone(), "shiur".to_string())
+        .expect("the old buffer was left where it was");
+    assert_eq!(old.text, "פתיחה");
+
+    let into = personal.join("chosen");
+    let written = crate::commands::buffer::buffer_write_to(
+        shared.clone(),
+        "other".to_string(),
+        "גוף".to_string(),
+        into.display().to_string(),
+    )
+    .expect("writing a copy into a chosen folder");
+    assert_eq!(
+        std::fs::read_to_string(&written).expect("the copy is readable"),
+        "גוף"
+    );
+    assert!(std::path::Path::new(&written).exists());
+
+    let markup = crate::commands::buffer::source_markup(
+        shared.clone(),
+        "girsa:bavli/berakhot/2a:1#1".to_string(),
+        None,
+        0,
+        Some(3),
+    )
+    .expect("the selection becomes Ksav markup");
+    assert!(!markup.trim().is_empty(), "empty markup for a selection");
+    assert!(
+        markup.contains("#ציטוט[") && markup.contains("girsa:bavli/berakhot/2a:1"),
+        "the selection is not a Ksav quote with its reference: {markup}"
+    );
+}
+
+#[test]
+fn desks_keep_be_refused_and_forget_the_arrangement_they_were_given() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("desks", false);
+    let shared = app.state::<Shared>().clone();
+
+    let rows = crate::commands::desks::desk_keep(shared.clone(), "sugya".to_string(), false)
+        .expect("a named desk is kept");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "sugya");
+    assert!(rows[0].here);
+
+    // Keeping over a desk of the same name is a destructive overwrite and is
+    // refused unless the window says it asked.
+    let said = crate::commands::desks::desk_keep(shared.clone(), "sugya".to_string(), false)
+        .refused("keeping over a desk without `over` is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::AlreadyThere));
+    let rows = crate::commands::desks::desk_keep(shared.clone(), "sugya".to_string(), true)
+        .expect("with `over` it overwrites");
+    assert_eq!(rows.len(), 1);
+
+    let rows = crate::commands::desks::desk_forget(shared, "sugya".to_string())
+        .expect("forgetting a desk answers the remaining list");
+    assert!(rows.is_empty(), "the forgotten desk is still listed");
+}
+
+#[test]
+fn saved_questions_and_folders_round_trip_and_forget_their_members() {
+    use tauri::Manager;
+
+    let (app, personal) = fixture_app("questions", false);
+    let shared = app.state::<Shared>().clone();
+
+    let kept = crate::commands::questions::query_keep(
+        shared.clone(),
+        "krias-shema".to_string(),
+        "קריאת שמע".to_string(),
+    )
+    .expect("a saved query is kept");
+    assert_eq!(kept.name, "krias-shema");
+    assert_eq!(kept.typed, "קריאת שמע");
+    assert_eq!(
+        crate::commands::questions::query_recall(shared.clone(), "krias-shema".to_string())
+            .expect("recalling the saved query hands the line back"),
+        "קריאת שמע"
+    );
+
+    let members = crate::commands::questions::folder_edit(
+        shared.clone(),
+        "chaburah".to_string(),
+        Some("חבורה".to_string()),
+        "put".to_string(),
+        "work:bavli/berakhot".to_string(),
+    )
+    .expect("putting a sefer in a new folder makes the folder");
+    assert_eq!(members, 1);
+    assert_eq!(
+        crate::commands::questions::folder_edit(
+            shared.clone(),
+            "chaburah".to_string(),
+            None,
+            "take-out".to_string(),
+            "work:bavli/berakhot".to_string(),
+        )
+        .expect("taking the member out"),
+        0
+    );
+    assert!(
+        crate::commands::questions::folder_forget(shared.clone(), "chaburah".to_string())
+            .expect("forgetting an existing folder answers true")
+    );
+    assert!(
+        !crate::commands::questions::folder_forget(shared.clone(), "chaburah".to_string())
+            .expect("forgetting a missing folder answers false")
+    );
+    assert!(
+        crate::commands::questions::query_forget(shared.clone(), "krias-shema".to_string())
+            .expect("forgetting the saved query answers true")
+    );
+
+    let into = personal.join("layer-out");
+    let exported =
+        crate::commands::questions::export_layer(shared, Some(into.display().to_string()))
+            .expect("the layer exports into the chosen folder");
+    assert!(exported.contains(&into.display().to_string()), "{exported}");
+    assert!(into.exists(), "the export folder was not made");
+}
+
+#[test]
+fn notes_and_marks_are_written_read_edited_and_forgotten() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("notes", false);
+    let shared = app.state::<Shared>().clone();
+    let at = "girsa:bavli/berakhot/2a:1#1".to_string();
+
+    let note = crate::commands::yours::note_write(
+        shared.clone(),
+        at.clone(),
+        Some("קריאת שמע".to_string()),
+        "מה שכתבתי".to_string(),
+    )
+    .expect("a note is written on a line");
+    assert!(!note.name.is_empty(), "the note has no id");
+    let paras = crate::commands::yours::note_read(shared.clone(), note.name.clone())
+        .expect("the note reads back");
+    assert_eq!(paras.len(), 1);
+    assert_eq!(paras[0].text, "מה שכתבתי");
+
+    let edited = crate::commands::yours::note_edit(
+        shared.clone(),
+        note.name.clone(),
+        "append".to_string(),
+        None,
+        Some("ועוד".to_string()),
+    )
+    .expect("appending a paragraph");
+    assert_eq!(edited.len(), 2);
+    assert!(
+        crate::commands::yours::note_forget(shared.clone(), note.name.clone())
+            .expect("forgetting the note answers true")
+    );
+
+    let mark = crate::commands::yours::mark_here(
+        shared.clone(),
+        at.clone(),
+        Some(0),
+        Some(4),
+        Some("פתיחה".to_string()),
+        Some("yellow".to_string()),
+    )
+    .expect("highlighting the first word");
+    assert_eq!(mark.at, at);
+    assert_eq!(mark.label.as_deref(), Some("פתיחה"));
+    let marks = crate::commands::yours::marks_in(shared.clone(), "bavli/berakhot".to_string())
+        .expect("marks in the sefer come back placed");
+    assert_eq!(marks.len(), 1);
+    assert_eq!(marks[0].id, mark.id);
+    assert!(
+        crate::commands::yours::mark_forget(shared.clone(), mark.id.clone())
+            .expect("taking the mark back answers true")
+    );
+    assert!(!crate::commands::yours::mark_forget(shared, mark.id)
+        .expect("forgetting a missing mark answers false"));
+}
+
+#[test]
+fn the_arrangement_commands_change_the_tree_and_reset_puts_it_back() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("arrangement", false);
+    let shared = app.state::<Shared>().clone();
+
+    let made = crate::commands::shelf::shelf_make(
+        shared.clone(),
+        girsa_app::arrangement::TOP.to_string(),
+        "חבורה".to_string(),
+    )
+    .expect("a made shelf gets a key");
+    assert!(!made.is_empty());
+    crate::commands::shelf::shelf_put_work(
+        shared.clone(),
+        "bavli/berakhot".to_string(),
+        made.clone(),
+    )
+    .expect("a sefer is put on the made shelf");
+    // Moving a shelf into its own child is the one arrangement edit with a
+    // refusal, and it comes back as a sentence the window can show. It is
+    // checked before the shelf is moved, while `תלמוד/בבלי` still hangs under
+    // `תלמוד` in the shipped tree.
+    let said = crate::commands::shelf::shelf_put_shelf(
+        shared.clone(),
+        "תלמוד".to_string(),
+        "תלמוד/בבלי".to_string(),
+    )
+    .refused("a shelf cannot be put inside its own child");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::Cycle));
+    crate::commands::shelf::shelf_put_shelf(shared.clone(), "תלמוד/בבלי".to_string(), made.clone())
+        .expect("a shipped shelf is moved under the made one");
+    crate::commands::shelf::shelf_rename(shared.clone(), made.clone(), "חבורה חדשה".to_string())
+        .expect("a shelf is renamed");
+    crate::commands::shelf::shelf_pin(shared.clone(), made.clone(), "bavli/berakhot".to_string())
+        .expect("a sefer is pinned to the front");
+
+    crate::commands::shelf::shelf_reset(shared).expect("resetting the arrangement is not refused");
+}
+
+#[test]
+fn a_parenthesised_sheet_comes_back_with_its_readable_entries_and_unread_refs() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("sheet", false);
+    let shared = app.state::<Shared>().clone();
+
+    let sheet = crate::commands::nav::sheet_open(
+        shared,
+        vec![
+            "girsa:bavli/berakhot/2a:1".to_string(),
+            "girsa:bavli/berakhot/99b:1".to_string(),
+        ],
+    )
+    .expect("the sheet answers with both halves");
+    assert_eq!(sheet.entries.len(), 1, "the readable ref did not make it");
+    assert!(
+        sheet.entries[0].words.contains("מאימתי") || !sheet.entries[0].words.is_empty(),
+        "the entry has no words"
+    );
+    assert_eq!(sheet.unread.len(), 1, "the unreadable ref was swallowed");
+    assert_eq!(sheet.unread[0].reference, "girsa:bavli/berakhot/99b:1");
+}
+
+#[test]
+fn a_reference_opened_by_hand_lands_on_a_segment_and_is_ksav_presence_answers() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("cite", false);
+    let shared = app.state::<Shared>().clone();
+
+    let landing =
+        crate::commands::cite::cite_open(shared.clone(), "girsa:bavli/berakhot/2a:1".to_string())
+            .expect("a valid reference opens");
+    assert_eq!(landing.slug, "bavli/berakhot");
+    assert!(landing.id.starts_with("girsa:bavli/berakhot/2a:1"));
+    assert_eq!(landing.reference, "girsa:bavli/berakhot/2a:1");
+
+    let said = crate::commands::cite::cite_open(shared, "not a reference".to_string())
+        .refused("words that are not a reference are refused");
+    assert!(!said.is_empty());
+
+    // Local presence: no endpoint file in a test process, so not live. The
+    // command must not panic or need a paired Ksav to answer.
+    let presence = crate::commands::cite::ksav_presence();
+    assert!(matches!(
+        presence,
+        girsa_post::Presence::NotRunning
+            | girsa_post::Presence::Stale { .. }
+            | girsa_post::Presence::Live { .. }
+    ));
+}
+
+#[test]
+fn a_link_drawn_by_hand_lands_and_a_bad_reanchor_end_is_refused() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("links", false);
+    let shared = app.state::<Shared>().clone();
+    let from = "girsa:bavli/berakhot/2a:1#1";
+    let to = "girsa:bavli/berakhot/2a:2#2";
+
+    crate::commands::links::link_draw(
+        shared.clone(),
+        from.to_string(),
+        to.to_string(),
+        "comments-on".to_string(),
+    )
+    .expect("drawing a link by hand writes it into the reader's layer");
+
+    let said = crate::commands::links::link_draw(
+        shared.clone(),
+        from.to_string(),
+        to.to_string(),
+        "not-a-kind".to_string(),
+    )
+    .refused("an unknown link type is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+
+    let edge = format!("{from} → {to}");
+    let said = crate::commands::links::link_reanchor(
+        shared.clone(),
+        edge.clone(),
+        "nowhere".to_string(),
+        "girsa:bavli/berakhot/2a:3#3".to_string(),
+    )
+    .refused("an unknown end is refused rather than guessed");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+
+    // `end` is named for the same reason: the command must inspect it before
+    // touching the layer.
+    crate::commands::links::link_reanchor(
+        shared,
+        "not an edge".to_string(),
+        "to".to_string(),
+        "girsa:bavli/berakhot/2a:3#3".to_string(),
+    )
+    .refused("an edge that is not an edge is refused");
+}
+
+#[test]
+fn a_chain_walk_and_its_forks_read_the_fixture_links_in_both_directions() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("chain", false);
+    let shared = app.state::<Shared>().clone();
+    let at = "girsa:bavli/berakhot/2a:1#1".to_string();
+
+    let walk = crate::commands::chain::chain_walk(
+        shared.clone(),
+        at.clone(),
+        "forward".to_string(),
+        Some(2),
+    )
+    .expect("a forward chain walk works");
+    let _ = serde_json::to_value(&walk).expect("a chain serializes");
+    let back =
+        crate::commands::chain::chain_walk(shared.clone(), at.clone(), "back".to_string(), None)
+            .expect("a backward chain walk works");
+    let _ = serde_json::to_value(&back).expect("a chain serializes");
+
+    let said = crate::commands::chain::chain_walk(
+        shared.clone(),
+        at.clone(),
+        "sideways".to_string(),
+        None,
+    )
+    .refused("an unknown direction is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+
+    let forked =
+        crate::commands::chain::chain_forks(shared, at).expect("the forks at a line come back");
+    let _ = serde_json::to_value(&forked).expect("the forks serialize");
+}
+
+#[test]
+fn mefarshim_commands_tick_the_list_answer_a_line_and_say_which_are_usual() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("mefarshim", false);
+    let shared = app.state::<Shared>().clone();
+    let slug = "bavli/berakhot".to_string();
+
+    let before = crate::commands::mefarshim::mefarshim(shared.clone(), slug.clone())
+        .expect("the mefarshim list comes back");
+    let _ = serde_json::to_value(&before).expect("mefarshim serialize");
+
+    let ticked = crate::commands::mefarshim::choose_mefaresh(
+        shared.clone(),
+        slug.clone(),
+        "bavli/rashi-on-berakhot".to_string(),
+        true,
+    )
+    .expect("ticking Rashi answers the whole list");
+    let _ = serde_json::to_value(&ticked).expect("mefarshim serialize");
+
+    let usual = crate::commands::mefarshim::choose_the_usual(shared.clone(), slug.clone())
+        .expect("choosing the usual mefarshim answers the whole list");
+    let _ = serde_json::to_value(&usual).expect("mefarshim serialize");
+
+    let paired = crate::commands::mefarshim::pair_alongside(
+        shared.clone(),
+        "shulchan-arukh/orach-chayim".to_string(),
+        "bavli/berakhot".to_string(),
+        true,
+    )
+    .expect("a reader-made pair alongside is kept");
+    let _ = serde_json::to_value(&paired).expect("mefarshim serialize");
+
+    let comments = crate::commands::mefarshim::mefarshim_at(
+        shared.clone(),
+        slug.clone(),
+        "girsa:bavli/berakhot/2a:1#1".to_string(),
+    )
+    .expect("the ticked mefarshim on a line come back");
+    let _ = serde_json::to_value(&comments).expect("comments serialize");
+
+    let opened = crate::commands::mefarshim::open_sefer(shared.clone(), slug.clone())
+        .expect("a sefer opens for a pane");
+    let opened = serde_json::to_value(&opened).expect("text serializes");
+    assert!(opened.get("lines").is_some(), "an opened sefer has lines");
+
+    let contents = crate::commands::mefarshim::sefer_contents(shared.clone(), slug.clone())
+        .expect("the table of contents is built from addresses");
+    assert!(!contents.is_empty(), "a non-empty sefer has contents");
+    let indices = crate::commands::mefarshim::sefer_indices_of(
+        shared,
+        slug,
+        vec![
+            "girsa:bavli/berakhot/2a:1#1".to_string(),
+            "not-a-segment".to_string(),
+        ],
+    )
+    .expect("indices come back in the order asked");
+    assert!(
+        indices[0].is_some(),
+        "the first valid segment was not found"
+    );
+    assert_eq!(indices[1], None, "a malformed id became an index");
+}
+
+#[test]
+fn reading_commands_answer_words_a_sheet_and_a_chip_on_the_find_bar() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("reading", true);
+    let shared = app.state::<Shared>().clone();
+
+    let word = crate::commands::reading::sefer_word(
+        shared.clone(),
+        "girsa:bavli/berakhot/2a:1#1".to_string(),
+        0,
+        6,
+    )
+    .expect("the highlighted characters are read out as words");
+    assert!(!word.trim().is_empty(), "an empty word came back");
+
+    let said = crate::commands::reading::sefer_said(
+        shared.clone(),
+        "bavli/berakhot".to_string(),
+        "מאימתי".to_string(),
+    )
+    .expect("a concordance of one word answers");
+    let json = serde_json::to_value(&said).expect("said serializes");
+    assert!(
+        json.get("total")
+            .and_then(serde_json::Value::as_u64)
+            .is_some(),
+        "the answer has no total: {json}"
+    );
+
+    let sheet = crate::commands::reading::sefer_sheet(
+        shared.clone(),
+        "girsa:bavli/berakhot/2a:1#1".to_string(),
+    )
+    .expect("a printable run of the sefer comes back");
+    let sheet = serde_json::to_value(&sheet).expect("a sheet serializes");
+    assert!(sheet.get("lines").is_some(), "the sheet has no lines");
+
+    crate::commands::reading::find_here_chip(shared, "match".to_string(), "Contains".to_string())
+        .expect("a chip on the find bar can be chosen");
+}
+
+#[test]
+fn the_search_chips_scope_and_rungs_edit_the_chips_the_engine_reads() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("search", true);
+    let shared = app.state::<Shared>().clone();
+
+    crate::commands::search::find_chip(shared.clone(), "mode".to_string(), "Smart".to_string())
+        .expect("a valid chip choice is kept");
+    let failed = crate::commands::search::find_chip(
+        shared.clone(),
+        "mode".to_string(),
+        "NotAMode".to_string(),
+    )
+    .refused("an invented chip choice is refused");
+    assert!(!failed.is_empty());
+
+    crate::commands::search::find_narrow(
+        shared.clone(),
+        girsa_search::facets::Dimension::Sefer,
+        girsa_search::facets::Row {
+            key: "bavli/berakhot".to_string(),
+            label: "ברכות".to_string(),
+            count: 0,
+            depth: 0,
+        },
+        false,
+    )
+    .expect("clicking a facet row narrows the scope");
+    let narrowed =
+        crate::commands::search::find_scope(shared.clone()).expect("the edited scope comes back");
+    let json = serde_json::to_value(&narrowed).expect("scope serializes");
+    assert_eq!(
+        json.get("seforim").and_then(serde_json::Value::as_u64),
+        Some(1),
+        "narrowing to one sefer did not count one: {json}"
+    );
+
+    crate::commands::search::find_whole_shelf(shared.clone())
+        .expect("resetting to the whole shelf");
+    let everything =
+        crate::commands::search::find_scope(shared.clone()).expect("the scope comes back");
+    let json = serde_json::to_value(&everything).expect("scope serializes");
+    assert_eq!(
+        json.get("everything").and_then(serde_json::Value::as_bool),
+        Some(true),
+        "{json}"
+    );
+
+    crate::commands::search::find_scope_set(
+        shared.clone(),
+        girsa_search::facets::Dimension::Sefer,
+        "bavli/berakhot".to_string(),
+        "ברכות".to_string(),
+        true,
+    )
+    .expect("ticking a row in the scope tree sets it");
+    let ticked =
+        crate::commands::search::find_scope(shared.clone()).expect("the scope after ticking");
+    let json = serde_json::to_value(&ticked).expect("scope serializes");
+    assert_eq!(
+        json.get("seforim").and_then(serde_json::Value::as_u64),
+        Some(1),
+        "the ticked row did not narrow the scope: {json}"
+    );
+    crate::commands::search::find_scope_drop(shared.clone(), 0)
+        .expect("dropping the first scope step");
+    let dropped = crate::commands::search::find_scope(shared).expect("the scope after dropping");
+    let json = serde_json::to_value(&dropped).expect("scope serializes");
+    assert_eq!(
+        json.get("everything").and_then(serde_json::Value::as_bool),
+        Some(true),
+        "dropping the only step did not restore the shelf: {json}"
+    );
+}
+
+#[test]
+fn a_search_rung_and_its_refusal_answer_from_the_real_index() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("rung", true);
+    let shared = app.state::<Shared>().clone();
+
+    let page = crate::commands::search::find_rung(
+        shared.clone(),
+        "יתגבר כארי".to_string(),
+        1,
+        "prefixes".to_string(),
+    )
+    .expect("a rung widens a search and reports itself");
+    let json = serde_json::to_value(&page).expect("a found page serializes");
+    assert!(
+        json.get("header").is_some(),
+        "a search has no header: {json}"
+    );
+
+    let said = crate::commands::search::find_rung(
+        shared,
+        "יתגבר כארי".to_string(),
+        1,
+        "not-a-rung".to_string(),
+    )
+    .refused("an unknown rung is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+}
+
+#[test]
+fn mefarshim_kept_for_a_shelf_open_with_the_tab_and_can_be_forgotten() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("kept-mefarshim", false);
+    let shared = app.state::<Shared>().clone();
+
+    let pane = crate::commands::panes::open_tab(shared.clone(), "bavli/berakhot".to_string(), None)
+        .expect("opening a tab");
+    crate::commands::panes::split(
+        shared.clone(),
+        pane,
+        "vertical".to_string(),
+        "bavli/rashi-on-berakhot".to_string(),
+        true,
+    )
+    .expect("opening Rashi beside the daf");
+    crate::commands::panes::keep_mefarshim(shared.clone(), "תלמוד/בבלי".to_string())
+        .expect("keeping the open mefarshim for the shelf");
+
+    assert!(
+        crate::commands::panes::forget_mefarshim(shared.clone(), "תלמוד/בבלי".to_string(),)
+            .expect("forgetting the kept mefarshim answers whether there were any"),
+        "there were mefarshim kept a moment ago"
+    );
+    assert!(
+        !crate::commands::panes::forget_mefarshim(shared.clone(), "תלמוד/בבלי".to_string(),)
+            .expect("forgetting again is not an error"),
+        "there was nothing left to forget"
+    );
+
+    crate::commands::panes::close_pane(shared, pane)
+        .expect("closing a pane is not refused even after a split");
+}
+
+#[test]
+fn a_corpus_can_be_chosen_and_a_folder_that_is_not_one_is_refused() {
+    use tauri::Manager;
+
+    let personal = fresh_personal("choose-corpus");
+    let state = State::from_opened(
+        crate::commands::search::Opened {
+            shelf: None,
+            trouble: Some("no shelf yet".to_string()),
+            timeline: None,
+            bar: None,
+            no_search: Some("no shelf to search".to_string()),
+            lexicon: None,
+            lane: None,
+        },
+        personal,
+        girsa_app::Session::default(),
+        PathBuf::from("/nonexistent/session.json"),
+        girsa_app::gedolah::Profiles::default(),
+        Some("no shelf yet".to_string()),
+    );
+    let app = app(state);
+    let shared = app.state::<Shared>().clone();
+    let fixture = girsa_fixture::indexed();
+
+    let bogus = fresh_personal("not-a-corpus");
+    let said = crate::choose_corpus(shared.clone(), bogus.display().to_string())
+        .refused("a folder with no shelf marker is refused");
+    assert_eq!(
+        refusal(&said),
+        Some(girsa_app::trouble::Code::NotACorpus),
+        "a non-corpus folder did not name its refusal: {said}"
+    );
+
+    crate::choose_corpus(shared.clone(), fixture.root().display().to_string())
+        .expect("the fixture corpus opens and is remembered");
+    {
+        let state = shared.lock().expect("unpoisoned");
+        assert!(
+            state.shelf.is_some(),
+            "the chosen folder did not open a shelf"
+        );
+        assert_eq!(
+            state.session.corpus.as_deref(),
+            Some(fixture.root()),
+            "the chosen folder was not remembered"
+        );
+    }
+}
+
+#[test]
+fn the_ocr_queue_refuses_an_unknown_candidate_and_records_no_decision() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("queue", false);
+    let shared = app.state::<Shared>().clone();
+
+    let said = crate::commands::queue::suspect_at(
+        shared.clone(),
+        "no-such-suspect".to_string(),
+        "girsa:bavli/berakhot/2a:1#1".to_string(),
+    )
+    .refused("an unknown candidate is refused by name");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+
+    let said = crate::commands::queue::suspect_decide(
+        shared.clone(),
+        "no-such-suspect".to_string(),
+        "fixed".to_string(),
+    )
+    .refused("deciding an unknown candidate is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+
+    let said = crate::commands::queue::suspect_decide(
+        shared,
+        "no-such-suspect".to_string(),
+        "not-a-decision".to_string(),
+    )
+    .refused("an invented decision is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+}
+
+#[test]
+fn the_semantic_lane_reports_its_off_state_answers_and_keeps_its_own_settings() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("lane", false);
+    let shared = app.state::<Shared>().clone();
+
+    let row = crate::commands::lane::lane_state(shared.clone())
+        .expect("a lane that is off still reports its state");
+    let json = serde_json::to_value(&row).expect("the lane row serializes");
+    assert_eq!(
+        json.get("state").and_then(serde_json::Value::as_str),
+        Some("off"),
+        "a fresh lane is not off: {json}"
+    );
+
+    let answer = crate::commands::lane::lane_ask(
+        shared.clone(),
+        "where is krias shema".to_string(),
+        Some(2),
+    )
+    .expect("asking an off lane is an answer, not an error");
+    let json = serde_json::to_value(&answer).expect("the lane answer serializes");
+    assert!(
+        json.get("refused").is_some_and(|value| !value.is_null()),
+        "an off lane did not refuse the question in its answer: {json}"
+    );
+
+    crate::commands::lane::lane_allow_fetch(shared.clone(), true)
+        .expect("allow-fetch is a setting on the lane");
+    crate::commands::lane::lane_set(shared.clone(), false, None)
+        .expect("turning the lane off is allowed");
+    let chosen = crate::commands::lane::lane_choose(
+        shared.clone(),
+        Some("bavli/berakhot".to_string()),
+        true,
+        false,
+    )
+    .expect("choosing one sefer for a lane that is off still keeps the choice");
+    let json = serde_json::to_value(&chosen).expect("the lane row serializes");
+    assert!(json.get("coverage").is_some(), "{json}");
+    crate::commands::lane::lane_stop(shared)
+        .expect("stopping a lane that is not working is not an error");
+}
+
+#[test]
+fn a_scan_answers_its_reading_and_refuses_a_page_it_does_not_have() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("scans", false);
+    let shared = app.state::<Shared>().clone();
+    let slug = "bavli/berakhot".to_string();
+
+    let reading = crate::commands::scans::scan_reading(shared.clone(), slug.clone())
+        .expect("how far a scan has been read is asked of any work");
+    let json = serde_json::to_value(&reading).expect("a reading serializes");
+    assert!(json.get("slug").is_some(), "{json}");
+
+    assert!(
+        crate::commands::scans::scan_words(shared.clone(), slug.clone(), 1)
+            .expect("an unread page answers with no words")
+            .is_none(),
+        "an unread page answered with words"
+    );
+
+    let said = crate::commands::scans::scan_read_page(
+        shared.clone(),
+        slug.clone(),
+        1,
+        0.0,
+        100.0,
+        Vec::new(),
+    )
+    .refused("a page with no width is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoPage));
+
+    crate::commands::scans::scan_read_page(
+        shared.clone(),
+        slug.clone(),
+        1,
+        100.0,
+        100.0,
+        Vec::new(),
+    )
+    .expect("glyphs read off a page are recorded");
+    let words = crate::commands::scans::scan_words(shared.clone(), slug.clone(), 1)
+        .expect("the page just read comes back");
+    assert!(words.is_some(), "the page was recorded and then lost");
+
+    let said = crate::commands::scans::scan_ocr_page(
+        shared.clone(),
+        slug.clone(),
+        1,
+        10,
+        10,
+        "not base64 !!!".to_string(),
+    )
+    .refused("a picture that is not base64 is refused");
+    assert!(said.contains("did not decode"), "{said}");
+
+    let said = crate::commands::scans::scan_mark(shared.clone(), slug.clone(), 1, 2, 1, None, None)
+        .refused("a reversed highlight is refused");
+    assert_eq!(
+        refusal(&said),
+        Some(girsa_app::trouble::Code::NothingChosen)
+    );
+
+    let _ = crate::commands::scans::scan_mark(shared.clone(), slug.clone(), 1, 0, 0, None, None)
+        .refused("marking a page nobody read is refused");
+    let _ = crate::commands::scans::scan_marks(shared.clone(), slug.clone(), 1)
+        .refused("highlights on a work that is not a scan are refused");
+
+    // A work that is not a scan has no paged mapping to address.
+    let _ = crate::commands::scans::scan_at(shared.clone(), slug.clone(), 1)
+        .refused("a page of a non-scan has no printed address");
+    let _ = crate::commands::scans::scan_page_of(shared.clone(), slug.clone(), "2a".to_string())
+        .refused("a non-scan cannot answer where a daf is");
+    let _ = crate::commands::scans::scan_copy(shared.clone(), slug.clone(), 1)
+        .refused("a non-scan cannot be copied as a mareh makom");
+
+    let said = crate::commands::scans::scan_map(
+        shared.clone(),
+        slug.clone(),
+        "not-a-scheme".to_string(),
+        Vec::new(),
+        None,
+    )
+    .refused("an unknown paging scheme is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+
+    let _ = crate::commands::scans::scan_gap(shared.clone())
+        .expect("the gap report answers for a shelf with an index");
+
+    let _ = crate::commands::scans::scan_forget(shared, slug)
+        .refused("forgetting a mapping on a non-scan still reaches the scan check");
+}

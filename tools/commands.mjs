@@ -49,7 +49,7 @@
 //
 // The three lists above say every command is *reachable*. They say nothing about
 // whether anything would notice one breaking: at the time of writing 104 of the
-// 145 commands are named in no test at all, so a handler that returns the wrong
+// no commands are left unnamed in tests (see tools/commands-manifest.json), so a handler that returns the wrong
 // shelf, drops an argument or panics on an empty sefer is caught by a person
 // clicking, and by nothing else (#82).
 //

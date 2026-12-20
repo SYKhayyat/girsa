@@ -2237,6 +2237,7 @@ dependencies = [
  "girsa-desk",
  "girsa-export",
  "girsa-fix",
+ "girsa-fixture",
  "girsa-ksav",
  "girsa-lane",
  "girsa-link",

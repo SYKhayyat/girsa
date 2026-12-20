@@ -378,6 +378,23 @@ are kept as history, not as work to pick up.
 
 ## The gate, the ledger and the documentation
 
+- [~] #82 the command surface is named in tests and the adapter half is driven.
+  Landed 19 December: `app/src-tauri/src/adapter_tests.rs` now calls 83 of the
+  146 real `#[tauri::command]` functions with the `tauri::State` a window holds,
+  against `girsa-fixture` (`index` feature) on a fresh personal layer per test:
+  settings and keys, buffers, desks, saved queries and folders, notes and
+  marks, arrangement, source sheet, citations, links, chain walks, mefarshim,
+  reading, search chips and scope, rungs, kept mefarshim, corpus choice, the
+  OCR queue, the semantic lane, scans and their refusals. Each asserts the
+  returned shape or the refusal code the window matches on, and
+  `tools/commands-manifest.json`'s `unfenced` register shrinks from 85 to 2:
+  `lane_embed` (thread job) and `check_for_update` (network). The two seeded
+  tests for the no-shelf state stay. `node tools/commands.mjs` reports 146/146
+  declared-registered-called, 2 unfenced, 52 plumbing, 182 forwards and 18/18
+  self-test cases caught. README and `docs/coverage.md` re-measured
+  (`shell-lines` 9,924). The adapter tests need `glib`/`webkit2gtk` and run in
+  CI's `shell` job; the remaining two commands stay in the issue.
+
 - [x] #28 Rust↔TS command boundary generator/cross-check (unblocks safe renames). (Medium)
   Landed 2026-11-08: `tools/commands.mjs` reads the four lists of the same surface
   — the `#[tauri::command]` declarations in `lib.rs`, the `generate_handler![…]`

@@ -131,3 +131,9 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 # exposes `mock_builder` and `get_ipc_response`, which is how `src/adapter_tests.rs`
 # drives a command through the same door a click goes through. No new crate.
 tauri = { version = "2", features = ["test"] }
+# A shelf built from source-shaped input through the real import path, so the
+# adapter tests can open a corpus and drive the commands against the same
+# answers the window gets. `index` brings the search index and link graph with
+# it, because a command surface with half its commands answering “no shelf”
+# proves only the refusal.
+girsa-fixture = { workspace = true, features = ["index"] }
