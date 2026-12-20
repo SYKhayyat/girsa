@@ -69,6 +69,16 @@ const WORDS = {
     "a new tab — for a sefer already open too",
   ] as Both,
   closeTab: ["סגור", "Close"] as Both,
+  closeOthers: ["סגור אחרים", "Close others"] as Both,
+  closeOthersWhy: [
+    "לסגור את כל הלשוניות חוץ מזו שנבחרה",
+    "close every tab except the active one",
+  ] as Both,
+  tabsMenu: ["כל הספרים הפתוחים", "All open books"] as Both,
+  tabsMenuWhy: [
+    "כשהלשוניות ארוכות מכדי לסרוק — בחרו לשונית לפתיחה",
+    "when the strip is too long to scan — pick a tab to open",
+  ] as Both,
   seforimCount: ["ספרים", "seforim"] as Both,
   inBrowser: ["דפדפן, נתוני דוגמה", "browser — sample data"] as Both,
   smaller: ["א−", "A−"] as Both,

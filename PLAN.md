@@ -859,6 +859,14 @@ are kept as history, not as work to pick up.
   tests and the command-shape checks. **Not verified**: the Tauri window was
   not driven; `gh` was signed out and the box on the issue is not ticked.
 
+- [x] #67 C11 tab verbs: the tab strip already dragged to reorder; it now also
+  closes on middle-click, offers *close others* when more than one tab is open
+  (sent highest-index-first so every original index stays valid until its turn),
+  and shows an *all open books* menu once the strip is longer than a quick scan
+  (`TAB_OVERFLOW = 8`). Held by `closeOthersOrder`/`overflowing` in the browser
+  tests and the label checks. **Not verified**: the Tauri window was not driven;
+  `gh` was signed out and the box on the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

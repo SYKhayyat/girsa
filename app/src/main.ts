@@ -81,6 +81,7 @@ import { Latest } from "./latest.ts";
 import { codeOf, sayTrouble, trouble } from "./trouble.ts";
 import { whatKey, type Pressed } from "./keys.ts";
 import { announces, ask, button, choice, glyph, region, tap } from "./controls.ts";
+import { closeOthersOrder, overflowing } from "./tabs.ts";
 
 const root = document.querySelector<HTMLElement>("#app");
 const picker = new Picker();
@@ -1440,6 +1441,50 @@ function dragTab(holder: HTMLElement, index: number): void {
   });
 }
 
+function closeTabAt(open: Tab, index: number): void {
+  tap((async () => {
+    try {
+      await api.closeTab(index);
+      for (const pane of open.panes) {
+        views.delete(pane.id);
+        scans.delete(pane.id);
+      }
+      await reload();
+    } catch (e) {
+      announce(trouble(e, "close_tab").said, true);
+    }
+  })());
+}
+
+function closeOtherTabs(tabs: Tab[], active: number): void {
+  tap((async () => {
+    try {
+      for (const at of closeOthersOrder(tabs.length, active)) {
+        await api.closeTab(at);
+        const closed = tabs[at];
+        for (const pane of closed.panes) {
+          views.delete(pane.id);
+          scans.delete(pane.id);
+        }
+      }
+      await reload();
+    } catch (e) {
+      announce(trouble(e, "close_tab").said, true);
+      await reload().catch(() => {});
+    }
+  })());
+}
+
+function focusTab(tabs: Tab[], index: number): void {
+  const target = tabs[index];
+  if (!target) return;
+  tap((async () => {
+    if (state) state.workspace.active = index;
+    await api.focus(target.focused);
+    await reload();
+  })());
+}
+
 function tabBar(): HTMLElement {
   const bar = document.createElement("nav");
   bar.className = "tabs";
@@ -1484,26 +1529,55 @@ function tabBar(): HTMLElement {
       // sefer it closes, because `×` is a glyph and a glyph is not a name — and
       // it says **close**, never delete: closing a tab closes the arrangement
       // and leaves every sefer exactly where it was.
-      const shut = glyph("×", `${say("closeTab")} — ${named}`, () => {
-        tap((async () => {
-          try {
-            await api.closeTab(index);
-            for (const pane of open.panes) {
-              views.delete(pane.id);
-              scans.delete(pane.id);
-            }
-            await reload();
-          } catch (e) {
-            announce(trouble(e, "close_tab").said, true);
-          }
-        })());
+      // Middle-click is the other universal way to close a tab; it goes to the
+      // same place as `×`, names and all.
+      go.addEventListener("auxclick", (event) => {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        closeTabAt(open, index);
       });
+      const shut = glyph("×", `${say("closeTab")} — ${named}`, () => closeTabAt(open, index));
       shut.classList.add("tab-shut");
       holder.append(go, shut);
       dragTab(holder, index);
       strip.append(holder);
     });
     bar.append(strip);
+
+    // C11: a strip that has grown past a quick scan also gets one menu naming
+    // every open book, so a tab hidden off the end is still reachable.
+    if (overflowing(tabs.length)) {
+      const menu = choice(say("tabsMenu"), "tab-overflow");
+      menu.title = say("tabsMenuWhy");
+      const head = document.createElement("option");
+      head.value = "";
+      head.textContent = say("tabsMenu");
+      head.selected = true;
+      menu.append(head);
+      tabs.forEach((open, index) => {
+        const opt = document.createElement("option");
+        opt.value = String(index);
+        opt.textContent = tabLabel(open);
+        opt.title = open.panes.map((p) => titleOf(p.slug)).join(" · ");
+        menu.append(opt);
+      });
+      menu.addEventListener("change", () => {
+        const index = Number(menu.value);
+        if (!Number.isInteger(index) || menu.value === "") return;
+        focusTab(tabs, index);
+      });
+      bar.append(menu);
+    }
+
+    // C11: close every other tab, keeping the arrangement you are reading.
+    if (tabs.length > 1) {
+      const active = state?.workspace.active ?? 0;
+      const others = button(say("closeOthers"), say("closeOthersWhy"), () =>
+        closeOtherTabs(tabs, active),
+      );
+      others.classList.add("tab-others");
+      bar.append(others);
+    }
   }
   // `＋` on the tab strip is the one control named after making a tab, so it
   // makes one — for a sefer already open too. *"There should be a way to open a

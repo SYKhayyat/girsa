@@ -378,6 +378,32 @@ body {
   color: var(--mark);
 }
 
+/* C11. The overflow menu and "close others" sit at the end of the strip but
+ * stay compact: they are ways around the strip, not more tabs on it. */
+.tab-overflow,
+.tab-others {
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink-quiet);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 3px 7px;
+  margin-inline-start: 4px;
+  align-self: center;
+  cursor: pointer;
+  max-width: 16ch;
+}
+
+.tab-others {
+  white-space: nowrap;
+}
+
+.tab-overflow:hover,
+.tab-others:hover {
+  color: var(--ink);
+}
+
 /* The `×` on a panel — see `shut()` in controls.ts for why it is a glyph and not
  * the word it used to be.
  *
