@@ -990,6 +990,12 @@ fn the_shell_does_not_write_sentences_for_the_reader() {
         if path.extension().is_none_or(|e| e != "rs") {
             continue;
         }
+        // The adapter tests are compiled only under `#[cfg(test)]`, and their
+        // Hebrew sample text is fixture data handed to commands — not a
+        // sentence the shell shows the reader. The scan is over runtime code.
+        if path.file_name().is_some_and(|n| n == "adapter_tests.rs") {
+            continue;
+        }
         let body = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
         let name = path
             .file_name()
@@ -1188,6 +1194,11 @@ fn nothing_below_the_desk_knows_what_ksav_looks_like() {
     let mut wrong = Vec::new();
     for (path, text) in sources(&repo()) {
         if path.starts_with("crates/girsa-desk/") || !path.contains("/src/") {
+            continue;
+        }
+        // `adapter_tests.rs` is a `#[cfg(test)]` module: its string is an
+        // assertion about what the writer produced, not a second writer.
+        if path.ends_with("/adapter_tests.rs") {
             continue;
         }
         for (n, line) in text.lines().enumerate() {

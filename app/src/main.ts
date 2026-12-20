@@ -1254,6 +1254,8 @@ function addControls(view: PaneView, id: PaneId): void {
   start = button(say("bookStart"), say("bookStartWhy"), () => {
     void toggleStartPage(id, start);
   });
+  start.classList.add("pane-start");
+  start.classList.add("pane-start");
   // W22: base text + your patches → a file. On the pane, because what is
   // written out is the sefer this pane is reading, corrections and all — and it
   // asks **where**, which it did not.
@@ -1327,7 +1329,7 @@ function addScanControls(view: ScanView, id: PaneId): void {
 }
 
 /** Set or clear the declared start page for the pane's sefer (C12). */
-async function toggleStartPage(id: PaneId, btn: HTMLButtonElement): Promise<void> {
+async function toggleStartPage(id: PaneId, btn?: HTMLButtonElement): Promise<void> {
   const pane = tab()?.panes.find((p) => p.id === id);
   if (!pane) return;
   const here = views.get(id)?.here() ?? scans.get(id)?.currentId() ?? null;
@@ -1337,17 +1339,18 @@ async function toggleStartPage(id: PaneId, btn: HTMLButtonElement): Promise<void
   }
   try {
     const declared = await api.startPage(pane.slug);
-    if (declared === here) {
-      await api.setStartPage(pane.slug, null);
-      btn.classList.remove("is-on");
-      btn.title = say("bookStartWhy");
-      announce(say("bookStartCleared"), false);
-    } else {
-      await api.setStartPage(pane.slug, here);
-      btn.classList.add("is-on");
-      btn.title = say("bookStartOn");
-      announce(say("bookStartSet"), false);
-    }
+    const on = declared !== here;
+    if (on) await api.setStartPage(pane.slug, here);
+    else await api.setStartPage(pane.slug, null);
+    const target =
+      btn ??
+      document.querySelector<HTMLButtonElement>(
+        `.pane[data-pane="${id}"] .pane-start`,
+      ) ??
+      undefined;
+    target?.classList.toggle("is-on", on);
+    if (target) target.title = on ? say("bookStartOn") : say("bookStartWhy");
+    announce(say(on ? "bookStartSet" : "bookStartCleared"), false);
   } catch (e) {
     const t = trouble(e, "start_page");
     announce(t.said, true, t.detail);
@@ -3340,6 +3343,7 @@ function openPageMenu(x: number, y: number, paneId: PaneId): void {
   item(say("menuNote"), say("menuNoteWhy"), () => tap(noteHere()));
   item(say("menuMark"), say("menuMarkWhy"), () => tap(markHere(false)));
   item(say("menuBookmark"), say("menuBookmarkWhy"), () => tap(markHere(true)));
+  item(say("bookStart"), say("bookStartWhy"), () => tap(toggleStartPage(paneId)));
   item(say("menuCorrect"), say("menuCorrectWhy"), () => correct());
   item(say("links"), say("linksWhy"), () => tap(showLinks()));
   document.body.append(menu);

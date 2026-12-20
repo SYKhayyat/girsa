@@ -6086,3 +6086,17 @@ body {
   border-block: 1px solid var(--mark-quiet);
   box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
 }
+
+/* K6: motion is a preference, not a fact about the machine. The window's
+ * animations and transitions are small, but a reader who asked the system for
+ * less motion gets none of them rather than a shorter version. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

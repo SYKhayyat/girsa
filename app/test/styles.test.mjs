@@ -66,6 +66,10 @@ export async function run() {
 
   containersAreNamed(css);
   everyDockablePanelLaysOutNarrow(css);
+  ok(
+    "the stylesheet honours prefers-reduced-motion",
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)/.test(css),
+  );
 }
 
 /**

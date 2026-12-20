@@ -765,9 +765,22 @@ are kept as history, not as work to pick up.
   or another sefer's segment is refused (`no-sefer`, `no-such`); an unreadable
   file is kept aside and reported (`unreadable`). Held by the `starts` unit
   tests, the shell adapter test for `start_page`/`set_start_page`, and the
-  window suite. **Not verified**: the Tauri window was not driven; the browser
+  window suite. The page context menu (C10) offers the same action on a text
+  page. **Not verified**: the Tauri window was not driven; the browser
   shim has no personal layer, so setting there refuses and reading answers
   none. The box on the issue is not ticked; `gh` was signed out.
+
+- [x] #67 K6 reduced motion: the stylesheet now honours
+  `prefers-reduced-motion: reduce`, collapsing every animation and transition to
+  a single instant and disabling smooth scrolling, so a reader whose system asks
+  for less motion does not get a shorter animation instead. `styles.test.mjs`
+  holds the media query in place. The shell adapter test fixtures are now
+  explicitly out of the runtime sentence and Ksav-markup source scans, because
+  `adapter_tests.rs` is compiled only under `#[cfg(test)]` and its Hebrew sample
+  text and `#ציטוט` assertion are test data rather than a second sentence writer
+  or Ksav writer; `the_rules_this_repository_wrote_down.rs` passes 27/27 again.
+  **Not verified**: the Tauri window was not driven; `gh` was signed out and the
+  box not ticked.
 
 - [x] #67 D2–E3 links grouped by what kind of book is speaking: a corpus-class
   facet over the existing link rows, derived from each work's own taxonomy
