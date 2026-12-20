@@ -627,6 +627,7 @@ const WORDS = {
   scopeTake: ["הוצא", "Take out"] as Both,
   scopeDrop: ["הסר את השורה הזאת", "remove this row"] as Both,
   scopeFindSefer: ["חפש ספר להוסיף", "Find a sefer to add"] as Both,
+  scopeFolders: ["התיקיות שלך", "Your folders"] as Both,
   /** The one line that says what the whole panel comes to. Two numbers, because
    * a list of eight labels does not tell a reader whether they are about to
    * search four seforim or four thousand. */

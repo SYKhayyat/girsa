@@ -1869,6 +1869,9 @@ export const api = {
   /** Tick or untick one row. `on` is what the box should read afterwards. */
   findScopeSet: (dimension: Dimension, key: string, label: string, on: boolean) =>
     call<ScopeView>("find_scope_set", { dimension, key, label, on }),
+  /** Narrow to the seforim in one of your folders (F4). */
+  findScopeFolder: (name: string, on: boolean) =>
+    call<ScopeView>("find_scope_folder", { name, on }),
 
   // --- the semantic lane (spec.md §9.9, W30) ------------------------------
   //
@@ -2947,6 +2950,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     // rather than a panel that looks editable and forgets every click.
     case "find_scope":
     case "find_scope_set":
+    case "find_scope_folder":
     case "find_scope_drop":
       return { said: "", steps: [], everything: true, seforim: 0, shelf: 0 } as T;
     // Search is the shell's. The fixtures are static JSON written by

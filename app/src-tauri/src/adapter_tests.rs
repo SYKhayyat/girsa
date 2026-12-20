@@ -37,7 +37,7 @@
 //! the command reaches, the crate function it forwards to, and the shape it hands
 //! back. What it is not about — that the command is registered, and that the
 //! window passes the argument names the shell declares — is `tools/commands.mjs`,
-//! measured over all 152 on every run.
+//! measured over all 153 on every run.
 //!
 //! # What it does not claim
 //!
@@ -947,13 +947,43 @@ fn the_search_chips_scope_and_rungs_edit_the_chips_the_engine_reads() {
     );
     crate::commands::search::find_scope_drop(shared.clone(), 0)
         .expect("dropping the first scope step");
-    let dropped = crate::commands::search::find_scope(shared).expect("the scope after dropping");
+    let dropped =
+        crate::commands::search::find_scope(shared.clone()).expect("the scope after dropping");
     let json = serde_json::to_value(&dropped).expect("scope serializes");
     assert_eq!(
         json.get("everything").and_then(serde_json::Value::as_bool),
         Some(true),
         "dropping the only step did not restore the shelf: {json}"
     );
+
+    crate::commands::questions::folder_edit(
+        shared.clone(),
+        "study".to_string(),
+        Some("לימוד".to_string()),
+        "put".to_string(),
+        "work:bavli/berakhot".to_string(),
+    )
+    .expect("a folder holding one sefer");
+    let in_folder = crate::commands::search::find_scope_folder(
+        shared.clone(),
+        "study".to_string(),
+        true,
+    )
+    .expect("the folder narrows the scope");
+    let json = serde_json::to_value(&in_folder).expect("scope serializes");
+    assert_eq!(
+        json.get("seforim").and_then(serde_json::Value::as_u64),
+        Some(1),
+        "the folder did not narrow to its one sefer: {json}"
+    );
+    assert!(
+        json.get("said")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|said| said.contains("לימוד")),
+        "the folder title is not in the scope sentence: {json}"
+    );
+    crate::commands::search::find_scope_folder(shared, "study".to_string(), false)
+        .expect("unticking the folder drops its step");
 }
 
 #[test]

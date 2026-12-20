@@ -14,7 +14,7 @@
 // was showing.
 
 import { check, notOk, ok } from "./harness.mjs";
-import { folded } from "../.tmp-test/scopeview.mjs";
+import { folded, folderKey, folderSeforim } from "../.tmp-test/scopeview.mjs";
 import { sayIn } from "../.tmp-test/say.mjs";
 
 /** A shelf, with only the fields the fold cares about. */
@@ -80,4 +80,20 @@ export async function run() {
     said.trouble.includes(sayIn("doingReadShelf", "hebrew")),
   );
   check("and the machine's string is only on the hover", said.detail, "boom");
+
+  // --- F4: a folder is a scope row named by its title -------------------------
+  check("a folder's scope key is namespaced", folderKey("study"), "folder:study");
+  const folder = {
+    name: "study",
+    title: "לימוד",
+    tags: [],
+    members: [
+      { key: "work:bavli/berakhot", said: "ברכות", work: "bavli/berakhot", at: null },
+      { key: "bavli/berakhot#2", said: "שם", work: "bavli/berakhot", at: "bavli/berakhot#2" },
+      { key: "work:rashi", said: "רש״י", work: "rashi", at: null },
+      { key: "query:חייב", said: "חייב", work: null, at: null },
+    ],
+  };
+  check("a folder's scope row counts distinct seforim", folderSeforim(folder), 2);
+
 }

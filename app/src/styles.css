@@ -4492,6 +4492,22 @@ body {
 
 /* What is in the scope now — one chip per step, each with its own `×`, because
  * taking one back used to mean starting over. */
+/* F4: your folders are lists of seforim, and narrowing the search to one is
+ * the same kind of scope step as a shelf. */
+.scope-folders:not(:empty) {
+  border-top: 1px solid var(--rule);
+  padding-top: 6px;
+  margin-top: 4px;
+}
+
+.scope-folders-title {
+  margin: 0;
+  padding: 2px 12px 4px;
+  font-family: var(--plain);
+  font-size: 11px;
+  color: var(--ink-quiet);
+}
+
 .scope-steps {
   display: flex;
   flex-wrap: wrap;

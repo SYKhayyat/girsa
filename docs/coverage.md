@@ -73,7 +73,7 @@ runs.
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate, plus **1**<!--=integration-girsa-desk--> integration file |
 | girsa-mcp | the MCP server and its tool surface | **8**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
 | girsa-fixture | the test shelf every other crate stands on | unit tests in the crate |
-| app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | `adapter_tests.rs` drives 89 commands against the fixture shelf; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
+| app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | `adapter_tests.rs` drives 90 commands against the fixture shelf; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
 | app/src (the window) | **42**<!--=window-modules--> TypeScript modules | **33**<!--=window-tests--> window test files; how many checks they make is the last line `npm test` prints |
 
 Every number in that table is marked and recounted —
@@ -213,20 +213,20 @@ first ones written that way rather than the last.
   finding-12 fixes; the network half cannot be exercised without the libraries.
 * **girsa-nearby** — the smallest crate in the tree and the least swept:
   **1**<!--=integration-girsa-nearby--> integration file and the unseen unit tests.
-* **app/src-tauri** — **10,410**<!--=shell-lines--> lines of shell commands held by
+* **app/src-tauri** — **10,508**<!--=shell-lines--> lines of shell commands held by
   clippy, fmt, the wire tests, the **27**<!--=rules--> source-reading checks and
   `adapter_tests.rs`'s commands driven against the fixture shelf. Measured on
   every run by `node tools/commands.mjs`, in three registers that are each
   checked in both directions:
 
-  - **2 of the 152** commands are named in no test at all;
-  - **100** of the 152 bodies forward to a `girsa_*` crate and between them name
+  - **2 of the 153** commands are named in no test at all;
+  - **101** of the 153 bodies forward to a `girsa_*` crate and between them name
     **192** functions, **every one of which a test names** — which is `lib.rs`'s
     *"nothing is decided in this crate"* measured rather than believed;
-  - **52** forward to nothing, because they are the clipboard, the print sheet,
+  - **53** forward to nothing, because they are the clipboard, the print sheet,
     window events and dialogs, and are declared as such.
 
-  So what the **89** now driven commands have is the **adapter** half:
+  So what the **90** now driven commands have is the **adapter** half:
   `adapter_tests.rs` calls the real `#[tauri::command]` functions with the
   `tauri::State` a window holds, against the fixture shelf and its index, and
   asserts their refusals and their writes. It is compiled and run in the `shell` CI job, which installs

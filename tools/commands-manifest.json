@@ -19,6 +19,7 @@
     "find_narrow",
     "find_scope",
     "find_scope_drop",
+    "find_scope_folder",
     "find_scope_set",
     "focus",
     "folder_forget",

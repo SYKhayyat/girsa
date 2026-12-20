@@ -35,9 +35,9 @@ Nothing is retyped, because what gets stored is the **reference**, not a printed
 ## The tree
 
 **15**<!--=crates--> crates and **16**<!--=bins--> command-line binaries, wrapped
-in a Tauri shell: a window and **152**<!--=commands--> commands,
+in a Tauri shell: a window and **153**<!--=commands--> commands,
 **42**<!--=window-modules--> TypeScript modules and one stylesheet of
-**5,710**<!--=styles-lines--> lines. The shell is **10,410**<!--=shell-lines-->
+**5,726**<!--=styles-lines--> lines. The shell is **10,508**<!--=shell-lines-->
 lines of Rust, and **27**<!--=rules--> checks read this repository's own source
 and fail when a rule stated in a doc comment stops being true.
 [`docs/architecture.md`](docs/architecture.md) draws the stack.

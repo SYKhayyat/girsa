@@ -41,7 +41,7 @@
 // through the same `facets::narrow`/`exclude` a facet click uses, so a scope
 // built here and one built from a result row are the same scope.
 
-import { api, type Branch, type Card, type Dimension, type ScopeView } from "./api.ts";
+import { api, type Branch, type Card, type Dimension, type FolderRow, type ScopeView } from "./api.ts";
 import { button, field, glyph } from "./controls.ts";
 import { Latest } from "./latest.ts";
 import { sefer } from "./names.ts";
@@ -50,6 +50,20 @@ import { trouble } from "./trouble.ts";
 
 /** What a box on one row reads. */
 type Tick = "in" | "out" | "off";
+
+/** The scope key of a folder row, shared with `find_scope_folder` in Rust. */
+export function folderKey(name: string): string {
+  return `folder:${name}`;
+}
+
+/** How many seforim a folder names on the shelf, for its scope row. */
+export function folderSeforim(folder: FolderRow): number {
+  const works = new Set<string>();
+  for (const member of folder.members) {
+    if (member.work) works.add(member.work);
+  }
+  return works.size;
+}
 
 /**
  * Fold a shelf-tree read into the panel's tree state.
@@ -80,7 +94,9 @@ export class ScopePanel {
   private readonly said: HTMLElement;
   private readonly steps: HTMLElement;
   private readonly tree: HTMLElement;
+  private readonly foldersBox: HTMLElement;
   private readonly found: HTMLElement;
+  private folders: FolderRow[] = [];
   private readonly box: HTMLInputElement;
   /** The shelf tree, once a read succeeded. `null` means *not successfully
    * read* — the panel has not asked yet, or the last ask failed. A failure is
@@ -143,7 +159,10 @@ export class ScopePanel {
     this.tree = document.createElement("div");
     this.tree.className = "scope-tree";
 
-    this.element.append(head, this.steps, this.box, this.found, this.tree);
+    this.foldersBox = document.createElement("div");
+    this.foldersBox.className = "scope-folders";
+
+    this.element.append(head, this.steps, this.foldersBox, this.box, this.found, this.tree);
   }
 
   /** The panel tells the search bar to ask again, because narrowing is a
@@ -171,12 +190,14 @@ export class ScopePanel {
         // the bookcase, not when they search. A failed read is **not** an empty
         // tree — `folded` leaves the tree unloaded on a failure, so the next
         // refresh reads again instead of showing an empty panel forever.
-        const tree = await folded(this.branches, this.treeTrouble, this.treeDetail, () =>
-          api.shelfTree(),
-        );
+        const [tree, folders] = await Promise.all([
+          folded(this.branches, this.treeTrouble, this.treeDetail, () => api.shelfTree()),
+          api.folders().catch(() => null),
+        ]);
         this.branches = tree.branches;
         this.treeTrouble = tree.trouble;
         this.treeDetail = tree.detail;
+        if (folders !== null) this.folders = folders;
         return scope;
       },
       (scope) => this.draw(scope),
@@ -198,6 +219,7 @@ export class ScopePanel {
     this.ticked = new Map(scope.steps.map((step) => [step.key, !step.exclude]));
     this.drawSteps(scope);
     this.drawTree();
+    this.drawFolders();
     // The rows found by name carry boxes of their own, so a tick anywhere has to
     // reach them too — otherwise ticking a sefer found by name leaves its own
     // box empty, which reads as the click having done nothing.
@@ -231,6 +253,50 @@ export class ScopePanel {
       row.append(label, drop);
       this.steps.append(row);
     });
+  }
+
+  /** Your folders as scope rows (F4): ticking one searches only its seforim. */
+  private drawFolders(): void {
+    this.foldersBox.replaceChildren();
+    if (this.folders.length === 0) return;
+    const title = document.createElement("p");
+    title.className = "scope-folders-title";
+    title.textContent = say("scopeFolders");
+    this.foldersBox.append(title);
+    for (const folder of this.folders) {
+      const key = folderKey(folder.name);
+      const row = document.createElement("div");
+      row.className = `scope-row is-folder is-${this.tick(key)}`;
+      const gap = document.createElement("span");
+      gap.className = "scope-twist";
+      const name = document.createElement("span");
+      name.className = "scope-name";
+      name.textContent = folder.title || folder.name;
+      const count = document.createElement("span");
+      count.className = "scope-count";
+      count.textContent = folderSeforim(folder).toLocaleString("he-IL");
+      row.append(gap, this.folderBox(folder), name, count);
+      this.foldersBox.append(row);
+    }
+  }
+
+  private folderBox(folder: FolderRow): HTMLElement {
+    const key = folderKey(folder.name);
+    const state = this.tick(key);
+    const label = folder.title || folder.name;
+    const title = state === "in" ? say("scopeUntick") : say("scopeTick");
+    const box = field(`${label} — ${title}`, {
+      type: "checkbox",
+      className: "scope-box-tick",
+    });
+    box.checked = state === "in";
+    box.indeterminate = state === "out";
+    box.title = `${title} — ${label}`;
+    box.addEventListener("change", () => {
+      const on = box.checked;
+      void this.edit(() => api.findScopeFolder(folder.name, on));
+    });
+    return box;
   }
 
   private drawTree(): void {

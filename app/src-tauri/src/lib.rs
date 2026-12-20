@@ -494,6 +494,7 @@ pub fn run() {
             commands::search::find_whole_shelf,
             commands::search::find_scope,
             commands::search::find_scope_set,
+            commands::search::find_scope_folder,
             commands::search::find_scope_drop,
             commands::ksav::copy,
             commands::cite::set_cite_style,

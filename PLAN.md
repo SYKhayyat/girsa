@@ -849,6 +849,16 @@ are kept as history, not as work to pick up.
   Tauri window was not driven; `gh` was signed out and the box on the issue is
   not ticked.
 
+- [x] #67 F4 scope a search to one of your folders: the scope panel lists the
+  reader's folders as tickable rows with a distinct-sefer count; ticking one
+  narrows through the new `find_scope_folder` command (which reduces folder
+  places to their sefer, ignores queries and seforim not on the shelf, and
+  refuses a missing or empty folder) and the scope sentence and chips name the
+  folder's title, so the header says where the search is looking. Unticking
+  drops the step. Held by the adapter's scope test, the browser scope helper
+  tests and the command-shape checks. **Not verified**: the Tauri window was
+  not driven; `gh` was signed out and the box on the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

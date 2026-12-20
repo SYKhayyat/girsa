@@ -11,6 +11,8 @@ use std::sync::Arc;
 use girsa_app::display;
 use girsa_app::shelf::Shelf;
 use girsa_app::trouble::{refuse, Code};
+use girsa_note::Member;
+use girsa_search::scope::Asked;
 use girsa_app::view::{
     AtRow, ConcordanceRow, HitRow, LandingRow, NearMissRow, OfferRow, PlaceRow, SaidRow,
     UnpricedRow,
@@ -830,6 +832,71 @@ pub(crate) fn find_scope_set(
             // Unticking one of several picks: dropping it is the whole answer.
             (false, true, ..) => scope,
             (false, ..) => facets::exclude(&scope, bar.catalogue(), dimension, &row),
+        };
+        state.chips.scope = scope;
+    }
+    find_scope(shared)
+}
+
+/// Narrow the search to the seforim in one of the reader's folders (F4).
+///
+/// The folder is a list of works (and places, reduced to the sefer they stand
+/// in), so it narrows the same question a shelf or sefer row does, under its
+/// own title. Unticking it drops the step; ticking it again re-adds it.
+#[tauri::command(async)]
+pub(crate) fn find_scope_folder(
+    shared: tauri::State<'_, Shared>,
+    name: String,
+    on: bool,
+) -> Result<ScopeView, String> {
+    {
+        let mut state = shared.lock().map_err(|_| State::poisoned())?;
+        let Some(_bar) = state.bar.as_ref() else {
+            return Err(state.no_search());
+        };
+        let folder = {
+            let shelf = state.shelf()?;
+            shelf.collections().get(&name).cloned()
+        };
+        let Some(folder) = folder else {
+            return Err(refuse(Code::NoSuch, format!("no such folder: {name}")));
+        };
+        let title = if folder.title.trim().is_empty() {
+            folder.name.clone()
+        } else {
+            folder.title.clone()
+        };
+        let key = format!("folder:{}", folder.name);
+        let slugs: Vec<String> = {
+            let shelf = state.shelf()?;
+            folder
+                .members
+                .iter()
+                .filter_map(|member| match member {
+                    Member::Work(slug) => Some(slug.clone()),
+                    Member::Place(at) => Some(at.work().to_string()),
+                    Member::Query(_) => None,
+                })
+                .filter(|slug| shelf.work(slug).is_some())
+                .collect()
+        };
+        if slugs.is_empty() {
+            return Err(refuse(
+                Code::NoSuch,
+                format!("folder {name} has no seforim on the shelf"),
+            ));
+        }
+        let asked = Asked::Which;
+        let mut scope = state.chips.scope.clone();
+        let was_in = scope.holds(asked, &key);
+        let was_out = scope.refuses(asked, &key);
+        scope.drop_key(asked, &key);
+        let picked = scope.any_picked(asked);
+        scope = match (on, was_in, was_out, picked) {
+            (true, _, true, false) => scope,
+            (true, ..) => scope.only_by(asked, &key, slugs, &title),
+            (false, true, ..) => scope,
+            (false, ..) => scope.without_by(asked, &key, slugs, &title),
         };
         state.chips.scope = scope;
     }
