@@ -1770,6 +1770,11 @@ const WORDS = {
   tocFilter: ["סנן", "filter"] as Both,
   tocReading: ["קורא…", "reading…"] as Both,
   tocNone: ["אין לספר הזה חלוקה להראות", "this sefer has no structure to show"] as Both,
+  tocDafGrid: ["דפים ואמודים", "Dapim and amudim"] as Both,
+  tocDafName: ["דף {daf}", "daf {daf}"] as Both,
+  tocAmudAlef: ["א", "a"] as Both,
+  tocAmudBet: ["ב", "b"] as Both,
+  tocDafAt: ["פתח {daf} {amud}", "open {daf} {amud}"] as Both,
   chainTitle: ["שלשלת המסירה", "The chain"] as Both,
   // The same answer as `linksAbout`, for the same reason: three good sentences
   // already existed here and all three were tooltips on the three buttons.

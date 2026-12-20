@@ -26,10 +26,10 @@
 // different places with one name.
 
 import { api, type TocEntry } from "./api.ts";
-import { about, field, shut } from "./controls.ts";
+import { about, button, field, shut } from "./controls.ts";
 import { dock, undock, wideAs } from "./dock.ts";
 import { Latest } from "./latest.ts";
-import { say } from "./say.ts";
+import { fill, say } from "./say.ts";
 import { sayTrouble } from "./trouble.ts";
 
 /**
@@ -188,9 +188,46 @@ export function matching(entries: TocEntry[], typed: string): TocEntry[] {
   );
 }
 
+/** One daf's pair of amudim in the contents, each pointing at its entry. */
+export interface DafRow {
+  daf: string;
+  a: TocEntry | null;
+  b: TocEntry | null;
+}
+
+/**
+ * The amud grid (C6): pair the contents' daf entries into rows of א/ב.
+ *
+ * The printed address is the only place the scheme is visible here — a daf
+ * entry ends `.` for amud alef and `:` for amud bet — so this reads the same
+ * addresses the margin prints rather than asking for a second declaration. A
+ * work whose contents have no daf rows yields `[]`, and the grid stays hidden.
+ */
+export function dafGrid(entries: TocEntry[]): DafRow[] {
+  const rows = new Map<string, DafRow>();
+  const order: DafRow[] = [];
+  for (const entry of entries) {
+    const text = entry.address.trim();
+    const match = /^(?:\u05d3\u05e3|Daf)\s+(.+?)([.:])$/.exec(text);
+    if (!match) continue;
+    const daf = match[1]!.trim();
+    if (!daf) continue;
+    let row = rows.get(daf);
+    if (!row) {
+      row = { daf, a: null, b: null };
+      rows.set(daf, row);
+      order.push(row);
+    }
+    if (match[2] === ".") row.a ??= entry;
+    else row.b ??= entry;
+  }
+  return order.filter((row) => row.a !== null || row.b !== null);
+}
+
 export class TocView {
   readonly element: HTMLElement;
   private readonly list: HTMLElement;
+  private readonly dafBox: HTMLElement;
   private readonly fill: HTMLElement;
   private readonly note: HTMLElement;
   private readonly filter: HTMLInputElement;
@@ -233,6 +270,9 @@ export class TocView {
     });
     this.filter.addEventListener("input", () => this.typed());
 
+    this.dafBox = document.createElement("div");
+    this.dafBox.className = "toc-daf-grid";
+    this.dafBox.hidden = true;
     this.list = document.createElement("div");
     this.list.className = "toc-list";
     // Rows are absolutely positioned inside the fill, which is as tall as the
@@ -249,7 +289,7 @@ export class TocView {
     window.addEventListener("resize", () => {
       if (this.isOpen) this.render();
     });
-    this.element.append(head, about(say("tocAbout")), this.filter, this.list);
+    this.element.append(head, about(say("tocAbout")), this.filter, this.dafBox, this.list);
   }
 
   onOpen(goTo: (work: string, at: string) => Promise<void>): void {
@@ -286,6 +326,7 @@ export class TocView {
       () => api.seferContents(slug),
       (entries) => {
         this.entries = entries;
+        this.drawDaf();
         this.drawList();
       },
       (e) => sayTrouble(this.note, e, "contents"),
@@ -327,6 +368,40 @@ export class TocView {
       this.waiting = null;
       this.drawList();
     }, SETTLED);
+  }
+
+  private drawDaf(): void {
+    this.dafBox.replaceChildren();
+    const rows = dafGrid(this.entries);
+    this.dafBox.hidden = rows.length === 0;
+    if (rows.length === 0) return;
+    const title = document.createElement("p");
+    title.className = "toc-daf-title";
+    title.textContent = say("tocDafGrid");
+    const cells = document.createElement("div");
+    cells.className = "toc-daf-cells";
+    for (const row of rows) {
+      const cell = document.createElement("div");
+      cell.className = "toc-daf";
+      const name = document.createElement("span");
+      name.className = "toc-daf-name";
+      name.textContent = fill("tocDafName", { daf: row.daf });
+      cell.append(name);
+      for (const [entry, word] of [
+        [row.a, "tocAmudAlef"],
+        [row.b, "tocAmudBet"],
+      ] as [TocEntry | null, "tocAmudAlef" | "tocAmudBet"][]) {
+        const amud = say(word);
+        const go = button(amud, fill("tocDafAt", { daf: row.daf, amud }), () => {
+          if (entry && this.slug) void this.goTo?.(this.slug, entry.at);
+        });
+        go.classList.add("toc-daf-button");
+        go.disabled = entry === null;
+        cell.append(go);
+      }
+      cells.append(cell);
+    }
+    this.dafBox.append(title, cells);
   }
 
   private drawList(): void {

@@ -5073,6 +5073,65 @@ body {
  * usable. Named through `field()`, so it is a control a screen reader can find
  * — the two text fields that were invisible to the accessibility snapshot are
  * the reason that helper exists. */
+.toc-daf-grid {
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.toc-daf-grid[hidden] {
+  display: none;
+}
+
+.toc-daf-title {
+  margin: 0 0 5px;
+  font-family: var(--plain);
+  font-size: 11px;
+  color: var(--ink-quiet);
+}
+
+.toc-daf-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.toc-daf {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.toc-daf-name {
+  min-width: 3.2em;
+  color: var(--ink-quiet);
+  white-space: nowrap;
+}
+
+.toc-daf-button {
+  font: inherit;
+  min-width: 22px;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 2px 5px;
+  cursor: pointer;
+}
+
+.toc-daf-button:hover,
+.toc-daf-button:focus-visible {
+  border-color: var(--mark);
+  color: var(--mark);
+}
+
+.toc-daf-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .toc-filter {
   flex: none;
   margin: 8px 14px;

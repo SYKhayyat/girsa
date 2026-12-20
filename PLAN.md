@@ -908,6 +908,14 @@ are kept as history, not as work to pick up.
   Tauri window was not driven; `gh` was signed out and the box on the issue is
   not ticked.
 
+- [x] #67 C6 page and amud navigation: the table of contents shows a compact
+  daf/amud grid for works whose entries are printed dapim (`דף ב.` / `דף ב:`),
+  pairing each daf with its alef and bet buttons and leaving a missing amud
+  disabled; clicking jumps straight to that amud. The toolbar's go-to box is
+  unchanged. Held by `dafGrid` in the TOC tests and the label checks. **Not
+  verified**: the Tauri window was not driven; `gh` was signed out and the box on
+  the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud
