@@ -827,6 +827,11 @@ pub struct BookView {
     /// OCR progress and status for a scan; absent for a text work.
     pub reading: Option<ReadingRow>,
     pub note: String,
+    /// The Hebrew font chosen for this sefer (C3), if it has one of its own.
+    pub font: Option<String>,
+    /// The families the reader may choose from, sent so this page does not ask
+    /// a second time.
+    pub fonts: Vec<String>,
     /// Sources & credits, generated from the catalogue record.
     pub credits: Vec<CreditRow>,
 }
@@ -1283,6 +1288,8 @@ pub struct SettingsView {
     pub cite: girsa_cite::CiteStyle,
     pub showing: girsa_fix::Showing,
     pub theme: &'static str,
+    /// The paper tint (C3), one of `theme`, `light`, `sepia`, `night`.
+    pub paper: &'static str,
     pub hebrew_font: String,
     pub latin_font: String,
     pub line_height: u16,
@@ -1850,6 +1857,8 @@ pub struct Opening {
     /// decide synchronously whether to swallow the key, and cannot await.
     pub keys: std::collections::BTreeMap<String, String>,
     pub look: crate::session::Look,
+    /// The per-sefer Hebrew fonts chosen by the reader (C3), slug → family.
+    pub book_fonts: std::collections::BTreeMap<String, String>,
     /// What a pane may be squeezed to, from [`crate::workspace`]. Sent because
     /// `layout.ts` has to draw a drag inside them and **used to know them by
     /// heart** — `Math.min(85, Math.max(15, share))` against `ratio.min(1000)`

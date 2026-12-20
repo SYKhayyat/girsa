@@ -68,8 +68,9 @@ mod adapter_tests;
 
 use commands::search::open_corpus;
 use commands::shelf::{
-    add_mine, book_details, book_note, companions, recent, search, shelf_make, shelf_pin,
-    shelf_put_shelf, shelf_put_work, shelf_rename, shelf_reset, shelf_tree, shelf_works, titles,
+    add_mine, book_details, book_note, companions, recent, search, set_book_font, shelf_make,
+    shelf_pin, shelf_put_shelf, shelf_put_work, shelf_rename, shelf_reset, shelf_tree, shelf_works,
+    titles,
 };
 
 #[tauri::command(async)]
@@ -118,6 +119,7 @@ fn state(shared: tauri::State<'_, Shared>) -> Result<girsa_app::view::Opening, S
             .table()
             .clone(),
         look: state.session.look.clone(),
+        book_fonts: state.book_fonts.of.clone(),
         share_bounds: [
             girsa_app::workspace::SMALLEST_SHARE,
             girsa_app::workspace::LARGEST_SHARE,
@@ -476,6 +478,7 @@ pub fn run() {
             titles,
             book_details,
             book_note,
+            set_book_font,
             shelf_put_work,
             shelf_put_shelf,
             shelf_rename,

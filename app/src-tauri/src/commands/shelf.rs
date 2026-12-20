@@ -128,7 +128,13 @@ pub(crate) fn book_details(
         None
     };
     let shelf = state.shelf()?;
-    Ok(girsa_app::book::book_about(&shelf, &sefer, reading))
+    let mut about = girsa_app::book::book_about(&shelf, &sefer, reading);
+    about.font = state.book_fonts.at(&slug).map(str::to_string);
+    about.fonts = girsa_app::session::FONTS
+        .iter()
+        .map(|family| (*family).to_string())
+        .collect();
+    Ok(about)
 }
 
 /// Write the reader's own note about a sefer, and hand the page back with it.
@@ -142,6 +148,31 @@ pub(crate) fn book_note(
         let mut state = shared.lock().map_err(|_| State::poisoned())?;
         let mut shelf = state.shelf_mut()?;
         girsa_app::book::write_book_note(&mut shelf, &slug, &note).map_err(|e| e.to_string())?;
+    }
+    book_details(shared, slug)
+}
+
+/// Choose the Hebrew font for one sefer, or clear it back to the window's own
+/// font (C3). Returns the page so the panel redraws from what was stored.
+#[tauri::command(async)]
+pub(crate) fn set_book_font(
+    shared: tauri::State<'_, Shared>,
+    slug: String,
+    font: Option<String>,
+) -> Result<BookView, String> {
+    {
+        let mut state = shared.lock().map_err(|_| State::poisoned())?;
+        let personal = state.personal.clone();
+        let held = state.shelf_handle()?;
+        let shelf = held.read().map_err(|_| State::poisoned())?;
+        girsa_app::book_fonts::set_font(
+            &shelf,
+            &mut state.book_fonts,
+            &personal,
+            &slug,
+            font.as_deref(),
+        )
+        .map_err(|e| e.to_string())?;
     }
     book_details(shared, slug)
 }

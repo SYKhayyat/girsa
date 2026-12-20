@@ -95,6 +95,46 @@
   }
 }
 
+/* The paper tint (C3). `paper: theme` leaves `data-paper` off entirely, so
+ * these blocks only apply when the reader chose a tint on purpose. They come
+ * after the theme blocks so an explicit tint wins and the theme is still what
+ * the reader's `theme` setting says when they leave it alone. */
+:root[data-paper="light"] {
+  --ink: #1d1a14;
+  --ink-quiet: #6b6455;
+  --page: #f8f4ea;
+  --page-raised: #fffdf7;
+  --rule: #ddd5c4;
+  --mark: #8a6a1c;
+  --mark-quiet: #e8dcbd;
+  --scan-tint: transparent;
+  color-scheme: light;
+}
+
+:root[data-paper="sepia"] {
+  --ink: #2b2416;
+  --ink-quiet: #75664b;
+  --page: #f2e6cc;
+  --page-raised: #f9f0dc;
+  --rule: #d9c7a3;
+  --mark: #8a5a16;
+  --mark-quiet: #e7d3a4;
+  --scan-tint: #f0dfbd;
+  color-scheme: light;
+}
+
+:root[data-paper="night"] {
+  --ink: #e4e0d8;
+  --ink-quiet: #8f98a3;
+  --page: #0e1116;
+  --page-raised: #161b22;
+  --rule: #26303b;
+  --mark: #c9a24a;
+  --mark-quiet: #3a3221;
+  --scan-tint: #9b978f;
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -3570,6 +3610,15 @@ body {
   position: relative;
   display: inline-block;
   line-height: 0;
+}
+
+.scan-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--scan-tint, transparent);
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 
 .scan-marks {

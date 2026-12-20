@@ -197,6 +197,8 @@ pub fn book_about(shelf: &Shelf, sefer: &Open, reading: Option<ReadingRow>) -> B
         scan_of: scan.and_then(|scan| scan.paging().of().map(ToString::to_string)),
         reading,
         note: shelf.book_note(slug).to_string(),
+        font: None,
+        fonts: Vec::new(),
         credits: Credit::lines(work)
             .into_iter()
             .map(|credit| CreditRow {

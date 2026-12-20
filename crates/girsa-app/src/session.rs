@@ -400,6 +400,28 @@ girsa_corpus::spelled!(Theme {
     Dark => "dark",
 });
 
+/// The paper tint for text and scans (C3).
+///
+/// `Theme` is *follow the reader's theme*, so a reader who never touches this
+/// keeps exactly the palette they had. The other three are explicit choices;
+/// a paper chosen on purpose is allowed to differ from the theme, and the
+/// window does not silently override either one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Paper {
+    #[default]
+    Theme,
+    Light,
+    Sepia,
+    Night,
+}
+
+girsa_corpus::spelled!(Paper {
+    Theme => "theme",
+    Light => "light",
+    Sepia => "sepia",
+    Night => "night",
+});
+
 /// How the reading looks (B13).
 ///
 /// Everything here is a fact about the reader's eyes and the room they are in,
@@ -413,6 +435,10 @@ girsa_corpus::spelled!(Theme {
 pub struct Look {
     #[serde(default)]
     pub theme: Theme,
+    /// The paper tint (C3): follow the theme, or one of the three explicit
+    /// tints. Respects the theme when untouched.
+    #[serde(default)]
+    pub paper: Paper,
     /// The family for Hebrew. Empty means the stylesheet's own stack, which is
     /// what a reader who has never opened the panel gets.
     #[serde(default)]
@@ -479,6 +505,7 @@ impl Default for Look {
     fn default() -> Self {
         Self {
             theme: Theme::default(),
+            paper: Paper::default(),
             hebrew_font: String::new(),
             latin_font: String::new(),
             line_height: leading(),
@@ -1060,5 +1087,16 @@ mod tests {
         let body = serde_json::to_string(&on).expect("a look serializes");
         let back: Look = serde_json::from_str(&body).expect("a look reads back");
         assert!(back.ruler);
+    }
+    #[test]
+    fn the_paper_tint_follows_the_theme_until_chosen_and_round_trips() {
+        assert_eq!(Look::default().paper, Paper::Theme);
+        let chosen = Look {
+            paper: Paper::Sepia,
+            ..Look::default()
+        };
+        let body = serde_json::to_string(&chosen).expect("a look serializes");
+        let back: Look = serde_json::from_str(&body).expect("a look reads back");
+        assert_eq!(back.paper, Paper::Sepia);
     }
 }

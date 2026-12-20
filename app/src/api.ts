@@ -666,6 +666,9 @@ export interface Shortcut {
  */
 export type Theme = "system" | "light" | "dark";
 
+/** The paper tint (C3) — `theme` follows the reader's theme. */
+export type Paper = "theme" | "light" | "sepia" | "night";
+
 export type CiteStyle = "hebrew_full" | "hebrew_short" | "english";
 
 /** The spelling the setter takes. See [`CiteStyle`]. */
@@ -687,6 +690,7 @@ export interface Settings {
   cite: CiteStyle;
   showing: Showing;
   theme: Theme;
+  paper: Paper;
   hebrew_font: string;
   latin_font: string;
   /** In hundredths of a line, so a session compares equal after a round trip. */
@@ -1116,12 +1120,15 @@ export interface AppState {
   keys: Record<string, string>;
   look: {
     theme: Theme;
+    paper: Paper;
     hebrew_font: string;
     latin_font: string;
     line_height: number;
     column_ch: number;
     ruler: boolean;
   };
+  /** Per-sefer Hebrew fonts (C3), slug → family. */
+  book_fonts: Record<string, string>;
   /**
    * The narrowest and widest a pane may be, in tenths of a per cent.
    *
@@ -1250,6 +1257,10 @@ export interface BookView {
   scan_of: string | null;
   reading: Reading | null;
   note: string;
+  /** The Hebrew font chosen for this sefer (C3), or null for the window's. */
+  font: string | null;
+  /** The families offered for a per-sefer choice. */
+  fonts: string[];
   credits: CreditRow[];
 }
 
@@ -1726,6 +1737,7 @@ export const api = {
   settings: () => call<Settings>("settings"),
   setLook: (look: {
     theme: string;
+    paper: string;
     hebrew_font: string;
     latin_font: string;
     line_height: number;
@@ -1753,6 +1765,9 @@ export const api = {
   bookDetails: (slug: string) => call<BookView>("book_details", { slug }),
   /** Write the reader's own note about a sefer, and get the page back. */
   bookNote: (slug: string, note: string) => call<BookView>("book_note", { slug, note }),
+  /** Choose a Hebrew font for one sefer, or clear it with null (C3). */
+  setBookFont: (slug: string, font: string | null) =>
+    call<BookView>("set_book_font", { slug, font }),
   /** The declared start page for a sefer, or null when it opens at the last
    * position (C12). */
   startPage: (slug: string) => call<string | null>("start_page", { slug }),
@@ -2421,7 +2436,8 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       language: "hebrew",
       interface: "hebrew",
       keys: {},
-      look: { theme: "system", hebrew_font: "", latin_font: "", line_height: 195, column_ch: 0, ruler: false },
+      look: { theme: "system", paper: "theme", hebrew_font: "", latin_font: "", line_height: 195, column_ch: 0, ruler: false },
+      book_fonts: {},
       works: 0,
       cite: "hebrew_full",
       pairing: say("browserWriting"),
@@ -2591,10 +2607,14 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         scan_of: null,
         reading: null,
         note: "",
+        font: fixtureState.book_fonts[card.slug] ?? null,
+        fonts: [],
         credits: [{ of: "source", value: card.source }],
       } as T;
     }
     case "book_note":
+      throw new Error(say("browserLayer"));
+    case "set_book_font":
       throw new Error(say("browserLayer"));
     case "start_page":
       return null as T;
@@ -2782,6 +2802,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         cite: fixtureState.cite,
         showing: fixtureState.showing,
         theme: fixtureState.look.theme,
+        paper: fixtureState.look.paper,
         hebrew_font: fixtureState.look.hebrew_font,
         latin_font: fixtureState.look.latin_font,
         line_height: fixtureState.look.line_height,

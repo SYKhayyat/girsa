@@ -37,7 +37,7 @@
 //! the command reaches, the crate function it forwards to, and the shape it hands
 //! back. What it is not about — that the command is registered, and that the
 //! window passes the argument names the shell declares — is `tools/commands.mjs`,
-//! measured over all 151 on every run.
+//! measured over all 152 on every run.
 //!
 //! # What it does not claim
 //!
@@ -1478,4 +1478,54 @@ fn a_pinned_mefaresh_is_kept_in_the_personal_layer_and_comes_first() {
     )
     .refused("a line not in the sefer is refused");
     assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+}
+
+#[test]
+fn a_book_font_is_kept_per_sefer_and_comes_back_on_its_page() {
+    use tauri::Manager;
+
+    let (built, personal) = fixture_app("book-font", false);
+    let shared = built.state::<Shared>().clone();
+    let slug = "bavli/berakhot";
+
+    let before = crate::commands::shelf::book_details(shared.clone(), slug.to_string())
+        .expect("the book page opens");
+    assert_eq!(before.font, None);
+    assert!(!before.fonts.is_empty());
+
+    let after = crate::commands::shelf::set_book_font(
+        shared.clone(),
+        slug.to_string(),
+        Some("David CLM".to_string()),
+    )
+    .expect("the font is kept");
+    assert_eq!(after.font.as_deref(), Some("David CLM"));
+    let kept = std::fs::read_to_string(personal.join("book-fonts.json")).expect("book-fonts.json");
+    assert!(kept.contains(slug), "{kept}");
+    assert!(kept.contains("David CLM"), "{kept}");
+
+    // A fresh window reads the personal layer, and the opening state carries
+    // the map so the panes can use it without a second question.
+    let again = app(fixture_state(&personal, false));
+    let shared = again.state::<Shared>().clone();
+    let opening = crate::state(shared.clone()).expect("the opening state");
+    assert_eq!(
+        opening.book_fonts.get(slug).map(String::as_str),
+        Some("David CLM")
+    );
+    let page = crate::commands::shelf::book_details(shared.clone(), slug.to_string())
+        .expect("the page opens after a restart");
+    assert_eq!(page.font.as_deref(), Some("David CLM"));
+
+    let cleared = crate::commands::shelf::set_book_font(shared.clone(), slug.to_string(), None)
+        .expect("the font is cleared");
+    assert_eq!(cleared.font, None);
+
+    let said = crate::commands::shelf::set_book_font(
+        shared,
+        "no/such/sefer".to_string(),
+        Some("David CLM".to_string()),
+    )
+    .refused("an unknown sefer is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSefer));
 }

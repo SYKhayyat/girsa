@@ -220,6 +220,19 @@ export class SettingsView {
     );
     this.body.append(
       this.choice(
+        say("settingsPaper"),
+        [
+          { value: "theme", label: say("paperTheme") },
+          { value: "light", label: say("paperLight") },
+          { value: "sepia", label: say("paperSepia") },
+          { value: "night", label: say("paperNight") },
+        ],
+        s.paper,
+        (value) => void this.look({ paper: value as Settings["paper"] }),
+      ),
+    );
+    this.body.append(
+      this.choice(
         say("settingsRuler"),
         [
           { value: "on", label: say("rulerOn") },
@@ -269,6 +282,20 @@ export class SettingsView {
         void this.look({ column_ch: value }),
       ),
     );
+    const widths = document.createElement("div");
+    widths.className = "settings-widths";
+    for (const [value, key] of [
+      [55, "widthNarrow"],
+      [72, "widthStandard"],
+      [95, "widthWide"],
+      [0, "widthUnlimited"],
+    ] as const) {
+      const preset = button(say(key), say(key), () => void this.look({ column_ch: value }));
+      if (s.column_ch === value) preset.classList.add("is-on");
+      widths.append(preset);
+    }
+    const widthRow = this.row(say("settingsWidth"), widths);
+    this.body.append(widthRow);
     // Three settings, not a checkbox. A bool could hold *everything* and
     // *nothing*, and the one a reader asked for is the third: nikud with the
     // te'amim off.
@@ -611,6 +638,7 @@ export class SettingsView {
     this.now = next;
     await api.setLook({
       theme: next.theme,
+      paper: next.paper,
       hebrew_font: next.hebrew_font,
       latin_font: next.latin_font,
       line_height: next.line_height,
@@ -632,6 +660,7 @@ export class SettingsView {
  */
 export function applyLook(look: {
   theme: string;
+  paper: string;
   hebrew_font: string;
   latin_font: string;
   line_height: number;
@@ -644,6 +673,8 @@ export function applyLook(look: {
   // who wanted the other one could not have it. Now: the reader decides, and
   // *follow the system* is one of the three answers rather than the only one.
   root.dataset.theme = look.theme;
+  if (look.paper === "theme") delete root.dataset.paper;
+  else root.dataset.paper = look.paper;
   root.style.setProperty("--hebrew-chosen", look.hebrew_font || "");
   root.style.setProperty("--plain-chosen", look.latin_font || "");
   root.style.setProperty("--leading", String(look.line_height / 100));

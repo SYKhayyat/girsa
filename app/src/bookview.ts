@@ -11,7 +11,7 @@
 // sheet and the export cannot disagree about where a text came from.
 
 import { api, type BookView as Book, type CreditRow } from "./api.ts";
-import { about, area, button, shut } from "./controls.ts";
+import { about, area, button, choice, shut } from "./controls.ts";
 import { dock, undock, wideAs } from "./dock.ts";
 import { Latest } from "./latest.ts";
 import { sefer } from "./names.ts";
@@ -75,6 +75,7 @@ export class BookView {
   private readonly draws = new Latest();
   private slug: string | null = null;
   private saving = false;
+  private changedBook: () => void = () => {};
 
   get isOpen(): boolean {
     return this.element.classList.contains("is-open");
@@ -97,6 +98,11 @@ export class BookView {
     this.body = document.createElement("div");
     this.body.className = "book-body";
     this.element.append(head, about(say("bookAbout")), this.body);
+  }
+
+  /** Told when the per-sefer font changed, so the open pane can use it. */
+  onChanged(fn: () => void): void {
+    this.changedBook = fn;
   }
 
   async toggle(slug: string): Promise<void> {
@@ -205,6 +211,23 @@ export class BookView {
     }
     body.append(credits);
 
+    const face = section("book-section", say("bookFont"));
+    const names = choice(say("bookFontLabel"), "book-font");
+    const fallback = document.createElement("option");
+    fallback.value = "";
+    fallback.textContent = say("bookFontDefault");
+    names.append(fallback);
+    for (const family of (book.fonts ?? []).filter((one) => one)) {
+      const option = document.createElement("option");
+      option.value = family;
+      option.textContent = family;
+      names.append(option);
+    }
+    names.value = book.font ?? "";
+    names.addEventListener("change", () => void this.saveFont(book.work.slug, names.value));
+    face.append(names);
+    body.append(face);
+
     const own = section("book-own", say("bookReaderNote"));
     const input = area(say("bookNote"), {
       className: "book-note-input",
@@ -219,6 +242,24 @@ export class BookView {
     body.append(own);
 
     this.body.replaceChildren(body);
+  }
+
+  private async saveFont(slug: string, font: string): Promise<void> {
+    if (this.saving) return;
+    this.saving = true;
+    this.note.textContent = say("bookSaving");
+    clearTrouble(this.note);
+    try {
+      const saved = await api.setBookFont(slug, font || null);
+      if (this.slug !== slug) return;
+      this.draw(saved);
+      this.note.textContent = say("bookFontSaved");
+      this.changedBook();
+    } catch (e) {
+      sayTrouble(this.note, e, "book");
+    } finally {
+      this.saving = false;
+    }
   }
 
   private async saveNote(input: HTMLTextAreaElement, slug: string): Promise<void> {

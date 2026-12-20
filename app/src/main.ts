@@ -94,6 +94,7 @@ const chainview = new ChainView();
 const tocview = new TocView();
 /** A sefer's own page (A4–A5, I5), opened from its shelf row or a pane header. */
 const bookview = new BookView();
+bookview.onChanged(() => void reload());
 const yoursview = new YoursView();
 /** The semantic lane's settings (spec.md §9.9, W30). Off in a fresh install,
  * and off costs nothing — so the panel is always reachable and never nags. */
@@ -720,6 +721,9 @@ async function draw(): Promise<void> {
   for (const pane of open.panes) {
     const slot = slots.get(pane.id);
     if (!slot) continue;
+    const chosen = state?.book_fonts[pane.slug];
+    if (chosen) slot.style.setProperty("--hebrew-chosen", chosen);
+    else slot.style.removeProperty("--hebrew-chosen");
     const held = views.get(pane.id) ?? scans.get(pane.id);
     if (held) {
       slot.replaceChildren(held.element);

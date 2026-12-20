@@ -810,6 +810,23 @@ are kept as history, not as work to pick up.
   the Tauri window was not driven and the ruler's pointer feel was not watched;
   `gh` was signed out and the box on the issue is not ticked.
 
+- [x] #67 C3 paper, per-book font and width presets: `Look::paper` is
+  `theme` by default (the reader's theme is untouched) plus `light`, `sepia`
+  and `night`; the stylesheet owns the three tints and multiplies `--scan-tint`
+  over scans in `.scan-sheet::after`, so black ink stays black. The settings
+  panel offers the paper tint and four width presets (narrow, standard, wide,
+  unlimited) beside the existing measure box. A per-sefer Hebrew font lives in
+  `personal/book-fonts.json` (`girsa_app::book_fonts::BookFonts`, written before
+  memory moves, damaged files kept aside with `Code::Unreadable`); the book's
+  own page shows a font chooser, `set_book_font` returns the page, and the
+  opening state carries the slug → font map so each pane sets
+  `--hebrew-chosen` on its slot without changing the window's global font.
+  Held by book-fonts unit tests, the session paper test, the adapter test
+  driving `set_book_font` and restart, and the window's wire/type checks.
+  **Not verified**: the Tauri window was not driven and the scan multiply was
+  not watched on a real scan; `gh` was signed out and the box on the issue is
+  not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

@@ -25,6 +25,7 @@
 pub mod arrangement;
 pub mod beside;
 pub mod book;
+pub mod book_fonts;
 // spec.md §8's walk, as rows. It had a library and a terminal tool and nothing
 // that drew it, so the whole tier was a feature you had to leave the window to
 // see.
