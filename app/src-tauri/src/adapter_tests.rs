@@ -37,7 +37,7 @@
 //! the command reaches, the crate function it forwards to, and the shape it hands
 //! back. What it is not about — that the command is registered, and that the
 //! window passes the argument names the shell declares — is `tools/commands.mjs`,
-//! measured over all 145 on every run.
+//! measured over all 148 on every run.
 //!
 //! # What it does not claim
 //!
@@ -1238,4 +1238,90 @@ fn a_scan_answers_its_reading_and_refuses_a_page_it_does_not_have() {
 
     let _ = crate::commands::scans::scan_forget(shared, slug)
         .refused("forgetting a mapping on a non-scan still reaches the scan check");
+}
+
+#[test]
+fn book_details_answers_the_identity_credits_and_counts_from_the_record() {
+    use tauri::Manager;
+
+    let (built, _) = fixture_app("book-details", false);
+    let shared = built.state::<Shared>().clone();
+    let slug = "bavli/berakhot".to_string();
+
+    let book = crate::commands::shelf::book_details(shared.clone(), slug.clone())
+        .expect("a sefer on the shelf has a page");
+    let json = serde_json::to_value(&book).expect("the book page serializes");
+    assert_eq!(json["work"]["slug"], slug);
+    assert!(
+        json["credits"]
+            .as_array()
+            .is_some_and(|credits| credits.iter().any(|credit| credit["of"] == "source")),
+        "the credits are generated from the record: {json}"
+    );
+    assert!(
+        json["segments"].as_u64().is_some_and(|n| n > 0),
+        "the count is on the page: {json}"
+    );
+    assert!(
+        json["reading"].is_null(),
+        "a text sefer has no OCR progress: {json}"
+    );
+    assert_eq!(json["paged"], false);
+    assert!(
+        json.get("shelves").is_some_and(serde_json::Value::is_array),
+        "where it stands is on the page: {json}"
+    );
+
+    let said = crate::commands::shelf::book_details(shared.clone(), "no/such/sefer".to_string())
+        .refused("an unknown sefer has no page");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSefer));
+
+    let none = app(no_shelf(Some("no seforim yet")));
+    let said = crate::commands::shelf::book_details(none.state::<Shared>().clone(), slug)
+        .refused("no shelf has no book page");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoShelf));
+}
+
+#[test]
+fn book_note_is_kept_in_the_personal_layer_and_comes_back_with_the_page() {
+    use tauri::Manager;
+
+    let (built, personal) = fixture_app("book-note", false);
+    let shared = built.state::<Shared>().clone();
+    let slug = "bavli/berakhot".to_string();
+
+    let before = crate::commands::shelf::book_details(shared.clone(), slug.clone())
+        .expect("the page answers before a note");
+    let before = serde_json::to_value(&before).expect("the page serializes");
+    assert_eq!(before["note"], "");
+
+    let after = crate::commands::shelf::book_note(
+        shared.clone(),
+        slug.clone(),
+        "  look at the first Tosfos  ".to_string(),
+    )
+    .expect("the note is kept and the page comes back");
+    let after = serde_json::to_value(&after).expect("the page serializes");
+    assert_eq!(after["note"], "look at the first Tosfos");
+
+    let kept = std::fs::read_to_string(personal.join("book-notes.json"))
+        .expect("the note is written in the personal layer");
+    assert!(kept.contains("bavli/berakhot"), "{kept}");
+    assert!(kept.contains("look at the first Tosfos"), "{kept}");
+
+    let said = crate::commands::shelf::book_note(
+        shared.clone(),
+        "no/such/sefer".to_string(),
+        "nowhere".to_string(),
+    )
+    .refused("an unknown sefer cannot be given a note");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSefer));
+
+    // The file is the reader's layer; reopening the real personal directory
+    // sees the same note, not a session copy.
+    let rebuilt = app(fixture_state(&personal, false));
+    let reread = crate::commands::shelf::book_details(rebuilt.state::<Shared>().clone(), slug)
+        .expect("the page answers from the reopened shelf");
+    let reread = serde_json::to_value(&reread).expect("the page serializes");
+    assert_eq!(reread["note"], "look at the first Tosfos");
 }

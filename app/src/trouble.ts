@@ -85,6 +85,8 @@ export type Doing =
   // commonest failure is one a reader can act on — the sefer is not open — and
   // *reading the sefer* would name the page they are already looking at.
   | "contents"
+  // Reading a sefer's own page (A4): its identity, edition, credits and note.
+  | "book"
   // Closing a pane, and switching the pointing (nikud) on the toolbar. Their
   // own names because their commonest failure is the same one — the engine
   // refused, and the pane stays open / the words stay as they are — and
@@ -142,6 +144,7 @@ const DOING: Record<Doing, () => string> = {
   chain: () => say("doingChain"),
   read_shelf: () => say("doingReadShelf"),
   contents: () => say("doingContents"),
+  book: () => say("doingBook"),
   close_pane: () => say("doingClosePane"),
   pointing: () => say("doingPointing"),
   close_tab: () => say("doingCloseTab"),

@@ -24,11 +24,11 @@
 //!
 //! # And what goes on it besides the words
 //!
-//! The edition and the licence. spec.md §13 asks every text to carry them and a
-//! file leaving the application is the one place that has to be true outside it
-//! — a printed page is a file leaving the application by another road.
-//! `girsa-export` puts the same four lines at the top of a `.docx` and this is
-//! the same header, said the same way.
+//! The credits. spec.md §13 asks every text to carry its source, edition,
+//! provenance and licence, and a file leaving the application is the one place
+//! that has to be true outside it — a printed page is a file leaving the
+//! application by another road. `girsa-export` and this header take the same
+//! lines from [`crate::book::Credit::lines`], generated from the work's record.
 
 use girsa_corpus::segment::SegmentId;
 
@@ -74,24 +74,23 @@ pub fn run_of(sefer: &Open, at: &SegmentId) -> Option<(usize, usize)> {
     Some((from, to))
 }
 
-/// The four lines at the head of a sheet: which sefer, from where, and under
-/// what terms.
+/// The lines at the head of a sheet: which sefer, then its generated credits —
+/// source, edition, provenance and licence where the record carries them.
 ///
-/// The same four `girsa_export::header` writes, and for the same reason. Kept
-/// separate rather than shared with it because that one builds a `.docx` header
-/// and this one is read by a window — the words agree, the shapes do not.
+/// `girsa-export::header` writes the same credit lines for a `.docx`, through
+/// [`crate::book::Credit::lines`], so the sheet, the export and the book's page
+/// cannot disagree about where the text came from or under what terms.
 #[must_use]
 pub fn header(sefer: &Open) -> Vec<String> {
     let mut out = vec![sefer.work.he_title.clone()];
     if !sefer.work.en_title.is_empty() && sefer.work.en_title != sefer.work.he_title {
         out.push(sefer.work.en_title.clone());
     }
-    if let Some(version) = sefer.work.version.as_ref() {
-        out.push(version.edition.clone());
-        if let Some(license) = version.license.as_deref() {
-            out.push(license.to_string());
-        }
-    }
+    out.extend(
+        crate::book::Credit::lines(&sefer.work)
+            .into_iter()
+            .map(|credit| credit.said()),
+    );
     out
 }
 

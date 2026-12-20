@@ -35,6 +35,7 @@ import { FixBox } from "./fix.ts";
 import { strip } from "./gedolah.ts";
 import { build } from "./layout.ts";
 import { ChainView } from "./chainview.ts";
+import { BookView } from "./bookview.ts";
 import { TocView } from "./tocview.ts";
 import { FindHere } from "./findhere.ts";
 import { ConcordanceView } from "./concordanceview.ts";
@@ -90,6 +91,8 @@ const suspects = new SuspectsView();
 const linksview = new LinksView();
 const chainview = new ChainView();
 const tocview = new TocView();
+/** A sefer's own page (A4–A5, I5), opened from its shelf row or a pane header. */
+const bookview = new BookView();
 const yoursview = new YoursView();
 /** The semantic lane's settings (spec.md §9.9, W30). Off in a fresh install,
  * and off costs nothing — so the panel is always reachable and never nags. */
@@ -233,6 +236,7 @@ async function main(): Promise<void> {
   // landing the reader's own citations use.
   sheetview.onGo(whenAskedFor);
   tocview.onOpen(openFound);
+  shelf.onBook((slug) => tap(bookview.toggle(slug)));
   linksview.onHere(whereIAm);
   linksview.onPinTo(whatIsHighlighted);
   // The drawer asks the window for a source, because which pane is focused is
@@ -1162,6 +1166,10 @@ function addControls(view: PaneView, id: PaneId): void {
   const contents = button(say("tocTitle"), say("tocWhy"), () => {
     void showContents();
   });
+  // The sefer's own page (A4–A5): identity, edition, credits and your note.
+  const info = button(say("bookTitle"), say("bookWhy"), () => {
+    showBook();
+  });
   // W22: base text + your patches → a file. On the pane, because what is
   // written out is the sefer this pane is reading, corrections and all — and it
   // asks **where**, which it did not.
@@ -1184,6 +1192,7 @@ function addControls(view: PaneView, id: PaneId): void {
   view.addControl(links);
   view.addControl(chain);
   view.addControl(contents);
+  view.addControl(info);
   const move = moveToTab(id);
   if (move) view.addControl(move);
   view.addControl(save);
@@ -1206,6 +1215,9 @@ function addScanControls(view: ScanView, id: PaneId): void {
   // the same name on the same button. Fixing one and not the other is how the
   // label drifts back apart.
   void nameTheDoor(beside, id);
+  const info = button(say("bookTitle"), say("bookWhy"), () => {
+    showBook();
+  });
   const close = button(say("closePane"), say("closePaneWhy"), async () => {
     try {
       await api.closePane(id);
@@ -1218,6 +1230,7 @@ function addScanControls(view: ScanView, id: PaneId): void {
   });
   view.addControl(beside);
   view.addControl(scrollLink(id));
+  view.addControl(info);
   view.addControl(close);
 }
 
@@ -2051,6 +2064,13 @@ async function showContents(): Promise<void> {
   await tocview.toggle(pane.slug, view.lineIndex());
 }
 
+/** The sefer in the focused pane, on its own page. */
+function showBook(): void {
+  const open = tab();
+  const pane = open?.panes.find((p) => p.id === open.focused);
+  if (pane) void bookview.toggle(pane.slug);
+}
+
 /** The highlight in the focused pane, as offsets in its line. */
 function whatIsHighlighted(): [number, number] | null {
   const open = tab();
@@ -2366,6 +2386,9 @@ const PANELS: readonly Held[] = Object.freeze([
     // not `reading`: a reader looking for סימן פ"ט types `פ` and would
     // otherwise turn the page under the panel.
     { panel: tocview, keyboard: "typing", escape: "anywhere" },
+    // A sefer's own page (A4–A5). A drawer with a note box: like the contents
+    // panel, `typing` so the note's own letters do not turn the page behind it.
+    { panel: bookview, keyboard: "typing", escape: "anywhere" },
     // The find bar sits **over the pane**, so a typed letter is its and
     // Escape closes it wherever the caret is. `toggle` so a second Ctrl+F
     // reaches it while it is open, which is how a reader re-opens the box on

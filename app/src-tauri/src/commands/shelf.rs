@@ -11,7 +11,7 @@ use crate::{make_searchable, Shared, State};
 use girsa_app::shelf::Companion;
 use girsa_app::taxonomy::Branch;
 use girsa_app::view::Refusal;
-use girsa_app::view::{Card, Dropped};
+use girsa_app::view::{BookView, Card, Dropped, ReadingRow};
 
 #[tauri::command(async)]
 pub(crate) fn search(shared: tauri::State<'_, Shared>, query: String) -> Result<Vec<Card>, String> {
@@ -94,6 +94,56 @@ pub(crate) fn titles(
         .filter_map(|slug| shelf.work(slug))
         .map(Card::of)
         .collect())
+}
+
+/// A sefer's own page (A4–A5, I5): identity, edition, provenance, licence,
+/// OCR/proof status, counts, where it came from, the reader's note and the
+/// credits generated from the catalogue record.
+#[tauri::command(async)]
+pub(crate) fn book_details(
+    shared: tauri::State<'_, Shared>,
+    slug: String,
+) -> Result<BookView, String> {
+    let mut state = shared.lock().map_err(|_| State::poisoned())?;
+    let sefer = state.held(&slug)?;
+    let reading = if girsa_app::scanning::is_scan(&sefer.work) {
+        let personal = {
+            let shelf = state.shelf()?;
+            shelf.personal().to_path_buf()
+        };
+        let pages = girsa_app::scanning::pages_of(&sefer);
+        let words = state.words(&slug)?;
+        let job = girsa_scan::Job::of(&slug, pages, words);
+        Some(ReadingRow {
+            slug: slug.clone(),
+            pages,
+            read: job.done(),
+            next: job.next(),
+            by: words.read_by(),
+            engine: girsa_scan::Tesseract::found(Some(&personal))
+                .map(|t| girsa_scan::Engine::name(&t)),
+            stranded: words.stranded().len(),
+        })
+    } else {
+        None
+    };
+    let shelf = state.shelf()?;
+    Ok(girsa_app::book::book_about(&shelf, &sefer, reading))
+}
+
+/// Write the reader's own note about a sefer, and hand the page back with it.
+#[tauri::command(async)]
+pub(crate) fn book_note(
+    shared: tauri::State<'_, Shared>,
+    slug: String,
+    note: String,
+) -> Result<BookView, String> {
+    {
+        let mut state = shared.lock().map_err(|_| State::poisoned())?;
+        let mut shelf = state.shelf_mut()?;
+        girsa_app::book::write_book_note(&mut shelf, &slug, &note).map_err(|e| e.to_string())?;
+    }
+    book_details(shared, slug)
 }
 
 /// Put a sefer on a shelf.

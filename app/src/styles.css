@@ -154,6 +154,8 @@ body {
   --yours-wide: min(680px, 55vw);
   --lane-wide: min(560px, 46vw);
   --timeline-wide: min(500px, 44vw);
+  /* A sefer's own page (A4): a column of facts and a note box. */
+  --book-wide: min(560px, 46vw);
   /* What is left of a docked panel when it is minimised: a strip wide enough to
    * carry its name, and to be clicked. */
   --dock-small: 34px;
@@ -2816,7 +2818,8 @@ body {
  * `display: none` when idle: a control that is not in the layout moves the row
  * when it appears, and it has to be reachable by keyboard, which is what
  * `:focus-visible` is doing here. */
-.shelf-work-here {
+.shelf-work-here,
+.shelf-work-info {
   margin-inline-start: 6px;
   width: 22px;
   border: 1px solid var(--rule);
@@ -2832,11 +2835,14 @@ body {
 }
 
 .shelf-work:hover .shelf-work-here,
-.shelf-work-here:focus-visible {
+.shelf-work:hover .shelf-work-info,
+.shelf-work-here:focus-visible,
+.shelf-work-info:focus-visible {
   opacity: 1;
 }
 
-.shelf-work-here:hover {
+.shelf-work-here:hover,
+.shelf-work-info:hover {
   color: var(--mark);
   border-color: var(--mark-quiet);
   background: var(--mark-quiet);
@@ -5328,4 +5334,147 @@ body {
   font-family: var(--plain);
   font-size: 12px;
   color: var(--ink-quiet);
+}
+
+/* A sefer's own page (A4–A5, I5), a docked column beside the reading. */
+.book {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 0;
+  overflow: hidden;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--page-raised);
+  transition: width 0.12s ease-out;
+}
+
+.book.is-open {
+  width: var(--book-wide);
+  border-inline-end: 1px solid var(--rule);
+}
+
+.book-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.book-title {
+  font-family: var(--hebrew);
+  font-size: 17px;
+}
+
+.book-note {
+  flex: 1;
+  font-family: var(--plain);
+  font-size: 11px;
+  color: var(--ink-quiet);
+}
+
+.book-note.is-trouble {
+  color: var(--mark);
+}
+
+.book-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 18px;
+}
+
+.book-name {
+  margin: 0 0 12px;
+  font-family: var(--hebrew);
+  font-size: 21px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.book-section {
+  margin-block: 0 14px;
+  padding-block-end: 10px;
+  border-bottom: 1px solid var(--rule-quiet, var(--rule));
+}
+
+.book-section:last-child {
+  border-bottom: none;
+}
+
+.book-section-title {
+  margin: 0 0 6px;
+  font-family: var(--plain);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-quiet);
+}
+
+.book-field {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+  font-family: var(--plain);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.book-field-name {
+  flex: 0 0 34%;
+  color: var(--ink-quiet);
+}
+
+.book-field-value {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+
+.book-readonly,
+.book-not-scan,
+.book-credits-about {
+  margin: 8px 0 0;
+  font-family: var(--plain);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-quiet);
+}
+
+.book-credits-about {
+  margin: 0 0 6px;
+}
+
+.book-own {
+  margin-block-start: 4px;
+}
+
+.book-own .book-section-title {
+  margin-bottom: 8px;
+}
+
+.book-note-input {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--hebrew);
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.book-own .tool {
+  margin-top: 8px;
 }

@@ -26,7 +26,9 @@ use girsa_fix::Showing;
 use girsa_ref::{Address, Ref};
 
 use crate::arrangement::{Arrangement, Refused};
+use crate::book::BookNotes;
 use crate::taxonomy::{self, Branch};
+use crate::trouble::{refuse, Code};
 
 /// Why the shelf, or a sefer on it, would not open.
 #[derive(Debug, thiserror::Error)]
@@ -78,6 +80,9 @@ pub struct Shelf {
     marks: girsa_note::Marks,
     queries: girsa_note::Queries,
     collections: girsa_note::Collections,
+    /// What the reader wrote about a sefer (A4). Beside the rest of the
+    /// personal layer: the catalogue stays read-only while the note is yours.
+    book_notes: BookNotes,
     /// Something wrong with the personal layer that the reader should be told
     /// about — an arrangement file that would not read, so far.
     trouble: Option<String>,
@@ -315,6 +320,8 @@ impl Shelf {
         bad_lines.extend(bad_queries);
         let (collections, bad_folders) = girsa_note::Collections::open(personal);
         bad_lines.extend(bad_folders);
+        let (book_notes, bad_book_notes) = BookNotes::load(personal);
+        bad_lines.extend(bad_book_notes);
         for line in bad_lines {
             trouble = Some(match trouble {
                 Some(said) => format!("{said} · {line}"),
@@ -351,6 +358,7 @@ impl Shelf {
             marks,
             queries,
             collections,
+            book_notes,
             trouble,
             works,
             by_slug,
@@ -478,6 +486,33 @@ impl Shelf {
 
     pub fn collections_mut(&mut self) -> &mut girsa_note::Collections {
         &mut self.collections
+    }
+
+    /// What the reader wrote about a sefer (A4), or the empty note.
+    #[must_use]
+    pub fn book_note(&self, slug: &str) -> &str {
+        self.book_notes.note(slug)
+    }
+
+    /// Write the reader's own note about a sefer down.
+    ///
+    /// The note lives in the personal layer, never in the catalogue. It is
+    /// saved before memory moves: an edit that will not save is not held in
+    /// memory either, like the shelf's arrangement.
+    ///
+    /// # Errors
+    ///
+    /// If there is no such sefer, or the personal layer cannot be written.
+    pub fn set_book_note(&mut self, slug: &str, note: &str) -> Result<(), ShelfError> {
+        if self.work(slug).is_none() {
+            return Err(ShelfError::NoSuchWork(slug.to_string()));
+        }
+        let mut next = self.book_notes.clone();
+        next.set(slug, note);
+        next.save(&self.personal)
+            .map_err(|e| ShelfError::Refused(refuse(Code::ReadOnly, e)))?;
+        self.book_notes = next;
+        Ok(())
     }
 
     /// The four stores of your own layer, borrowed together (W27).
@@ -1889,6 +1924,7 @@ pub(crate) mod tests {
         let (marks, _) = girsa_note::Marks::open(personal);
         let (queries, _) = girsa_note::Queries::open(personal);
         let (collections, _) = girsa_note::Collections::open(personal);
+        let (book_notes, _) = BookNotes::load(personal);
         Shelf {
             shipped: taxonomy::Shipped::of(&works),
             titles: std::sync::OnceLock::new(),
@@ -1903,6 +1939,7 @@ pub(crate) mod tests {
             marks,
             queries,
             collections,
+            book_notes,
             trouble,
             by_slug: works
                 .iter()

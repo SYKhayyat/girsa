@@ -149,6 +149,8 @@ export class ShelfView {
   private chosen = "";
   private held: Held | null = null;
   private opened: Opened = () => {};
+  /** Asked to open a sefer's own page (A4) from its row's info glyph. */
+  private book: ((slug: string) => void) | null = null;
   /** One answer at a time — a reader who clicks three shelves quickly used to
    * be shown whichever of the three answered last. See `latest.ts`. */
   private readonly draws = new Latest();
@@ -231,6 +233,11 @@ export class ShelfView {
    * the set, not from this panel's own class. */
   get isDocked(): boolean {
     return isDocked("shelf");
+  }
+
+  /** The row's info glyph asks the window for the sefer's own page. */
+  onBook(book: (slug: string) => void): void {
+    this.book = book;
   }
 
   async show(opened: Opened): Promise<void> {
@@ -531,7 +538,13 @@ export class ShelfView {
     });
     here.className = "shelf-work-here";
 
-    row.append(title, aside, here);
+    const info = glyph("ℹ", say("bookTitle"), (event) => {
+      event.stopPropagation();
+      this.book?.(card.slug);
+    });
+    info.className = "shelf-work-info";
+
+    row.append(title, aside, info, here);
     // One gesture, once. `dblclick` and `click` both opened the sefer, so a
     // double click opened it, focused it, and opened it again.
     row.addEventListener("click", () => {

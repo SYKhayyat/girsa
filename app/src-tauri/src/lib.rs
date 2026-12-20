@@ -68,8 +68,8 @@ mod adapter_tests;
 
 use commands::search::open_corpus;
 use commands::shelf::{
-    add_mine, companions, recent, search, shelf_make, shelf_pin, shelf_put_shelf, shelf_put_work,
-    shelf_rename, shelf_reset, shelf_tree, shelf_works, titles,
+    add_mine, book_details, book_note, companions, recent, search, shelf_make, shelf_pin,
+    shelf_put_shelf, shelf_put_work, shelf_rename, shelf_reset, shelf_tree, shelf_works, titles,
 };
 
 #[tauri::command(async)]
@@ -472,6 +472,8 @@ pub fn run() {
             shelf_tree,
             shelf_works,
             titles,
+            book_details,
+            book_note,
             shelf_put_work,
             shelf_put_shelf,
             shelf_rename,

@@ -181,23 +181,21 @@ struct Line {
     words: String,
 }
 
-/// The four lines at the top: which sefer, from where, and what was done to it.
+/// The lines at the top: which sefer, its generated credits — source, edition,
+/// provenance and licence where the record carries them — and what was done to
+/// it.
 fn header(sefer: &Open, done: &Exported) -> Vec<String> {
     let mut out = vec![sefer.work.he_title.clone()];
     if !sefer.work.en_title.is_empty() && sefer.work.en_title != sefer.work.he_title {
         out.push(sefer.work.en_title.clone());
     }
-    let mut from = format!("מקור: {}", sefer.work.source.as_str());
-    if let Some(version) = sefer.work.version.as_ref() {
-        // Which printed edition this is, and under what terms — spec.md §13
-        // says every text carries them, and a file leaving the app is the one
-        // place that has to be true outside it.
-        from.push_str(&format!(" · {}", version.edition));
-        if let Some(license) = version.license.as_deref() {
-            from.push_str(&format!(" · {license}"));
-        }
-    }
-    out.push(from);
+    // The same lines as `girsa_app::printing::header` and the book's page:
+    // generated from the record, so the export cannot drift from either.
+    out.extend(
+        girsa_app::book::Credit::lines(&sefer.work)
+            .into_iter()
+            .map(|credit| credit.said()),
+    );
     if done.corrections > 0 || done.stale > 0 || done.noted > 0 {
         out.push(what_was_done(done));
     }

@@ -738,6 +738,23 @@ are kept as history, not as work to pick up.
   short name can belong to a second sefer and the line becomes a choice. The
   box on the issue is not ticked; `gh` was signed out.
 
+- [x] #67 A4–A5, I5 a sefer's own page and the credits that follow it:
+  `girsa_app::book` builds one `BookView` from the work record and shelf —
+  identity (author, era, date, topics), edition, provenance, licence, segment
+  and page counts, OCR/proof status and your corrections, where it stands and
+  the file it came from, the reader's own note kept in
+  `personal/book-notes.json`, and a Sources & credits list generated from the
+  catalogue record. The same generated `Credit::lines` feed the print sheet and
+  the `.docx` export header, so the panel, the sheet and the export cannot
+  disagree. The window opens it from a shelf row's info glyph or a pane's
+  *About this sefer* button; only the note is editable, and an unreadable notes
+  file is moved aside and reported like the other personal stores. Held by
+  `bookview.test.mjs`, the `book` unit tests and the shell adapter tests for
+  `book_details`/`book_note`. **Not verified**: the Tauri window was not driven,
+  and the browser fixture's page carries only the sample card's fields; writing a
+  note there refuses because a browser has no personal layer. The box on the
+  issue is not ticked; `gh` was signed out.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

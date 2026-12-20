@@ -1208,6 +1208,42 @@ export interface Reading {
   stranded: number;
 }
 
+/** One generated credit line on a sefer's own page (A5). `of` is the label
+ * key — `source`, `edition`, `provenance`, `license` — and `value` is the
+ * catalogue record's own words. */
+export interface CreditRow {
+  of: string;
+  value: string;
+}
+
+/**
+ * A sefer's own page (A4–A5, I5): identity, edition, provenance, licence,
+ * OCR/proof status, counts, where it came from, the reader's note, and the
+ * credits generated from the catalogue record.
+ *
+ * The corpus fields are read-only; `note` is the one field the reader edits,
+ * and it lives in the personal layer.
+ */
+export interface BookView {
+  work: Card;
+  path: string;
+  shelves: string[];
+  comp_date: string | null;
+  sections: string[];
+  edition: string | null;
+  provenance: string | null;
+  license: string | null;
+  segments: number;
+  pages: number;
+  fixes: number;
+  marks: number;
+  paged: boolean;
+  scan_of: string | null;
+  reading: Reading | null;
+  note: string;
+  credits: CreditRow[];
+}
+
 /** One word on a page, and the rectangle of the page its ink is on — in
  * fractions, never pixels, because pixels are a fact about the zoom. */
 export interface WordBox {
@@ -1702,6 +1738,11 @@ export const api = {
   /** What these seforim are called, off the catalogue — no sefer is opened.
    * What the tab strip asks at boot so it stops printing internal slugs. */
   titles: (slugs: string[]) => call<Card[]>("titles", { slugs }),
+  /** A sefer's own page: identity, edition, credits, counts, OCR status and
+   * the reader's note. */
+  bookDetails: (slug: string) => call<BookView>("book_details", { slug }),
+  /** Write the reader's own note about a sefer, and get the page back. */
+  bookNote: (slug: string, note: string) => call<BookView>("book_note", { slug, note }),
   shelfPutWork: (slug: string, shelf: string) => call<void>("shelf_put_work", { slug, shelf }),
   shelfPutShelf: (key: string, parent: string) => call<void>("shelf_put_shelf", { key, parent }),
   shelfRename: (key: string, title: string) => call<void>("shelf_rename", { key, title }),
@@ -2502,6 +2543,39 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       );
       return (shelves[String(args?.key)] ?? []) as T;
     }
+    // A sefer's own page in the browser is only as rich as the sample card
+    // files can make it: identity and source are real, the personal-path
+    // credit fields are absent, and the reader's own note is not kept here.
+    case "book_details": {
+      const shelves = await json<Record<string, Card[]>>("/dev/shelf.json").catch(
+        () => ({}) as Record<string, Card[]>,
+      );
+      const card = Object.values(shelves)
+        .flat()
+        .find((row) => row.slug === slug);
+      if (!card) throw new Error(say("codeNoSefer"));
+      return {
+        work: card,
+        path: "",
+        shelves: [],
+        comp_date: null,
+        sections: [],
+        edition: null,
+        provenance: null,
+        license: null,
+        segments: 0,
+        pages: 0,
+        fixes: 0,
+        marks: 0,
+        paged: false,
+        scan_of: null,
+        reading: null,
+        note: "",
+        credits: [{ of: "source", value: card.source }],
+      } as T;
+    }
+    case "book_note":
+      throw new Error(say("browserLayer"));
     case "moved": {
       const places = await json<Record<string, Move[]>>("/dev/moves.json").catch(
         () => ({}) as Record<string, Move[]>,

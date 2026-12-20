@@ -793,6 +793,53 @@ pub struct ReadingRow {
     pub stranded: usize,
 }
 
+/// A sefer's own page (A4–A5, I5): identity, edition, provenance, licence,
+/// OCR/proof status, counts, where it stands, where it came from, the reader's
+/// note, and the credits generated from the catalogue record.
+///
+/// The corpus half is read-only here. Only `note` changes, and it lives in the
+/// personal layer ([`crate::book::BookNotes`]).
+#[derive(Serialize)]
+pub struct BookView {
+    pub work: Card,
+    /// The file the words are read from.
+    pub path: String,
+    /// The shelves it stands under, outermost first.
+    pub shelves: Vec<String>,
+    pub comp_date: Option<String>,
+    /// What the schema calls the levels of its address.
+    pub sections: Vec<String>,
+    pub edition: Option<String>,
+    pub provenance: Option<String>,
+    pub license: Option<String>,
+    /// How many segments are in it.
+    pub segments: usize,
+    /// Pages of a scan; zero for a text work.
+    pub pages: usize,
+    /// Your corrections on this sefer.
+    pub fixes: usize,
+    /// Your marks on this sefer.
+    pub marks: usize,
+    /// Whether this scan's page mapping has been declared.
+    pub paged: bool,
+    /// The sefer this scan says it is a scan of.
+    pub scan_of: Option<String>,
+    /// OCR progress and status for a scan; absent for a text work.
+    pub reading: Option<ReadingRow>,
+    pub note: String,
+    /// Sources & credits, generated from the catalogue record.
+    pub credits: Vec<CreditRow>,
+}
+
+/// One generated credit line on a book's page. The label key is the window's;
+/// the value is the record's own words.
+#[derive(Serialize)]
+pub struct CreditRow {
+    /// `source`, `edition`, `provenance`, `license`.
+    pub of: &'static str,
+    pub value: String,
+}
+
 /// One word on a page, and the rectangle of the page its ink is on.
 #[derive(Serialize)]
 pub struct WordRow {
