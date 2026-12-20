@@ -49,6 +49,7 @@ pub mod mefarshim;
 pub mod nav;
 pub mod notes;
 pub mod parallels;
+pub mod pinned;
 // A sefer to test against, without a corpus on the machine. Off unless asked
 // for; `cargo test -p girsa-app` asks for it by being a test.
 #[cfg(any(test, feature = "pretend"))]

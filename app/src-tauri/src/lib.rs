@@ -521,6 +521,7 @@ pub fn run() {
             commands::links::link_reanchor,
             commands::links::link_draw,
             commands::links::link_pin,
+            commands::links::pin_mefaresh,
             commands::yours::yours,
             commands::yours::notes,
             commands::yours::note_write,

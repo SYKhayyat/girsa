@@ -786,6 +786,30 @@ are kept as history, not as work to pick up.
   class field so they all fall under `other`. The box on the issue is not
   ticked; `gh` was signed out.
 
+- [x] #67 D4 the commentary a reader pins first: `personal/pinned.json` maps a
+  base sefer to one commentary (`girsa_app::pinned::Pinned`, written before
+  memory moves and moved aside with `Code::Unreadable` if damaged). `pin_mefaresh`
+  takes the line the reader is on and a work or `null`; `links` reports the pin
+  and moves that sefer's group to the front **after** the lens filter, so the
+  preference changes order and never inclusion. In the links panel each sefer
+  summary carries a star that pins or clears it; the pinned sefer and its lit
+  star come back together from the next `links` answer. A stale pin naming a
+  work that has left the shelf is ignored rather than shown as a ghost, and a
+  base or commentary that is not on the shelf is refused. Held by pinned unit
+  tests, the adapter test driving `pin_mefaresh` and `links`, the wire interface
+  and the panel's class grouping. **Not verified**: the Tauri window was not
+  driven and the star's pressed state was not clicked in a browser; `gh` was
+  signed out and the box on the issue is not ticked.
+
+- [x] #67 C8 the reading ruler: a fixed band that follows the pointer and dims
+  everything outside it, toggled from the toolbar or `Alt+R` and persisted as
+  `Look::ruler` in the personal session (off by default, per reader and not per
+  book). The window's `ruler.ts` owns the overlay and the stylesheet owns the
+  band; the settings panel has the same on/off row so the gesture is
+  discoverable, and the toolbar button carries pressed state. **Not verified**:
+  the Tauri window was not driven and the ruler's pointer feel was not watched;
+  `gh` was signed out and the box on the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

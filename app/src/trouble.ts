@@ -91,6 +91,7 @@ export type Doing =
   // refusal here is about the reader's layer, and the page they are reading is
   // still there.
   | "start_page"
+  | "pin_mefaresh"
   // Closing a pane, and switching the pointing (nikud) on the toolbar. Their
   // own names because their commonest failure is the same one — the engine
   // refused, and the pane stays open / the words stay as they are — and
@@ -102,6 +103,7 @@ export type Doing =
   // refused, and the tab stays open / the light stays as it was.
   | "close_tab"
   | "theme"
+  | "ruler"
   // Linking (or unlinking) the panes' scroll, on the same toolbar. Its own
   // name because its commonest failure is the engine's refusal to change the
   // arrangement, and the button's whole job is to change it.
@@ -150,10 +152,12 @@ const DOING: Record<Doing, () => string> = {
   contents: () => say("doingContents"),
   book: () => say("doingBook"),
   start_page: () => say("doingStartPage"),
+  pin_mefaresh: () => say("doingPinMefaresh"),
   close_pane: () => say("doingClosePane"),
   pointing: () => say("doingPointing"),
   close_tab: () => say("doingCloseTab"),
   theme: () => say("doingTheme"),
+  ruler: () => say("doingRuler"),
   follow: () => say("doingFollow"),
   keep_mefarshim: () => say("doingKeepMefarshim"),
   general: () => say("doingSomething"),

@@ -1811,6 +1811,25 @@ body {
   flex: 0 0 auto;
 }
 
+.link-sefer-pin {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-quiet);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.link-sefer-pin:hover {
+  color: var(--mark);
+}
+
+.link-sefer-pin.is-on {
+  color: var(--mark);
+}
+
 .link-sefer-rows {
   border-top: 1px solid color-mix(in srgb, var(--rule) 50%, transparent);
 }
@@ -5504,4 +5523,15 @@ body {
 
 .book-own .tool {
   margin-top: 8px;
+}
+
+.reading-ruler {
+  position: fixed;
+  inset-inline: 0;
+  top: 35vh;
+  height: 9vh;
+  z-index: 900;
+  pointer-events: none;
+  border-block: 1px solid var(--mark-quiet);
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
 }

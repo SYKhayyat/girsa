@@ -13,7 +13,7 @@
 import { api, type Cited, type Citing, type LensRow, type LinkKind, type LinkRow, type Links, type Yours } from "./api.ts";
 
 import { sayTrouble } from "./trouble.ts";
-import { about, button, choice, shut } from "./controls.ts";
+import { about, button, choice, glyph, shut } from "./controls.ts";
 import { Latest } from "./latest.ts";
 import { fill, linkKind, say } from "./say.ts";
 import { dock, undock, wideAs } from "./dock.ts";
@@ -348,6 +348,8 @@ export class LinksView {
   }
 
   private pinTo: (() => [number, number] | null) | null = null;
+  /** The commentary pinned first for the sefer this panel is open on (D4). */
+  private firstFor: string | null = null;
   /** One answer at a time: a lens clicked twice used to draw whichever read
    * finished last. See `latest.ts`. */
   private readonly draws = new Latest();
@@ -403,6 +405,7 @@ export class LinksView {
   }
 
   private drawFound(found: Links, yours: Yours | null): void {
+    this.firstFor = found.pinned;
     this.list.replaceChildren();
     if (yours && yours.folders.length > 0) {
       const strip = document.createElement("p");
@@ -575,7 +578,20 @@ export class LinksView {
     span.className = "link-sefer-span";
     const ends = [group.links[0]?.said, group.links[group.links.length - 1]?.said];
     span.textContent = ends[0] === ends[1] ? (ends[0] ?? "") : `${ends[0]} … ${ends[1]}`;
-    summary.append(count, title, span);
+    const first = this.firstFor === group.work;
+    const star = glyph(
+      first ? "★" : "☆",
+      say(first ? "linksUnpinBook" : "linksPinBook"),
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        void this.pinFirst(group.work);
+      },
+    );
+    star.className = "link-sefer-pin";
+    star.setAttribute("aria-pressed", String(first));
+    if (first) star.classList.add("is-on");
+    summary.append(count, title, span, star);
     box.append(summary);
 
     const rows = document.createElement("div");
@@ -596,6 +612,24 @@ export class LinksView {
       void this.words([mine]);
     });
     return box;
+  }
+
+  /**
+   * Pin this commentary first for the base sefer, or clear the pin (D4).
+   *
+   * The order itself is decided in Rust and sent with the next `links`
+   * answer; the panel redraws so the moved sefer and the lit star come from
+   * one truth rather than an optimistic shuffle.
+   */
+  private async pinFirst(work: string): Promise<void> {
+    if (!this.at) return;
+    const next = this.firstFor === work ? null : work;
+    try {
+      this.firstFor = await api.pinMefaresh(this.at, next);
+      await this.draw();
+    } catch (e) {
+      sayTrouble(this.note, e, "pin_mefaresh");
+    }
   }
 
   /**

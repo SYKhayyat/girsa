@@ -100,6 +100,9 @@ pub const ACTIONS: &[Action] = &[
     Action { id: "showing", he: "מה מוצג מהתיקונים", en: "How much of the corrections to apply", default: "Ctrl+Shift+K" },
     Action { id: "queue", he: "תור התיקונים", en: "The correction queue", default: "Ctrl+J" },
     Action { id: "nikud", he: "ניקוד", en: "Nikud", default: "Alt+N" },
+    // The reading ruler (C8): a band that dims everything but the line being
+    // read. Alt+R rather than a bare letter because letters are for typing.
+    Action { id: "ruler", he: "סרגל הקריאה", en: "Reading ruler", default: "Alt+R" },
     Action { id: "bigger", he: "הגדל", en: "Larger", default: "Ctrl+=" },
     Action { id: "smaller", he: "הקטן", en: "Smaller", default: "Ctrl+-" },
     // Arrangements you named. A tab strip answers *what is open*; it cannot

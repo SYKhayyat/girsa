@@ -1123,6 +1123,10 @@ pub struct Links {
     pub lenses: Vec<LensRow>,
     /// Which one is on, if any.
     pub lens: Option<String>,
+    /// The commentary pinned first for this base sefer (D4), if any. It has
+    /// already been moved to the front of `links`; the panel needs the name
+    /// only to draw which star is lit.
+    pub pinned: Option<String>,
 }
 
 /// One end of a link, quoted.
@@ -1283,6 +1287,8 @@ pub struct SettingsView {
     pub latin_font: String,
     pub line_height: u16,
     pub column_ch: u16,
+    /// Whether the reading ruler is on (C8).
+    pub ruler: bool,
     /// The narrowest and widest a pane may be, in tenths of a per cent.
     ///
     /// Sent because the window has to draw a drag inside them, **and it used to

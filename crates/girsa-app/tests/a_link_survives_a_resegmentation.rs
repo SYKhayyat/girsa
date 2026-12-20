@@ -471,7 +471,7 @@ fn a_quoted_seif_upstream_folded_away_is_cited_where_its_words_are_now() {
         "the row no longer prints a se'if this sefer does not have"
     );
     assert_eq!(
-        girsa_app::view::LinkRow::of(&now, girsa_app::session::Language::Hebrew, None).at,
+        girsa_app::view::LinkRow::of(&now, girsa_app::session::Language::Hebrew, None, "other").at,
         merged.to_string(),
         "and that is the place the window is told to open"
     );
@@ -816,6 +816,7 @@ fn sent(link: &girsa_app::Link) -> serde_json::Value {
         link,
         girsa_app::session::Language::Hebrew,
         None,
+        "other",
     ))
     .expect("a row serializes")
 }

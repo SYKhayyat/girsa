@@ -117,6 +117,9 @@ pub(crate) struct State {
     /// nothing is declared. `girsa_app::starts::set_start` writes the file
     /// before changing this, so the two cannot disagree.
     pub(crate) starts: girsa_app::starts::Starts,
+    /// The commentary pinned first for each base sefer (D4) —
+    /// `personal/pinned.json`, read once when the window opens.
+    pub(crate) pinned: girsa_app::pinned::Pinned,
     /// The loopback desk (W16). Held because dropping it withdraws the endpoint
     /// file — which is exactly how presence stops being reported the moment
     /// this application stops.
@@ -273,7 +276,8 @@ impl State {
             lane,
         } = opened;
         let (starts, starts_noted) = girsa_app::starts::Starts::load(&personal);
-        let trouble = trouble.or(starts_noted);
+        let (pinned, pinned_noted) = girsa_app::pinned::Pinned::load(&personal);
+        let trouble = trouble.or(starts_noted).or(pinned_noted);
         Self {
             shelf: shelf.map(|shelf| Arc::new(std::sync::RwLock::new(shelf))),
             documents: None,
@@ -289,6 +293,7 @@ impl State {
             session_path,
             kept,
             starts,
+            pinned,
             desk: None,
             no_post: None,
             lexicon,

@@ -328,6 +328,9 @@ export interface Links {
   /** Your lenses (spec.md §8.5): saved filters, not hardcoded lists. */
   lenses: LensRow[];
   lens: string | null;
+  /** The commentary pinned first for this base sefer, if any (D4). The
+   * server has already ordered `links` with it first. */
+  pinned: string | null;
 }
 
 /** A sefer written out with your corrections in it (spec.md §7.4, W22). */
@@ -690,6 +693,8 @@ export interface Settings {
   line_height: number;
   /** In characters. Zero is *no limit*, which is a real answer. */
   column_ch: number;
+  /** Whether the reading ruler is drawn (C8). */
+  ruler: boolean;
   /**
    * The narrowest and widest a pane may be, in tenths of a per cent.
    *
@@ -1115,6 +1120,7 @@ export interface AppState {
     latin_font: string;
     line_height: number;
     column_ch: number;
+    ruler: boolean;
   };
   /**
    * The narrowest and widest a pane may be, in tenths of a per cent.
@@ -1724,6 +1730,7 @@ export const api = {
     latin_font: string;
     line_height: number;
     column_ch: number;
+    ruler: boolean;
   }) => call<void>("set_look", { look }),
   bindKey: (action: string, to: string) => call<Shortcut[]>("bind_key", { action, to }),
   setTextSize: (percent: number) => call<void>("set_text_size", { percent }),
@@ -1972,6 +1979,10 @@ export const api = {
     call<void>("link_reanchor", { edge, end, to }),
   linkDraw: (from: string, to: string, kind: string) =>
     call<void>("link_draw", { from, to, kind }),
+  /** Pin a commentary first for the base sefer of `at`, or clear it with
+   * `null`; returns what is now pinned (D4). */
+  pinMefaresh: (at: string, work: string | null) =>
+    call<string | null>("pin_mefaresh", { at, work }),
   /** Which of your own documents cite a place — the drawer and the registry,
    * the same answer Ksav's panel gives. */
   whoCites: (reference: string) => call<Cited>("who_cites", { reference }),
@@ -2410,7 +2421,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       language: "hebrew",
       interface: "hebrew",
       keys: {},
-      look: { theme: "system", hebrew_font: "", latin_font: "", line_height: 195, column_ch: 0 },
+      look: { theme: "system", hebrew_font: "", latin_font: "", line_height: 195, column_ch: 0, ruler: false },
       works: 0,
       cite: "hebrew_full",
       pairing: say("browserWriting"),
@@ -2588,6 +2599,8 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     case "start_page":
       return null as T;
     case "set_start_page":
+      throw new Error(say("browserLayer"));
+    case "pin_mefaresh":
       throw new Error(say("browserLayer"));
     case "moved": {
       const places = await json<Record<string, Move[]>>("/dev/moves.json").catch(
@@ -2773,6 +2786,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         latin_font: fixtureState.look.latin_font,
         line_height: fixtureState.look.line_height,
         column_ch: fixtureState.look.column_ch,
+        ruler: fixtureState.look.ruler,
         shortcuts: [],
         fonts: [],
         share_bounds: fixtureState.share_bounds,

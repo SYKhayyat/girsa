@@ -41,6 +41,7 @@ import type { Language } from "./names.ts";
 import { fill, interfaceLanguage, say } from "./say.ts";
 import { sayTrouble } from "./trouble.ts";
 import { THEME_ROUND, themeSaid } from "./toolbar.ts";
+import { applyRuler } from "./ruler.ts";
 
 /**
  * What a theme row offers — the same round the toolbar button turns, and the
@@ -215,6 +216,17 @@ export class SettingsView {
         THEMES.map((t) => ({ value: t.value, label: t.label() })),
         s.theme,
         (value) => void this.look({ theme: value as Settings["theme"] }),
+      ),
+    );
+    this.body.append(
+      this.choice(
+        say("settingsRuler"),
+        [
+          { value: "on", label: say("rulerOn") },
+          { value: "off", label: say("rulerOff") },
+        ],
+        s.ruler ? "on" : "off",
+        (value) => void this.look({ ruler: value === "on" }),
       ),
     );
     // Two font rows, and that is the point: a daf is Hebrew with an English
@@ -603,6 +615,7 @@ export class SettingsView {
       latin_font: next.latin_font,
       line_height: next.line_height,
       column_ch: next.column_ch,
+      ruler: next.ruler,
     });
     // Redrawn from what Rust actually stored, because `Look::sane` clamps and a
     // panel showing 400 where the session holds 320 is a panel that lies.
@@ -623,6 +636,7 @@ export function applyLook(look: {
   latin_font: string;
   line_height: number;
   column_ch: number;
+  ruler: boolean;
 }): void {
   const root = document.documentElement;
   // `color-scheme` used to be pinned to dark in the stylesheet with a
@@ -634,4 +648,5 @@ export function applyLook(look: {
   root.style.setProperty("--plain-chosen", look.latin_font || "");
   root.style.setProperty("--leading", String(look.line_height / 100));
   root.style.setProperty("--measure", look.column_ch > 0 ? `${look.column_ch}ch` : "none");
+  applyRuler(look.ruler);
 }

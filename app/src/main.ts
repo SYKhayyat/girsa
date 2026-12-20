@@ -52,6 +52,7 @@ import { SearchView } from "./search.ts";
 import { landing, ShelfView, type Where } from "./shelf.ts";
 import { LanePanel } from "./laneview.ts";
 import { SettingsView, applyLook } from "./settingsview.ts";
+import { applyRuler } from "./ruler.ts";
 import { SuspectsView } from "./suspects.ts";
 import { WritingView } from "./writing.ts";
 import { YoursView } from "./yoursview.ts";
@@ -1627,6 +1628,13 @@ function toolBar(): HTMLElement {
   });
   theme.classList.add("tool-wide");
 
+  // The reading ruler (C8), one click from the daf and one key away. The
+  // label stays the thing it is; pressed state says whether it is drawn.
+  const ruler = button(say("ruler"), say("rulerWhy"), () => void toggleRuler());
+  ruler.classList.add("tool-wide", "ruler-tool");
+  ruler.setAttribute("aria-pressed", String(state?.look.ruler ?? false));
+  if (state?.look.ruler) ruler.classList.add("is-on");
+
   // **Today's daf, one click from wherever you are standing.**
   //
   // The commonest reason a person opens a Shas in the morning, and this
@@ -1665,7 +1673,7 @@ function toolBar(): HTMLElement {
   // settings rather than gestures, and a toolbar that carried one of the two
   // taught a reader that the other did not exist.
   const setup = button(say("settings"), say("settingsWhy"), () => void settingsview.toggle());
-  bar.append(daf, theme, nikud, showing, smaller, bigger, setup, where);
+  bar.append(daf, theme, ruler, nikud, showing, smaller, bigger, setup, where);
 
   // Presence (spec.md §10.6): the affordance is never offered when it would
   // fail. Live, it is a button; not live, it is a word saying which of the two
@@ -2493,6 +2501,30 @@ const PANELS: readonly Held[] = Object.freeze([
     },
   ]);
 
+/**
+ * Turn the reading ruler on or off (C8), remembering it with the look.
+ *
+ * Unlike the theme it does not redraw the panes: the ruler is an overlay and
+ * the text underneath it is exactly where the reader left it.
+ */
+async function toggleRuler(): Promise<void> {
+  if (!state) return;
+  const next = !state.look.ruler;
+  try {
+    await api.setLook({ ...state.look, ruler: next });
+    state.look.ruler = next;
+    applyRuler(next);
+    const control = document.querySelector<HTMLButtonElement>(".ruler-tool");
+    if (control) {
+      control.classList.toggle("is-on", next);
+      control.setAttribute("aria-pressed", String(next));
+    }
+    announce(`${say("ruler")} — ${say(next ? "rulerOn" : "rulerOff")}`, false);
+  } catch (e) {
+    announce(trouble(e, "ruler").said, true);
+  }
+}
+
 function shortcut(event: KeyboardEvent): void {
   // B13. What the reader asked for, from the table in `girsa_app::keys` with
   // their own rebindings over it. It used to be eighteen comparisons against
@@ -2591,6 +2623,10 @@ function shortcut(event: KeyboardEvent): void {
       })());
       return;
     }
+    case "ruler":
+      event.preventDefault();
+      void toggleRuler();
+      return;
     case "nikud":
       event.preventDefault();
       tap((async () => {

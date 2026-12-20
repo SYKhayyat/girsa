@@ -1029,6 +1029,15 @@ const WORDS = {
   linksPin: ["על מילים אלו", "On these words"] as Both,
   linksPinWhy: ["קבע שהקישור מדבר על מה שסימנת", "say the link is about the words you highlighted"] as Both,
   linksPinFirst: ["סמן קודם את המילים", "highlight the words first"] as Both,
+  ruler: ["סרגל קריאה", "Reading ruler"] as Both,
+  rulerWhy: ["מחשיך הכול חוץ מהשורה שאתה קורא", "Dim everything but the line you are reading"] as Both,
+  rulerOn: ["פועל", "On"] as Both,
+  rulerOff: ["כבוי", "Off"] as Both,
+  settingsRuler: ["סרגל הקריאה", "Reading ruler"] as Both,
+  doingRuler: ["מציג את סרגל הקריאה", "drawing the reading ruler"] as Both,
+  linksPinBook: ["קבע כמפרש שלי", "Pin as my commentary"] as Both,
+  linksUnpinBook: ["בטל את הקדמת המפרש", "Unpin this commentary"] as Both,
+  doingPinMefaresh: ["קובע מפרש ראשון", "pinning a commentary first"] as Both,
   /** Drawing a link of your own, which is the one thing this panel could do in
    * Rust and could not do in the window. */
   linksDraw: ["צור קשר לכאן", "Draw a link to here"] as Both,

@@ -37,7 +37,7 @@
 //! the command reaches, the crate function it forwards to, and the shape it hands
 //! back. What it is not about — that the command is registered, and that the
 //! window passes the argument names the shell declares — is `tools/commands.mjs`,
-//! measured over all 150 on every run.
+//! measured over all 151 on every run.
 //!
 //! # What it does not claim
 //!
@@ -1415,4 +1415,67 @@ fn a_declared_start_page_is_kept_over_the_last_position_and_can_be_cleared() {
     let said = crate::commands::panes::start_page(shared, "no/such/sefer".to_string())
         .refused("an unknown sefer has no start page");
     assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSefer));
+}
+
+#[test]
+fn a_pinned_mefaresh_is_kept_in_the_personal_layer_and_comes_first() {
+    use tauri::Manager;
+
+    let (built, personal) = fixture_app("pin-mefaresh", false);
+    let shared = built.state::<Shared>().clone();
+    let at = "girsa:bavli/berakhot/2a:1#1".to_string();
+    let work = "bavli/tosafot-on-berakhot";
+
+    assert_eq!(
+        crate::commands::links::pin_mefaresh(shared.clone(), at.clone(), Some(work.to_string()))
+            .expect("the pin is kept"),
+        Some(work.to_string())
+    );
+    let kept = std::fs::read_to_string(personal.join("pinned.json")).expect("pinned.json");
+    assert!(kept.contains("bavli/berakhot"), "{kept}");
+    assert!(kept.contains(work), "{kept}");
+
+    let listed = crate::commands::links::links(shared.clone(), at.clone(), None, None, None)
+        .expect("the links come back");
+    assert_eq!(listed.pinned.as_deref(), Some(work));
+    assert_eq!(
+        listed.links.first().map(|link| link.work.as_str()),
+        Some(work),
+        "the pinned commentary did not come first"
+    );
+
+    // A fresh window reads what the first one saved.
+    let again = app(fixture_state(&personal, false));
+    let shared = again.state::<Shared>().clone();
+    let listed = crate::commands::links::links(shared.clone(), at.clone(), None, None, None)
+        .expect("the links come back after a restart");
+    assert_eq!(listed.pinned.as_deref(), Some(work));
+    assert_eq!(
+        listed.links.first().map(|link| link.work.as_str()),
+        Some(work)
+    );
+
+    assert_eq!(
+        crate::commands::links::pin_mefaresh(shared.clone(), at.clone(), None)
+            .expect("the pin is cleared"),
+        None
+    );
+    let listed = crate::commands::links::links(shared.clone(), at, None, None, None)
+        .expect("the links come back after clearing");
+    assert_eq!(listed.pinned, None);
+
+    let said = crate::commands::links::pin_mefaresh(
+        shared.clone(),
+        "girsa:bavli/berakhot/2a:1#1".to_string(),
+        Some("no/such/commentary".to_string()),
+    )
+    .refused("an unknown commentary is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+    let said = crate::commands::links::pin_mefaresh(
+        shared,
+        "girsa:bavli/berakhot/2a:1#999".to_string(),
+        Some(work.to_string()),
+    )
+    .refused("a line not in the sefer is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
 }

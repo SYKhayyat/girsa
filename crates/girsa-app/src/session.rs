@@ -429,6 +429,10 @@ pub struct Look {
     /// 27-inch monitor is a line of ninety words, which nobody can read.
     #[serde(default = "measure")]
     pub column_ch: u16,
+    /// Whether the reading ruler is drawn (C8). A comfort of the room, not of
+    /// the sefer: remembered per reader, and off until asked for.
+    #[serde(default)]
+    pub ruler: bool,
 }
 
 /// The families a reader can choose between, in the order the panel offers
@@ -479,6 +483,7 @@ impl Default for Look {
             latin_font: String::new(),
             line_height: leading(),
             column_ch: measure(),
+            ruler: false,
         }
     }
 }
@@ -1044,5 +1049,16 @@ mod tests {
         let (session, noted) = Session::load(&dir.join("session.json"));
         assert_eq!(session, Session::default());
         assert!(noted.is_none());
+    }
+    #[test]
+    fn the_reading_ruler_is_off_by_default_and_round_trips() {
+        assert!(!Look::default().ruler);
+        let on = Look {
+            ruler: true,
+            ..Look::default()
+        };
+        let body = serde_json::to_string(&on).expect("a look serializes");
+        let back: Look = serde_json::from_str(&body).expect("a look reads back");
+        assert!(back.ruler);
     }
 }

@@ -96,6 +96,13 @@ pub(crate) fn links(
     if let Some(key) = lens.as_deref() {
         links = lenses.through(key, &shelf, links);
     }
+    let pinned = state
+        .pinned
+        .pinned_of(&shelf, at.work())
+        .map_err(|e| e.to_string())?;
+    links = girsa_app::pinned::pinned_first(&state.pinned, at.work(), links, |link| {
+        Some(link.work.as_str()) == pinned.as_deref()
+    });
 
     Ok(Links {
         links: links
@@ -124,7 +131,41 @@ pub(crate) fn links(
             })
             .collect(),
         lens,
+        pinned,
     })
+}
+
+/// Pin the commentary that comes first for this base sefer (D4), or clear it.
+///
+/// Order, not inclusion: `links` moves that sefer to the front of whatever
+/// survived the lens filter and reports the pinned name so the panel can light
+/// the star. The personal layer is written before memory moves, like every
+/// other choice the reader keeps.
+#[tauri::command(async)]
+pub(crate) fn pin_mefaresh(
+    shared: tauri::State<'_, Shared>,
+    at: String,
+    work: Option<String>,
+) -> Result<Option<String>, String> {
+    let at: SegmentId = at.parse().map_err(|e| format!("{e}"))?;
+    let mut state = shared.lock().map_err(|_| State::poisoned())?;
+    {
+        let sefer = state.sefer(at.work())?;
+        if sefer.position_of(&at).is_none() {
+            return Err(refuse(Code::NoSuch, format!("{at} is not in this sefer")));
+        }
+    }
+    let personal = state.personal.clone();
+    let held = state.shelf_handle()?;
+    let shelf = held.read().map_err(|_| State::poisoned())?;
+    girsa_app::pinned::set_pin(
+        &shelf,
+        &mut state.pinned,
+        &personal,
+        at.work(),
+        work.as_deref(),
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Pin a link onto the words it is about (spec.md §8.4).

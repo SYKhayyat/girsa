@@ -36,12 +36,14 @@ there rebinds by pressing the keys you want. `↺` puts one back.
 | `Ctrl+Shift+K` | How much of the corrections to apply | מה מוצג מהתיקונים |
 | `Ctrl+J` | The correction queue | תור התיקונים |
 | `Alt+N` | Nikud | ניקוד |
+| `Alt+R` | Reading ruler | סרגל הקריאה |
 | `Ctrl+=` | Larger | הגדל |
 | `Ctrl+-` | Smaller | הקטן |
 | `Ctrl+Shift+D` | Named arrangements | שולחנות |
 | `Ctrl+P` | Print this section | הדפס את הסימן |
 | `Ctrl+G` | Go to a place | לך למקום |
 | `Ctrl+,` | Settings | הגדרות |
+| `Ctrl+Shift+O` | The people behind the seforim | לוח המחברים |
 
 ## Not on this card
 
