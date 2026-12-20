@@ -67,6 +67,7 @@ pub(crate) type Shared = Mutex<State>;
 mod adapter_tests;
 
 use commands::search::open_corpus;
+use commands::proof::{proof_page, set_proof_level};
 use commands::shelf::{
     add_mine, book_details, book_note, companions, recent, search, set_book_font, set_book_look,
     shelf_make,
@@ -455,6 +456,8 @@ pub fn run() {
             commands::luach::set_day_turns_at,
             commands::luach::luach,
             commands::luach::convert_date,
+            proof_page,
+            set_proof_level,
             commands::reading::sefer_find,
             commands::reading::sefer_word,
             commands::reading::sefer_said,

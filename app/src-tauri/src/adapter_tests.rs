@@ -1701,3 +1701,22 @@ fn a_book_look_is_kept_per_sefer_and_falls_back_when_cleared() {
     .refused("an unknown sefer is refused");
     assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSefer));
 }
+
+#[test]
+fn page_proof_levels_are_refused_for_a_non_scan_and_a_bad_page() {
+    use tauri::Manager;
+
+    let (built, _) = fixture_app("proof", false);
+    let shared = built.state::<Shared>().clone();
+    let slug = "bavli/berakhot".to_string();
+
+    let said = crate::commands::proof::proof_page(shared.clone(), slug.clone(), 1)
+        .refused("a text work has no scan page to proof");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoPage));
+    let said = crate::commands::proof::set_proof_level(shared.clone(), slug.clone(), 1, 1)
+        .refused("a text work cannot be given a proof level");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoPage));
+    let said = crate::commands::proof::set_proof_level(shared, slug, 1, 3)
+        .refused("a fourth proof state is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoPage));
+}

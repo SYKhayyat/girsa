@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "next_id": 3,
+  "next_id": 10,
   "tasks": [
     {
       "id": 1,
@@ -30,6 +30,111 @@
       },
       "created": "2026-12-17T19:00:33.617600012Z",
       "updated": "2026-12-17T19:00:44.177641379Z"
+    },
+    {
+      "id": 3,
+      "title": "UAT #94: opening a sefer is slow",
+      "note": "GitHub #94. UAT report: opening a sefer feels slow. Evidence: readPane awaits openSefer + marksIn + mefarshim, open_sefer builds 400 lines + first-open nikud scan, PaneView builds/paints 400 line elements synchronously. Need measurement and budget test. Not to fix now per owner.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/main.ts",
+        "line": 1041
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:51:48.781082402Z",
+      "updated": "2026-12-20T16:51:48.781082402Z"
+    },
+    {
+      "id": 4,
+      "title": "UAT #95: scrolling through a sefer is very slow",
+      "note": "GitHub #95. UAT report: continuous scrolling is very slow. Evidence: scroll rAF -> extend builds 300 rows, holdingPlace forces scrollHeight layout, up to KEEP=1000 lines, paint/markMefarshim plus whenMoved IPC/TOC/links. Need scroll measurement/regression test. Not to fix now per owner.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/pane.ts",
+        "line": 938
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:51:48.805959875Z",
+      "updated": "2026-12-20T16:51:48.805959875Z"
+    },
+    {
+      "id": 5,
+      "title": "UAT #96: compact line spacing option (wrapped + labelled lines)",
+      "note": "GitHub #96. Request: easy compact mode reducing space between wrapped lines and labelled lines. Current leading 1.95 and fixed .line margin 0.55em / .line-address line-height 2.2; only global 100-320% setting. Not to fix now per owner.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/styles.css",
+        "line": 1182
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:51:48.829388925Z",
+      "updated": "2026-12-20T16:51:48.829388925Z"
+    },
+    {
+      "id": 6,
+      "title": "UAT #97: hide line numbers/addresses by default",
+      "note": "GitHub #97. Request: default hide line numbers/addresses, optional toggle. lineElement always renders .line-address and CSS always displays 5.5em gutter; no look/session setting. Not to fix now per owner.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/pane.ts",
+        "line": 1614
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:51:48.854404474Z",
+      "updated": "2026-12-20T16:51:48.854404474Z"
+    },
+    {
+      "id": 7,
+      "title": "UAT #98: clicking table-of-contents entry does not navigate",
+      "note": "GitHub #98. Bug: TOC side panel exists but clicking an entry does not take reader to the place. buildRow click -> goTo(slug, at) -> openFound (openTab + reload + views.get goTo). Need integration test for actual click path. Not to fix now per owner.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/main.ts",
+        "line": 1885
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:51:48.890261546Z",
+      "updated": "2026-12-20T16:51:48.890261546Z"
+    },
+    {
+      "id": 8,
+      "title": "UAT #99: find within current pane/window in a tab",
+      "note": "GitHub #99. Request: easy find scoped to current pane/window in a tab, distinct from whole-sefer find. FindHere currently only calls seferFind on focused pane's whole sefer. Not to fix now per owner.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/findhere.ts",
+        "line": 264
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:51:48.924123501Z",
+      "updated": "2026-12-20T16:51:48.924123501Z"
+    },
+    {
+      "id": 9,
+      "title": "UAT #100: find within the whole tab",
+      "note": "GitHub #100. Request: easy find scoped to whole tab (all panes/seforim in it), landing match in right pane. No tab-scoped find command or scope selector exists; companion to #99. Not to fix now per owner.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/findhere.ts",
+        "line": 264
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:51:48.967898380Z",
+      "updated": "2026-12-20T16:51:48.967898380Z"
     }
   ]
 }

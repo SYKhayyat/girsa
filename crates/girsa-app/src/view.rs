@@ -845,8 +845,33 @@ pub struct BookView {
     pub fonts: Vec<String>,
     /// The per-sefer paper/width override (K2), or nothing for the window's.
     pub look: Option<BookLook>,
+    /// The proof aggregate for a scan, or nothing for a text work (I1).
+    pub proof: Option<ProofBook>,
     /// Sources & credits, generated from the catalogue record.
     pub credits: Vec<CreditRow>,
+}
+
+/// How much of a scan's pages the reader has proofed (I1).
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ProofBook {
+    pub pages: usize,
+    /// Pages marked level 1 or higher.
+    pub checked: usize,
+    /// Pages marked level 2 — read against the image.
+    pub read: usize,
+    /// Pages with any proof at all; the same as `checked`, named for the
+    /// percentage and the badge.
+    pub proofed: usize,
+    pub percent: u8,
+}
+
+/// One page's proof state and its book's aggregate.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ProofPage {
+    pub page: u32,
+    /// 0 unchecked, 1 checked, 2 read against the image.
+    pub level: u8,
+    pub book: ProofBook,
 }
 
 /// One generated credit line on a book's page. The label key is the window's;

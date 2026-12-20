@@ -56,10 +56,43 @@ Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28
 
 ## B — Startable now, no shelf and no ruling
 
-Nothing left here. #87, #89, #90, #91, #80, #83, #84, #85, #86 and #93 all
-landed in `95681f30` on 18 December, with F19–F22 and #88/#92 beside them; the
-entries are under Done below. The ordered plan's items 6–10, 23, 25, 27 and 28
-are kept as history, not as work to pick up.
+- [ ] #94 UAT: opening a sefer is slow. Reported by the reader at the window;
+  no profile yet. Evidence points at `readPane` awaiting `openSefer` + marks +
+  mefarshim, `open_sefer` building a 400-line window (and scanning the whole
+  sefer for nikud on first open), and `PaneView.show/render` building/painting
+  400 line elements synchronously. Resolving test: a repeatable large-sefer
+  open measurement with a budget/ratio guard, taken after locating the cost.
+- [ ] #95 UAT: scrolling through a sefer is very slow. Reported by the reader;
+  no trace yet. `PaneView.extend` builds/prepends up to 300 line elements and
+  `holdingPlace` forces synchronous layout via `scrollHeight`; each new
+  position also runs TOC/links/`api.moved` work. Resolving test: repeatable
+  large-sefer scroll frame/time measurement that fails on a regression.
+- [ ] #96 UAT: compact line spacing option for wrapped and labelled lines.
+  Current `--leading` default 195 with fixed `.line` margin 0.55em and
+  `.line-address` line-height 2.2; only one global 100–320% control. Resolving
+  test: setting/CSS test for a compact density and separate wrapped/labelled
+  spacing, plus a no-overlap check with nikud/te'amim.
+- [ ] #97 UAT: hide line numbers/addresses by default. `lineElement` always
+  emits `.line-address` and CSS always reserves the 5.5em gutter; no session
+  look option. Resolving test: default/toggle state test + DOM/CSS check for no
+  empty gutter and restored labels.
+- [ ] #98 UAT: clicking a table-of-contents entry does not navigate. The click
+  path is `buildRow` → `TocView` `goTo` → `openFound` (`openTab` + `reload` +
+  `views.get(pane.id)?.goTo`); existing `toc.test.mjs` covers callbacks but not
+  real pane landing. Resolving test: browser/integration test clicking a row
+  and asserting the target segment (including outside the loaded window) moves.
+- [ ] #99 UAT: find within the current pane/window in a tab. `FindHere` calls
+  `seferFind(pane.slug, query)` for the whole focused sefer; no scope control.
+  Resolving test: two-pane tab test for pane-scoped find, scope label and switch
+  to whole-sefer find.
+- [ ] #100 UAT: find within the whole tab. No tab-scoped find command/UI exists;
+  companion to #99. Resolving test: multi-pane tab test landing a match in a
+  non-focused pane without affecting other tabs, with the same scope selector.
+
+#87, #89, #90, #91, #80, #83, #84, #85, #86 and #93 all landed in `95681f30` on
+18 December, with F19–F22 and #88/#92 beside them; the entries are under Done
+below. The ordered plan's items 6–10, 23, 25, 27 and 28 are kept as history,
+not as work to pick up.
 
 ## C — Half built: finish
 
@@ -1050,6 +1083,18 @@ are kept as history, not as work to pick up.
   Held by `book_looks` unit tests and the shell adapter test. **Not verified**:
   the Tauri window was not driven and no narrow pane was looked at; `gh` was
   signed out and the box is not ticked.
+
+- [x] #67 I1 page proof status: `girsa-app::proof` keeps the reader's own page
+  levels (1 checked, 2 read against the image) in `personal/proof-levels.json`
+  (damaged file moved aside and reported), summarises a scan as checked/read
+  counts and a percentage, and refuses a page the work does not have or a level
+  outside the three states. `book_details` carries the scan's aggregate, the
+  sefer page shows it, and each scan page has a level picker plus a short badge
+  (✓ / ✓✓ / percentage) in its header. Held by `proof` unit tests and the shell
+  adapter refusals. **Not verified**: the Tauri window was not driven and no
+  scan page was clicked through; proof badges in shelf/tab/search rows and the
+  I2 proofing workplace were not built; `gh` was signed out and the box is not
+  ticked.
 
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.

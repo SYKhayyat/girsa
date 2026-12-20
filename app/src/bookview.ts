@@ -15,6 +15,7 @@ import { about, area, button, choice, field, shut } from "./controls.ts";
 import { dock, undock, wideAs } from "./dock.ts";
 import { Latest } from "./latest.ts";
 import { sefer } from "./names.ts";
+import { proofMarks, proofSaid } from "./proof.ts";
 import { say } from "./say.ts";
 import { clearTrouble, sayTrouble } from "./trouble.ts";
 
@@ -270,6 +271,22 @@ export class BookView {
     });
     look.append(paper, width);
     body.append(look);
+
+    if (book.work.scan && book.proof) {
+      const proof = section("book-section book-proof", say("proofBook"));
+      const line = document.createElement("p");
+      line.className = "book-proof-line";
+      const badge = document.createElement("span");
+      badge.className = "book-proof-badge";
+      badge.textContent = proofMarks(book.proof).mark;
+      badge.title = proofMarks(book.proof).title;
+      const said = document.createElement("span");
+      said.className = "book-proof-said";
+      said.textContent = proofSaid(book.proof);
+      line.append(badge, said);
+      proof.append(line);
+      body.append(proof);
+    }
 
     const own = section("book-own", say("bookReaderNote"));
     const input = area(say("bookNote"), {

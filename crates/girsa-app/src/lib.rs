@@ -58,6 +58,7 @@ pub mod pinned;
 #[cfg(any(test, feature = "pretend"))]
 pub mod pretend;
 pub mod printing;
+pub mod proof;
 // A search hit, a lane result, an MCP answer and a printed line each invented
 // "a segment, described for a surface", and the four disagreed about the title
 // language, the address and the date.

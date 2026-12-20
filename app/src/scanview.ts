@@ -27,6 +27,7 @@ import type {
   PageSaid,
   PaneId,
   PageWords,
+  ProofPage,
   Reading,
   ScanMark,
   ScanOpen,
@@ -36,6 +37,7 @@ import { glyphsOf } from "./glyphs.ts";
 import { sayTrouble } from "./trouble.ts";
 import { area, button, choice, field, tap, toolStrip } from "./controls.ts";
 import { fill, say } from "./say.ts";
+import { proofMarks } from "./proof.ts";
 import { pageText, regionText } from "./scantext.ts";
 import { aspectRatio, quantizedWidth, spreadPair } from "./scanpage.ts";
 
@@ -92,6 +94,9 @@ export class ScanView {
   /** The header's buttons, as one box that wraps as one — see `toolStrip`. */
   private readonly tools: HTMLElement;
   private readonly pageBox: HTMLInputElement;
+  /** The book's proof aggregate, and the page's own level picker (I1). */
+  private readonly proofBadge: HTMLElement;
+  private readonly proofPick: HTMLSelectElement;
   private readonly goBox: HTMLInputElement;
 
   private open: ScanOpen | null = null;
@@ -152,12 +157,14 @@ export class ScanView {
     const header = el("header", "pane-head");
     this.title = el("span", "pane-title");
     this.where = el("span", "pane-where");
+    this.proofBadge = el("span", "scan-proof");
+    this.proofBadge.hidden = true;
     this.note = el("span", "pane-note");
     // One box, wrapping as one — the same contract `PaneView` has, and for the
     // same reason: a header that runs out of room must not do it by erasing the
     // name of the sefer. See `toolStrip`.
     this.tools = toolStrip();
-    header.append(this.title, this.where, this.note, this.tools);
+    header.append(this.title, this.where, this.proofBadge, this.note, this.tools);
     this.element.append(header);
 
     const bar = el("div", "scan-bar");
@@ -189,6 +196,19 @@ export class ScanView {
     // order they appear on the screen, and `dir="rtl"` on the pane turns it
     // round — so `‹` sits where a reader's hand expects the next daf.
     this.reading = el("span", "scan-reading");
+    this.proofPick = choice(say("proofLevel"), "scan-proof-pick");
+    for (const [value, label] of [
+      ["0", say("proofUnchecked")],
+      ["1", say("proofChecked")],
+      ["2", say("proofRead")],
+    ] as const) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      this.proofPick.append(option);
+    }
+    this.proofPick.title = say("proofLevel");
+    this.proofPick.addEventListener("change", () => void this.markProof());
     bar.append(
       on,
       this.pageBox,
@@ -201,6 +221,7 @@ export class ScanView {
       this.readButton(),
       this.correctButton(),
       this.markButton(),
+      this.proofPick,
       this.reading,
     );
     this.element.append(bar);
@@ -402,18 +423,20 @@ export class ScanView {
     const forPage = this.page;
     // The header is asked for in parallel: it is one small call, and a reader
     // turning pages should not wait for the render to find out where they are.
-    const [said, words, yours] = await Promise.all([
+    const [said, words, yours, proof] = await Promise.all([
       api.scanAt(this.slug, forPage),
       api.scanWords(this.slug, forPage).catch(() => null),
       // Your own layer, which a browser build does not have — an empty list
       // rather than a failure, the answer every other own-layer call gives.
       api.scanMarks(this.slug, forPage).catch((): ScanMark[] => []),
+      api.proofPage(this.slug, forPage).catch(() => null),
       mine,
     ]);
     if (forPage !== this.page) return;
     this.said = said;
     this.words = words;
     this.yours = yours;
+    this.showProof(proof, forPage);
     this.paint();
     this.drawMarks();
     this.paintText();
@@ -424,6 +447,37 @@ export class ScanView {
     // so a pane following this one is told. The id is the page's permanent id,
     // which is what every other pane in this window reports.
     if (!this.quiet && said.id) this.onMove(this.id, said.id);
+  }
+
+  /** Show one page's proof level and the book's aggregate. */
+  private showProof(proof: ProofPage | null, page: number): void {
+    if (!proof || proof.page !== page) {
+      this.proofBadge.hidden = true;
+      this.proofPick.value = "0";
+      return;
+    }
+    this.proofPick.value = String(proof.level);
+    const marks = proofMarks(proof.book);
+    this.proofBadge.hidden = false;
+    this.proofBadge.textContent = marks.mark;
+    this.proofBadge.title = marks.title;
+  }
+
+  /** Save the chosen level for the page on screen. */
+  private async markProof(): Promise<void> {
+    if (!this.open) return;
+    const page = this.page;
+    const level = Number(this.proofPick.value);
+    try {
+      const answer = await api.setProofLevel(this.slug, page, level);
+      if (page !== this.page) return;
+      this.showProof(answer, page);
+      this.note.classList.remove("is-empty");
+      this.note.textContent = say("proofSetDone");
+    } catch (e) {
+      sayTrouble(this.note, e, "proof");
+      this.showProof(null, page);
+    }
   }
 
   private async renderInto(canvas: HTMLCanvasElement, pageNumber: number): Promise<void> {

@@ -885,6 +885,23 @@ export interface BookLook {
   column_ch: number | null;
 }
 
+/** How much of a scan the reader has proofed (I1) — `girsa_app::view::ProofBook`. */
+export interface ProofBook {
+  pages: number;
+  checked: number;
+  read: number;
+  proofed: number;
+  percent: number;
+}
+
+/** One page's proof level and the book's aggregate — `ProofPage`. */
+export interface ProofPage {
+  page: number;
+  /** 0 unchecked, 1 checked, 2 read against the image. */
+  level: number;
+  book: ProofBook;
+}
+
 /** One date on both calendars (H3) — `girsa_app::dates::DateAnswer`. */
 export interface DateAnswer {
   civil: { year: number; month: number; day: number };
@@ -1295,6 +1312,8 @@ export interface BookView {
   fonts: string[];
   /** The per-sefer paper/width override (K2), if any. */
   look: BookLook | null;
+  /** The proof aggregate for a scan (I1), null for a text work. */
+  proof: ProofBook | null;
   credits: CreditRow[];
 }
 
@@ -1813,6 +1832,11 @@ export const api = {
   /** Keep or clear one sefer's paper and width override (K2). */
   setBookLook: (slug: string, paper: string | null, columnCh: number | null) =>
     call<BookView>("set_book_look", { slug, paper, columnCh }),
+  /** One scan page's proof level and the book aggregate (I1). */
+  proofPage: (slug: string, page: number) => call<ProofPage>("proof_page", { slug, page }),
+  /** Set or clear one scan page's proof level (I1). */
+  setProofLevel: (slug: string, page: number, level: number) =>
+    call<ProofPage>("set_proof_level", { slug, page, level }),
   /** The declared start page for a sefer, or null when it opens at the last
    * position (C12). */
   startPage: (slug: string) => call<string | null>("start_page", { slug }),
@@ -2659,6 +2683,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         font: fixtureState.book_fonts[card.slug] ?? null,
         fonts: [],
         look: fixtureState.book_looks?.[card.slug] ?? null,
+        proof: null,
         credits: [{ of: "source", value: card.source }],
       } as T;
     }
@@ -2667,6 +2692,10 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     case "set_book_font":
       throw new Error(say("browserLayer"));
     case "set_book_look":
+      throw new Error(say("browserLayer"));
+    case "proof_page":
+      throw new Error(say("browserLayer"));
+    case "set_proof_level":
       throw new Error(say("browserLayer"));
     case "start_page":
       return null as T;

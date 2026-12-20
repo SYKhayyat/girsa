@@ -26,6 +26,7 @@ pub(crate) mod luach;
 pub(crate) mod mefarshim;
 pub(crate) mod nav;
 pub(crate) mod panes;
+pub(crate) mod proof;
 pub(crate) mod people;
 pub(crate) mod questions;
 pub(crate) mod queue;

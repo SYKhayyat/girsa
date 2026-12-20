@@ -4232,6 +4232,20 @@ body {
   border-radius: 3px;
 }
 
+.scan-proof {
+  font-family: var(--plain);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mark);
+  margin-inline-start: 6px;
+  white-space: nowrap;
+}
+
+.scan-proof-pick {
+  font-family: var(--plain);
+  font-size: 12px;
+}
+
 .scan-reading {
   font-family: var(--plain);
   font-size: 12px;
@@ -6116,6 +6130,25 @@ body {
 
 .book-section:last-child {
   border-bottom: none;
+}
+
+.book-proof-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.book-proof-badge {
+  font-family: var(--plain);
+  font-weight: 600;
+  color: var(--mark);
+}
+
+.book-proof-said {
+  color: var(--ink-quiet);
 }
 
 .book-section-title {

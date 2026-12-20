@@ -200,6 +200,7 @@ pub fn book_about(shelf: &Shelf, sefer: &Open, reading: Option<ReadingRow>) -> B
         font: None,
         fonts: Vec::new(),
         look: None,
+        proof: None,
         credits: Credit::lines(work)
             .into_iter()
             .map(|credit| CreditRow {

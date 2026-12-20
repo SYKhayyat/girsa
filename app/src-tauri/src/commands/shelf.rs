@@ -135,6 +135,13 @@ pub(crate) fn book_details(
         .map(|family| (*family).to_string())
         .collect();
     about.look = state.book_looks.at(&slug).cloned();
+    if girsa_app::scanning::is_scan(&sefer.work) {
+        let pages = girsa_app::scanning::pages_of(&sefer);
+        about.proof = Some(girsa_app::proof::book(
+            state.proof_levels.at(&slug),
+            pages,
+        ));
+    }
     Ok(about)
 }
 
