@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "next_id": 13,
+  "next_id": 16,
   "tasks": [
     {
       "id": 1,
@@ -65,7 +65,7 @@
       "id": 5,
       "title": "UAT #96: compact line spacing option (wrapped + labelled lines)",
       "note": "GitHub #96. Request: easy compact mode reducing space between wrapped lines and labelled lines. Current leading 1.95 and fixed .line margin 0.55em / .line-address line-height 2.2; only global 100-320% setting. Not to fix now per owner.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/styles.css",
         "line": 1182
@@ -73,14 +73,15 @@
       "origin": {
         "kind": "manual"
       },
+      "closed_by": "8d30736617b8b53599bf8e8aa779481f757531b7",
       "created": "2026-12-20T16:51:48.829388925Z",
-      "updated": "2026-12-20T16:51:48.829388925Z"
+      "updated": "2026-12-20T17:15:07.695523427Z"
     },
     {
       "id": 6,
       "title": "UAT #97: hide line numbers/addresses by default",
       "note": "GitHub #97. Request: default hide line numbers/addresses, optional toggle. lineElement always renders .line-address and CSS always displays 5.5em gutter; no look/session setting. Not to fix now per owner.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/pane.ts",
         "line": 1614
@@ -88,14 +89,15 @@
       "origin": {
         "kind": "manual"
       },
+      "closed_by": "8d30736617b8b53599bf8e8aa779481f757531b7",
       "created": "2026-12-20T16:51:48.854404474Z",
-      "updated": "2026-12-20T16:51:48.854404474Z"
+      "updated": "2026-12-20T17:15:07.695523427Z"
     },
     {
       "id": 7,
       "title": "UAT #98: clicking table-of-contents entry does not navigate",
       "note": "GitHub #98. Bug: TOC side panel exists but clicking an entry does not take reader to the place. buildRow click -> goTo(slug, at) -> openFound (openTab + reload + views.get goTo). Need integration test for actual click path. Not to fix now per owner.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/main.ts",
         "line": 1885
@@ -103,8 +105,9 @@
       "origin": {
         "kind": "manual"
       },
+      "closed_by": "8d30736617b8b53599bf8e8aa779481f757531b7",
       "created": "2026-12-20T16:51:48.890261546Z",
-      "updated": "2026-12-20T16:51:48.890261546Z"
+      "updated": "2026-12-20T17:15:07.695523427Z"
     },
     {
       "id": 8,
@@ -181,7 +184,46 @@
       },
       "created": "2026-12-20T16:59:31.600849448Z",
       "updated": "2026-12-20T16:59:31.600849448Z"
+    },
+    {
+      "id": 13,
+      "title": "UAT #104: collapse headings in a sefer (like org mode)",
+      "state": "todo",
+      "location": {
+        "file": "app/src/pane.ts"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T17:15:40.631880685Z",
+      "updated": "2026-12-20T17:15:40.631880685Z"
+    },
+    {
+      "id": 14,
+      "title": "UAT #105: glila meshutefes — point to one column, or none",
+      "state": "todo",
+      "location": {
+        "file": "app/src/main.ts"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T17:15:40.665907470Z",
+      "updated": "2026-12-20T17:15:40.665907470Z"
+    },
+    {
+      "id": 15,
+      "title": "UAT #106: click to reach corresponding part even when scroll does not follow",
+      "state": "todo",
+      "location": {
+        "file": "app/src/main.ts"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T17:15:40.703529367Z",
+      "updated": "2026-12-20T17:15:40.703529367Z"
     }
   ],
-  "last_commit": "ed26d57a53d4055a00220ef4ca616abbc534a06f"
+  "last_commit": "8d30736617b8b53599bf8e8aa779481f757531b7"
 }

@@ -102,6 +102,19 @@ Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28
   Audit TS logic (pane rendering/window, search/find shaping, view
   calculations), move non-presentational hot work into Rust crates/commands,
   and measure the effect on open/scroll/search.
+- [ ] #104 UAT: a way to collapse headings in a sefer (like org mode). A
+  heading with its section can fold and unfold without losing the line's place;
+  resolving test: heading fold control, default state, and reopened section in a
+  DOM/CSS/state test.
+- [ ] #105 UAT: the glila meshutefes arrangement is confusing — point to one
+  column, or none. Make the followed-column relationship explicit and offer
+  *point at this column* and *follow none*; resolving test: one column can be
+  followed alone, none can be followed, and the panel labels which is which.
+- [ ] #106 UAT: click to reach the corresponding part of a box even when scroll
+  does not follow. A click in a column with glila meshutefes off lands the other
+  linked column on the corresponding line without turning following on;
+  resolving test: clicked line moves linked pane while follow-note says follow
+  stays off.
 
 #87, #89, #90, #91, #80, #83, #84, #85, #86 and #93 all landed in `95681f30` on
 18 December, with F19–F22 and #88/#92 beside them; the entries are under Done
