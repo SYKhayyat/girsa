@@ -138,6 +138,30 @@ export function countedOn(branch: Branch): Counted {
   return { said, why: `${said} ${say("shelfCountBoth")}`, below: true };
 }
 
+/**
+ * The library map's branch filter (B2).
+ *
+ * A pure projection of the same `Branch` tree the shelf already has: keep a
+ * shelf when its own title matches the typed filter, or when any shelf under it
+ * does. Loose-seforim gather rows are not shelves, so the map leaves them out
+ * rather than drawing a category that is really the parent's contents.
+ */
+export function mapped(branches: Branch[], typed: string): Branch[] {
+  const needle = typed.trim();
+  const keep = (branch: Branch): Branch | null => {
+    const children = branch.children
+      .filter((child) => !child.loose)
+      .map(keep)
+      .filter((child): child is Branch => child !== null);
+    const self = needle === "" || branch.title.includes(needle);
+    if (!self && children.length === 0) return null;
+    return { ...branch, children };
+  };
+  return branches
+    .map(keep)
+    .filter((branch): branch is Branch => branch !== null);
+}
+
 export class ShelfView {
   readonly element: HTMLElement;
   private readonly tree: HTMLElement;
@@ -154,6 +178,10 @@ export class ShelfView {
   /** One answer at a time — a reader who clicks three shelves quickly used to
    * be shown whichever of the three answered last. See `latest.ts`. */
   private readonly draws = new Latest();
+  /** B2: the map shows the whole branch tree at once with a filter. */
+  private mapMode = false;
+  private readonly mapToggle: HTMLButtonElement;
+  private readonly mapFilter: HTMLInputElement;
 
   constructor() {
     this.element = document.createElement("div");
@@ -184,6 +212,10 @@ export class ShelfView {
     title.textContent = say("theShelf");
     bar.append(title, this.tool(say("newShelf"), say("newShelfWhy"), () => void this.make()));
     bar.append(this.tool(say("resetShelf"), say("resetShelfWhy"), () => void this.reset()));
+    this.mapToggle = button(say("shelfMap"), say("shelfMapWhy"), () => this.toggleMap());
+    this.mapToggle.classList.add("shelf-map-toggle");
+    this.mapToggle.setAttribute("aria-pressed", "false");
+    bar.append(this.mapToggle);
     // > *"it should be minimizable in a way that you can easily reopen it."*
     //
     // Minimise, and not another close: the bookcase keeps the shelf you were on
@@ -196,6 +228,16 @@ export class ShelfView {
     const close = shut(() => this.close());
     close.classList.add("shelf-close");
     bar.append(close);
+
+    this.mapFilter = field(say("shelfMapFilter"), {
+      className: "shelf-map-filter",
+      type: "search",
+      dir: "auto",
+    });
+    this.mapFilter.hidden = true;
+    this.mapFilter.addEventListener("input", () => {
+      if (this.mapMode) this.drawMap();
+    });
 
     const body = document.createElement("div");
     body.className = "shelf-body";
@@ -213,7 +255,7 @@ export class ShelfView {
     this.note = document.createElement("p");
     this.note.className = "shelf-note";
 
-    sheet.append(bar, body, this.note);
+    sheet.append(bar, this.mapFilter, body, this.note);
     this.element.append(sheet);
     this.element.addEventListener("pointerdown", (event) => {
       if (event.target === this.element) this.close();
@@ -298,6 +340,10 @@ export class ShelfView {
   // --- the shelves ---------------------------------------------------------
 
   private drawTree(): void {
+    if (this.mapMode) {
+      this.drawMap();
+      return;
+    }
     const rows = document.createElement("div");
     // Dropping onto the empty space below the shelves means *the top level* —
     // otherwise a shelf dragged out of a shelf has nowhere to go.
@@ -305,6 +351,60 @@ export class ShelfView {
     this.receives(rows, "");
     for (const branch of this.branches) this.row(rows, branch, "");
     this.tree.replaceChildren(rows);
+  }
+
+  private toggleMap(): void {
+    this.mapMode = !this.mapMode;
+    this.mapFilter.hidden = !this.mapMode;
+    this.mapToggle.classList.toggle("is-active", this.mapMode);
+    this.mapToggle.setAttribute("aria-pressed", String(this.mapMode));
+    if (!this.mapMode) this.mapFilter.value = "";
+    this.drawTree();
+  }
+
+  /** B2: every shelf in the tree, expanded, filtered, and still just browsing
+   * the same branches the tree draws. */
+  private drawMap(): void {
+    const rows = document.createElement("div");
+    rows.className = "shelf-rows shelf-map-rows";
+    const kept = mapped(this.branches, this.mapFilter.value);
+    if (kept.length === 0) {
+      const none = document.createElement("p");
+      none.className = "shelf-empty";
+      none.textContent = say("shelfMapNone");
+      rows.append(none);
+    } else {
+      for (const branch of kept) this.mapRow(rows, branch);
+    }
+    this.tree.replaceChildren(rows);
+  }
+
+  private mapRow(into: HTMLElement, branch: Branch): void {
+    const row = document.createElement("div");
+    row.className = "shelf-row shelf-map-row" + (branch.key === this.chosen ? " is-chosen" : "");
+    const name = document.createElement("span");
+    name.className = "shelf-name";
+    name.textContent = branch.title;
+    if (branch.mine) name.classList.add("is-mine");
+    const counted = countedOn(branch);
+    const count = document.createElement("span");
+    count.className = "shelf-count" + (counted.below ? " is-below" : "");
+    count.textContent = counted.said;
+    count.title = counted.why;
+    row.append(name, count);
+    row.addEventListener("click", () => {
+      this.chosen = branch.key;
+      this.open.add(branch.key);
+      this.drawMap();
+      void this.drawList();
+    });
+    into.append(row);
+    if (branch.children.length > 0) {
+      const kids = document.createElement("div");
+      kids.className = "tree-kids";
+      for (const child of branch.children) this.mapRow(kids, child);
+      into.append(kids);
+    }
   }
 
   /**

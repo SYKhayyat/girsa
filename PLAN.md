@@ -867,6 +867,15 @@ are kept as history, not as work to pick up.
   tests and the label checks. **Not verified**: the Tauri window was not driven;
   `gh` was signed out and the box on the issue is not ticked.
 
+- [x] #67 B2 the library map: the shelf bar offers a *Map* toggle that draws
+  the same `Branch` tree expanded as one zoomed-out map, with the same counts
+  and a filter that keeps a shelf whose title matches or that has a matching
+  shelf under it (and leaves out the gathered-seforim pseudo-shelf). Clicking a
+  map row selects it and lists its seforim in the column beside the map. Held by
+  `mapped` in the shelf tests and the label checks. **Not verified**: the Tauri
+  window was not driven; `gh` was signed out and the box on the issue is not
+  ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

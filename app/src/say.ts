@@ -424,6 +424,13 @@ const WORDS = {
   newShelfWhy: ["פתח מדף תחת המדף המסומן", "make a shelf under the chosen one"] as Both,
   resetShelf: ["החזר לסדר המקורי", "Back to how it shipped"] as Both,
   resetShelfWhy: ["בטל את כל השינויים בסידור", "undo every change to the arrangement"] as Both,
+  shelfMap: ["מפה", "Map"] as Both,
+  shelfMapWhy: [
+    "מפת הספרייה — כל הקטגוריות במקום אחד",
+    "the library map — every category in one place",
+  ] as Both,
+  shelfMapFilter: ["סינון במפה", "Filter the map"] as Both,
+  shelfMapNone: ["אין קטגוריה שמתאימה לסינון", "no category matches the filter"] as Both,
   close: ["סגור", "Close"] as Both,
   /** The two buttons on a question. See `controls.ask` — these arrived when
    * the four `window.prompt` calls did not. */

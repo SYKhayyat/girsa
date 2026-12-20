@@ -2860,6 +2860,30 @@ body {
   margin-inline-start: 0;
 }
 
+.shelf-map-toggle.is-active {
+  color: var(--ink);
+  border-color: var(--mark);
+}
+
+.shelf-map-filter {
+  margin: 8px 12px 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+
+.shelf-map-filter[hidden] {
+  display: none;
+}
+
+.shelf-map-rows .shelf-row {
+  cursor: pointer;
+}
+
 .shelf-body {
   display: flex;
   flex: 1;

@@ -21,7 +21,7 @@
 // click through to, is the bug back, whatever the number says.
 
 import { check, ok, notOk } from "./harness.mjs";
-import { countedOn, dropping, landing } from "../.tmp-test/shelf.mjs";
+import { countedOn, dropping, landing, mapped } from "../.tmp-test/shelf.mjs";
 
 /** A shelf, with only the fields this decision reads. */
 function branch(key, here, count, children = []) {
@@ -156,4 +156,28 @@ export function run() {
   // Pane ids start at zero, and `if (focused)` would have sent the first pane
   // of the first tab a reader ever opens down the no-tab path.
   check("pane zero is a pane", landing("here", 0), { beside: 0 });
+
+  // --- B2: the library map is the same tree with a filter -------------------
+  const map = [
+    branch("tanakh", 0, 66, [
+      branch("tanakh/torah", 5, 5, [loose("tanakh/torah", 5)]),
+      branch("tanakh/neviim", 21, 21),
+    ]),
+    branch("halacha", 4, 30, [
+      branch("halacha/sa", 26, 26),
+      branch("halacha/mishnah", 0, 0),
+    ]),
+  ];
+  check("the unfiltered map shows the top shelves with their counts", mapped(map, ""), map.map((b) => ({
+    ...b,
+    children: b.children.filter((c) => !c.loose).map((c) => ({
+      ...c,
+      children: c.children.filter((k) => !k.loose),
+    })),
+  })));
+  const torah = mapped(map, "torah");
+  check("a filter keeps the matching shelf and its ancestors", torah.map((b) => b.key), ["tanakh"]);
+  check("a filter keeps the matching branch under its parent", torah[0].children.map((b) => b.key), ["tanakh/torah"]);
+  check("a filter prunes the children that did not match", mapped(map, "sa")[0].children.map((b) => b.key), ["halacha/sa"]);
+  check("no match is an empty map, not an error", mapped(map, "nothing-here"), []);
 }
