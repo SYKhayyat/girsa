@@ -197,12 +197,7 @@ pub(crate) fn mefarshim_at(
                 .as_ref()
                 .and_then(|to| sefer.position_of(to))
                 .map_or(first, |to| to.max(first));
-            let mut lines: Vec<Line> = sefer.segments[first..=last]
-                .iter()
-                .map(|s| Line::of(sefer, s, pointing, shemos, style, lexicon))
-                .collect();
-            girsa_app::view::only_when_it_changes(&mut lines);
-            lines
+            girsa_app::view::window_in(sefer, first, last + 1, pointing, shemos, style, lexicon)
         };
         // Named out of the shelf, in a scope of its own: `state.reading` above
         // takes `&mut state`, so a guard that spanned the loop body would be a
@@ -293,11 +288,7 @@ pub(crate) fn open_sefer(shared: tauri::State<'_, Shared>, slug: String) -> Resu
         .saturating_sub(girsa_app::view::WINDOW / 2)
         .min(total.saturating_sub(1));
     let to = (from + girsa_app::view::WINDOW).min(total);
-    let mut lines: Vec<Line> = sefer.segments[from..to]
-        .iter()
-        .map(|s| Line::of(sefer, s, pointing, shemos, style, lexicon))
-        .collect();
-    girsa_app::view::only_when_it_changes(&mut lines);
+    let lines = girsa_app::view::window_in(sefer, from, to, pointing, shemos, style, lexicon);
     Ok(Text {
         work: Card::of(&sefer.work),
         lines,
@@ -330,12 +321,9 @@ pub(crate) fn sefer_lines(
     let (sefer, lexicon) = state.reading(&slug)?;
     let from = from.min(sefer.segments.len());
     let to = from.saturating_add(count).min(sefer.segments.len());
-    let mut lines: Vec<Line> = sefer.segments[from..to]
-        .iter()
-        .map(|s| Line::of(sefer, s, pointing, shemos, style, lexicon))
-        .collect();
-    girsa_app::view::only_when_it_changes(&mut lines);
-    Ok(lines)
+    Ok(girsa_app::view::window_in(
+        sefer, from, to, pointing, shemos, style, lexicon,
+    ))
 }
 
 /// The table of contents of a sefer (A3).

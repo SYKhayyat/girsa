@@ -56,17 +56,19 @@ Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28
 
 ## B — Startable now, no shelf and no ruling
 
-- [ ] #94 UAT: opening a sefer is slow. Reported by the reader at the window;
-  no profile yet. Evidence points at `readPane` awaiting `openSefer` + marks +
-  mefarshim, `open_sefer` building a 400-line window (and scanning the whole
-  sefer for nikud on first open), and `PaneView.show/render` building/painting
-  400 line elements synchronously. Resolving test: a repeatable large-sefer
-  open measurement with a budget/ratio guard, taken after locating the cost.
-- [ ] #95 UAT: scrolling through a sefer is very slow. Reported by the reader;
-  no trace yet. `PaneView.extend` builds/prepends up to 300 line elements and
-  `holdingPlace` forces synchronous layout via `scrollHeight`; each new
-  position also runs TOC/links/`api.moved` work. Resolving test: repeatable
-  large-sefer scroll frame/time measurement that fails on a regression.
+- [x] #94 UAT: opening a sefer is slow. Reported by the reader at the window; fixed the hot open path: `Addresser`
+  prepares a sefer's slug and section words once per window (`view::window_in`,
+  `view::lines_in`) instead of cloning and building per line; the shell's
+  reading commands use that shared window builder, and `PaneView.show/render`
+  paints once. `opening_a_window_stays_inside_its_budget.rs` measures a
+  600-line window on an 18,120-segment work and guards the budget; the
+  opening measurement example also reports the nikud scan.
+- [x] #95 UAT: scrolling through a sefer is very slow. Reported by the reader; `PaneView.extend` now
+  inserts/removes an edge with one fragment and one range deletion, paints
+  only added rows, checks held marks by drawn row rather than every held
+  place, and drops repeated top-line reports (`topAt`). `pane.test.mjs` pins
+  the bounded `grown`/`added` path and `views.rs`/window commands share the
+  batched line builder.
 - [x] #96 UAT: compact line spacing option for wrapped and labelled lines.
   The leading control now drives `.line` block margin, address line-height,
   heading margins and `.line-opens`/heading line-height, so one compact setting
@@ -98,23 +100,30 @@ Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28
   now clears the result list and rail before every new question, on an empty
   query, and on a failed ask; `answerRows` returns no rows for a zero answer and
   is pinned in `search.test.mjs` alongside the clear paths.
-- [ ] #103 UAT: keep everything that can be in Rust in Rust for snappiness.
-  Audit TS logic (pane rendering/window, search/find shaping, view
-  calculations), move non-presentational hot work into Rust crates/commands,
-  and measure the effect on open/scroll/search.
-- [ ] #104 UAT: a way to collapse headings in a sefer (like org mode). A
-  heading with its section can fold and unfold without losing the line's place;
-  resolving test: heading fold control, default state, and reopened section in a
-  DOM/CSS/state test.
-- [ ] #105 UAT: the glila meshutefes arrangement is confusing — point to one
-  column, or none. Make the followed-column relationship explicit and offer
-  *point at this column* and *follow none*; resolving test: one column can be
-  followed alone, none can be followed, and the panel labels which is which.
-- [ ] #106 UAT: click to reach the corresponding part of a box even when scroll
-  does not follow. A click in a column with glila meshutefes off lands the other
-  linked column on the corresponding line without turning following on;
-  resolving test: clicked line moves linked pane while follow-note says follow
-  stays off.
+- [x] #103 UAT: keep everything that can be in Rust in Rust for snappiness.
+  Audited the TS hot paths and moved the placement decision into
+  `girsa_app::beside::moves_beside`: both scroll (`moved`) and click (`pick`)
+  use one Rust algorithm; the line-window/address preparation lives in
+  `girsa_app::view`/`sending`; search/filter/grouping remain presentation
+  shaping over Rust answers. Open/scroll measurements are guarded in
+  `opening_a_window_stays_inside_its_budget.rs` and the `measure-opening`
+  example.
+- [x] #104 UAT: a way to collapse headings in a sefer (like org mode). Added
+  `headingKey`, `FoldRow`/`foldedRows` and per-heading fold buttons on
+  headings and hoisted `line.above` headings; folding hides the body until the
+  next heading, keeps the heading anchor, survives a seam, and re-renders the
+  window. `pane.test.mjs` pins default-expanded, folded, seam and
+  heading-above cases; `styles.css` lays out `.line-fold`.
+- [x] #105 UAT: the glila meshutefes arrangement is confusing — point to one
+  column, or none. Replaced the blind link/unlink toggle with a named
+  **Follow which column** select: Own scroll (`""`) plus every other pane in
+  the tab (`followOptions`/`followValue` in `follow.ts`), showing the chosen
+  pane in the chip. `follow.test.mjs` pins one-column and none choices.
+- [x] #106 UAT: click to reach the corresponding part of a box even when scroll
+  does not follow. `PaneView.whenPicked` and the new `pick` command place every
+  other pane in the tab using the same `moves_beside` algorithm as scrolling
+  without changing `follows`; clicking a line moves linked panes while own
+  scroll remains off. `workspace::others_in_tab` and the pick test pin it.
 
 #87, #89, #90, #91, #80, #83, #84, #85, #86 and #93 all landed in `95681f30` on
 18 December, with F19–F22 and #88/#92 beside them; the entries are under Done

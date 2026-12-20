@@ -57,6 +57,7 @@ import { SuspectsView } from "./suspects.ts";
 import { WritingView } from "./writing.ts";
 import { YoursView } from "./yoursview.ts";
 import { GIRSA, type Named, sefer, speak } from "./names.ts";
+import { followOptions, followValue } from "./follow.ts";
 import {
   fill,
   ksavAs,
@@ -1006,6 +1007,10 @@ async function draw(): Promise<void> {
     // A citation in your own writing, clicked (W19). The same landing a
     // `girsa://` link from Ksav takes, because it is the same question.
     view.whenCiting((reference) => void goToCitation(reference));
+    // #106: a click is a jump to the corresponding line in every related
+    // column, even when shared scrolling is off. `pick` uses the same placement
+    // algorithm but does not change which panes follow this one.
+    view.whenPicked((at) => void whenPicked(pane.id, at));
     view.setMefarshim(read.mefarshim.marked, tickedCount(read.mefarshim));
     // A pane built while a word is lit is lit too (#48). The marks live on the
     // pane and a pane does not outlive its tab, so a reader who followed a
@@ -1361,31 +1366,31 @@ function followLabel(leader: PaneId | undefined): string {
 function scrollLink(id: PaneId): HTMLElement {
   const pane = tab()?.panes.find((p) => p.id === id);
   const others = tab()?.panes.filter((p) => p.id !== id) ?? [];
-  const linked = pane?.follows !== undefined;
-  const to = others[0];
-  const control = button(
-    linked ? say("unlinkScroll") : say("linkScroll"),
-    linked
-      ? `${say("scrollNowSharedWhy")}${pane ? ` — ${followLabel(pane.follows)}` : ""}`
-      : to
-        ? `${say("scrollNowOwnWhy")} — ${titleOf(to.slug)}`
-        : say("scrollNowOwnWhy"),
-    async () => {
+  const control = choice(say("scrollFollow"), "scroll-follow");
+  control.title = say("scrollFollowWhy");
+  control.classList.add("tool-wide", "tool-select");
+  control.classList.toggle("is-on", pane?.follows !== undefined);
+  control.disabled = others.length === 0;
+  for (const option of followOptions(
+    others.map((other) => ({ id: other.id, title: titleOf(other.slug) })),
+  )) {
+    const element = document.createElement("option");
+    element.value = option.value;
+    element.textContent = option.label;
+    control.append(element);
+  }
+  control.value = followValue(pane?.follows);
+  control.addEventListener("change", () => {
+    const leader = control.value === "" ? null : Number(control.value);
+    tap((async () => {
       try {
-        await api.setFollows(id, linked ? null : (to?.id ?? null));
+        await api.setFollows(id, leader);
         await reload();
       } catch (e) {
         announce(trouble(e, "follow").said, true);
       }
-    },
-  );
-  control.classList.add("tool-wide");
-  control.classList.toggle("is-on", linked);
-  // With nothing to follow there is nothing to link to, and a control that
-  // cannot do its one job is a control that teaches the reader the buttons lie
-  // — the same argument `addScanControls` already makes for the buttons it
-  // leaves off.
-  control.disabled = !linked && !to;
+    })());
+  });
   return control;
 }
 
@@ -1565,6 +1570,36 @@ async function whenMoved(pane: PaneId, at: string): Promise<void> {
       scans.get(move.pane)?.turnTo(move.page ?? null, move.place.kind);
     }
   });
+}
+
+/**
+ * A click in a pane: move every other pane in this tab to its corresponding
+ * place, without changing which panes follow it (#106).
+ *
+ * A click is a deliberate placement even when shared scrolling is off. The
+ * focused pane's own panels follow the line it just placed; unrelated panes
+ * use the same proportional fallback as linked scrolling, and scans turn to
+ * the page Rust counted, exactly as in `whenMoved`.
+ */
+async function whenPicked(pane: PaneId, at: string): Promise<void> {
+  if (!at) return;
+  const here = tab();
+  if (here?.focused === pane) {
+    const slug = here.panes.find((p) => p.id === pane)?.slug ?? null;
+    tocview.moved(slug, views.get(pane)?.lineIndex() ?? 0);
+    void linksview.follow(at);
+  }
+  try {
+    const moves = await api.pick(pane, at);
+    const through = views.get(pane)?.fraction() ?? 0;
+    for (const move of moves) {
+      views.get(move.pane)?.goTo(move.place, move.relation);
+      if (move.place.kind === "unrelated") views.get(move.pane)?.goToFraction(through);
+      scans.get(move.pane)?.turnTo(move.page ?? null, move.place.kind);
+    }
+  } catch (e) {
+    announce(trouble(e, "follow").said, true);
+  }
 }
 
 async function whenFocused(pane: PaneId): Promise<void> {

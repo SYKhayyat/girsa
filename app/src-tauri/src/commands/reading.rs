@@ -108,10 +108,7 @@ pub(crate) fn sefer_sheet(shared: tauri::State<'_, Shared>, at: String) -> Resul
     // `false` and its `true` printed *less* than `false` did.
     let (from, to) = girsa_app::printing::run_of(sefer, &at)
         .ok_or_else(|| refuse(Code::NoSuch, format!("{at} is not in this sefer")))?;
-    let mut lines: Vec<Line> = sefer.segments[from..to]
-        .iter()
-        .map(|s| Line::of(sefer, s, pointing, shemos, style, lexicon))
-        .collect();
+    let mut lines = girsa_app::view::lines_in(sefer, from, to, pointing, shemos, style, lexicon);
     // The sheet's own from–to is read off the lines, so it has to be read
     // before the repeats are emptied — otherwise a sheet running from the
     // second mishnah of a perek is headed `משנה ב'` with no perek on it.
@@ -159,12 +156,12 @@ pub(crate) fn sefer_sheet_range(
     let style = state.session.cite;
     let (sefer, lexicon) = state.reading(from.work())?;
     let (a, b) = girsa_app::printing::run_between(sefer, &from, &to).ok_or_else(|| {
-        refuse(Code::NoSuch, format!("{from} — {to} is not a range in this sefer"))
+        refuse(
+            Code::NoSuch,
+            format!("{from} — {to} is not a range in this sefer"),
+        )
     })?;
-    let mut lines: Vec<Line> = sefer.segments[a..b]
-        .iter()
-        .map(|s| Line::of(sefer, s, pointing, shemos, style, lexicon))
-        .collect();
+    let mut lines = girsa_app::view::lines_in(sefer, a, b, pointing, shemos, style, lexicon);
     let whole_address = |line: Option<&Line>| {
         line.map(|l| {
             if l.above.is_empty() {

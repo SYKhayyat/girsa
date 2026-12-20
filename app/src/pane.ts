@@ -113,6 +113,93 @@ export function added(have: Drawn, want: Drawn): Drawn {
   return { from: have.to, to: want.to };
 }
 
+/** Which heading a line carries, and the key a fold is remembered under. */
+export function headingKey(line: Pick<Line, "id" | "above" | "kind"> | undefined): string {
+  if (!line) return "";
+  // A `kind: "heading"` row is the heading itself even when `above` also
+  // names its section (the renderer draws both). A body line carrying a
+  // hoisted heading is keyed by that heading text, not by a shifting id.
+  if (line.kind === "heading") return line.above ? `above:${line.above}` : `line:${line.id}`;
+  if (line.above) return `above:${line.above}`;
+  return "";
+}
+
+/** One row a window should draw after headings are folded. */
+export interface FoldRow {
+  /** Index into the pane's `lines`. */
+  index: number;
+  /** Draw the containing heading above this line. */
+  above: boolean;
+  /** Draw the line itself (a heading stays visible when its body is folded). */
+  row: boolean;
+  /** The heading key, where this row is a heading or carries one. */
+  key: string;
+  /** Whether that heading is currently folded. */
+  folded: boolean;
+}
+
+/**
+ * Which rows of a loaded stretch are on the page, with folded headings hidden.
+ *
+ * The rule is org-mode's: a heading stays, and the lines under it go away until
+ * the next heading. For a line whose heading is in `above` (the perek or siman
+ * Rust hoisted out of the margin) the heading element stays and the line that
+ * owns it starts the hidden body; a `kind: "heading"` line stays itself.
+ *
+ * Like `grown` and `added`, this is a pure question about a window rather than
+ * a DOM walk, because *what does folding hide* and *does folding survive a
+ * seam* are answerable without a browser — `pane.test.mjs` pins both.
+ */
+export function foldedRows(
+  lines: readonly (Line | undefined)[],
+  from: number,
+  to: number,
+  collapsed: ReadonlySet<string>,
+): FoldRow[] {
+  let said = "";
+  for (let i = from; i >= 0; i -= 1) {
+    const held = lines[i]?.above;
+    if (held) {
+      said = i === from ? "" : held;
+      break;
+    }
+  }
+  let active: string | null = null;
+  for (let i = from - 1; i >= 0; i -= 1) {
+    const line = lines[i];
+    if (!line) continue;
+    const key = headingKey(line);
+    if (!key) continue;
+    active = collapsed.has(key) ? key : null;
+    break;
+  }
+  const out: FoldRow[] = [];
+  for (let i = from; i < to; i += 1) {
+    const line = lines[i];
+    if (!line) continue;
+    const hasAbove = !!line.above && line.above !== said;
+    if (hasAbove) said = line.above ?? "";
+    const heading = line.kind === "heading";
+    if (hasAbove && !heading) {
+      const key = headingKey(line);
+      const folded = collapsed.has(key);
+      active = folded ? key : null;
+      out.push({ index: i, above: true, row: !folded, key, folded });
+      continue;
+    }
+    if (heading) {
+      const key = headingKey(line);
+      const folded = collapsed.has(key);
+      active = folded ? key : null;
+      out.push({ index: i, above: false, row: true, key, folded });
+      continue;
+    }
+    if (active !== null) continue;
+    out.push({ index: i, above: false, row: true, key: "", folded: false });
+  }
+  return out;
+}
+
 /**
  * The reader's highlights, grouped by the line they are on.
  *
@@ -470,11 +557,23 @@ export class PaneView {
   private onComments: ((at: string) => void) | null = null;
   /** Where a citation in your own writing goes when it is clicked (W19). */
   private onCiting: ((reference: string) => void) | null = null;
+  /** A line clicked, so the window can move the related columns to it (#106). */
+  private onPicked: ((at: string) => void) | null = null;
   /** Set while a following pane is being moved, so its own scroll handler does
    * not report the move back and start the two panes chasing each other. */
   private quiet = false;
   /** The frame a coalesced scroll is waiting for, or `null`. */
   private pending: number | null = null;
+  /** Headings the reader has folded, by [`headingKey`]. */
+  private readonly folded = new Set<string>();
+  /** The last top line reported, so a scroll frame on the same line does not
+   * rewrite the address or call the shell again. */
+  private topAt = "";
+  /** How the line builder draws a heading's fold control. */
+  private readonly foldUi: FoldUi = {
+    folded: (key) => this.folded.has(key),
+    toggle: (lineId, key) => this.toggleFold(lineId, key),
+  };
 
   constructor(
     id: PaneId,
@@ -542,6 +641,11 @@ export class PaneView {
     this.onCiting = fn;
   }
 
+  /** What to do when a reader clicks a line to place the related columns (#106). */
+  whenPicked(fn: (at: string) => void): void {
+    this.onPicked = fn;
+  }
+
   /**
    * A click on a line, in the one case where it means something.
    *
@@ -567,12 +671,17 @@ export class PaneView {
         return;
       }
     }
-    if (this.ticked === 0 || !this.onComments) return;
-    // Clicks inside an open comment belong to the comment.
-    if (target instanceof Element && target.closest(".line-said")) return;
+    // Clicks inside an open comment or on a folding control belong to that
+    // control, not to the line as a pick.
+    if (target instanceof Element && target.closest(".line-said, button.line-fold")) return;
     const line = lineOf(target);
     const id = line?.dataset.id;
-    if (id) this.onComments(id);
+    if (!id) return;
+    if (this.ticked > 0 && this.onComments) this.onComments(id);
+    // A click on a line also places the corresponding line in the other
+    // related column, even when shared scrolling is off (#106). It is a jump,
+    // not a change of the follows relationship.
+    this.onPicked?.(id);
   }
 
   /** The buttons a pane's header carries. Added by the caller, which owns what
@@ -593,6 +702,8 @@ export class PaneView {
     // just changed. The held answer is dropped rather than recomputed here:
     // the paint at the end of this method asks for it.
     this.how = null;
+    this.folded.clear();
+    this.topAt = "";
     this.take(text.from, text.lines);
     this.title.textContent = sefer(text.work);
     // The other name a hover away, rather than gone.
@@ -656,47 +767,61 @@ export class PaneView {
   private render(index: number): void {
     this.from = Math.max(0, index - WINDOW / 2);
     this.to = Math.min(this.lines.length, this.from + WINDOW);
-    this.body.replaceChildren(...this.drawn(this.from, this.to));
-    this.paint();
+    this.renderWindow(this.from, this.to);
+  }
+
+  /** Draw the current window over the same indices, preserving where to come back. */
+  private renderWindow(from: number, to: number): void {
+    this.from = from;
+    this.to = to;
+    const rows = this.drawn(this.from, this.to);
+    this.body.replaceChildren(...rows);
+    this.paint(rows, true);
   }
 
   /** The elements for a range — only the lines that are actually loaded.
    *
    * A hole draws nothing rather than a placeholder: the fetch that fills it is
    * already in flight, and a row of grey boxes flickering into text is a worse
-   * thing to look at than a page that arrives. */
+   * thing to look at than a page that arrives. Folding is the same question:
+   * [`foldedRows`] decides which lines the window shows, so a hidden row is not
+   * in the document to be laid out at all. */
   private drawn(from: number, to: number): HTMLElement[] {
     const out: HTMLElement[] = [];
-    // What the reader has most recently been told contains what they are
-    // reading. Rust empties a repeat within one fetched stretch; this catches
-    // the two cases it cannot see — a **seam**, where two stretches meet and
-    // the second opens by repeating the first's last heading, and the **top of
-    // the window**, which can land in the middle of a perek whose heading
-    // scrolled away with the lines above it.
-    let said = this.above(from);
-    if (said) out.push(aboveElement(said, this.lines[from]?.id ?? ""));
-    for (let i = from; i < to; i += 1) {
-      const line = this.lines[i];
+    for (const entry of foldedRows(this.lines, from, to, this.folded)) {
+      const line = this.lines[entry.index];
       if (!line) continue;
-      if (line.above && line.above === said) {
-        out.push(...lineElement({ ...line, above: "" }));
-        continue;
+      // The heading is its own sibling element so it can own the fold control,
+      // and the row below never repeats it.
+      if (entry.above) {
+        out.push(aboveElement(line.above ?? "", line.id, this.foldUi, entry.key));
       }
-      if (line.above) said = line.above;
-      out.push(...lineElement(line));
+      if (!entry.row) continue;
+      out.push(
+        ...lineElement(
+          { ...line, above: "" },
+          entry.above && line.kind === "heading" ? undefined : this.foldUi,
+        ),
+      );
     }
     return out;
   }
 
-  /** What contains the line at `at`, looked for backwards through what is
-   * loaded. Empty when nothing above it has said — a flat sefer, or a window
-   * that starts at the sefer's own first line. */
-  private above(at: number): string {
-    for (let i = at; i >= 0; i -= 1) {
-      const held = this.lines[i]?.above;
-      if (held) return i === at ? "" : held;
-    }
-    return "";
+  /**
+   * Fold or unfold one heading, keeping the reader on the line they were on.
+   *
+   * A window is redrawn rather than rows being hidden in place: the hidden
+   * rows then cost no layout, and `extend` sees exactly what is on the page.
+   * The row at the top is scrolled back to the top, because folding a heading
+   * above the fold must not move the text under the reader's eye.
+   */
+  private toggleFold(lineId: string, key: string): void {
+    const topId = this.topLine()?.dataset.id ?? null;
+    if (this.folded.has(key)) this.folded.delete(key);
+    else this.folded.add(key);
+    this.renderWindow(this.from, this.to);
+    const anchor = topId && this.byId.has(topId) ? topId : lineId;
+    if (this.byId.has(anchor)) this.scrollTo([anchor], false);
   }
 
   /**
@@ -833,15 +958,15 @@ export class PaneView {
    * hundred is work with no answer at the end of it — the audit's finding 22,
    * one layer below `grown`.
    */
-  private paint(rows?: readonly HTMLElement[]): void {
+  private paint(rows?: readonly HTMLElement[], fresh = false): void {
     // A repaint of the whole page starts from words with no cuts in them. A
     // highlight of the reader's own is wrapped round a range of the line
     // (`paintMark`), and a range that half-covers one of these marks cannot be
     // wrapped at all — so they come off first and go back on last. Lines an
-    // edge has just added have none to take off.
-    if (!rows) this.liftHeld();
-    this.markMefarshim(rows);
-    this.paintMarks(rows);
+    // edge has just added (and a window just built) have none to take off.
+    if (!fresh && this.held !== null) this.liftHeld();
+    this.markMefarshim(rows, fresh);
+    this.paintMarks(rows, fresh);
     this.paintHeld(rows);
   }
 
@@ -860,7 +985,8 @@ export class PaneView {
    * is not forgotten: it is still in `marks`, and the edge that draws its line
    * paints it.
    */
-  private paintMarks(rows?: readonly HTMLElement[]): void {
+  private paintMarks(rows?: readonly HTMLElement[], fresh = false): void {
+    if (this.marksAt.size === 0 && fresh) return;
     const drawn = rows ?? this.body.querySelectorAll<HTMLElement>(".line");
     for (const row of drawn) {
       if (!row.classList.contains("line")) continue;
@@ -920,17 +1046,20 @@ export class PaneView {
    * fact about the sefer is said once, in the header, where the reader is
    * already told what they are looking at.
    */
-  private markMefarshim(rows?: readonly HTMLElement[]): void {
+  private markMefarshim(rows?: readonly HTMLElement[], fresh = false): void {
     const how = this.marking();
     this.element.classList.toggle("is-marked-everywhere", how.kind === "everywhere");
     this.everywhere.textContent = how.kind === "everywhere" ? everywhereSaid(how.each) : "";
-    // The rows handed in are the ones `extend` just drew, and that list can
-    // carry a perek heading as well as a line — a heading has no mefarshim, so
-    // it is stepped over rather than marked.
+    // The rows handed in are the ones `extend` or `renderWindow` just drew,
+    // and that list can carry a perek heading as well as a line — a heading
+    // has no mefarshim, so it is stepped over rather than marked. On a fresh
+    // row with nothing to mark there is nothing to clear either: skipping it
+    // is most of what makes a scroll edge cheap when no mefaresh is ticked.
     const drawn = rows ?? this.body.querySelectorAll<HTMLElement>(".line");
     for (const row of drawn) {
       if (!row.classList.contains("line")) continue;
       const n = how.kind === "some" ? (this.marked[row.dataset.id ?? ""] ?? 0) : 0;
+      if (fresh && n === 0) continue;
       row.classList.toggle("has-mefarshim", n > 0);
       // The number, and only where it is a number worth reading: one ticked
       // mefaresh speaking is the diamond the reader already knows, and a `1` in
@@ -984,15 +1113,25 @@ export class PaneView {
     }
 
     const just = this.drawn(at, until);
+    // One insertion and one removal, not three hundred of each: a range
+    // deletes the rows that came off the far end and a fragment puts the new
+    // ones in, which is a pair of DOM mutations for the browser to lay out
+    // rather than six hundred.
+    const fragment = document.createDocumentFragment();
+    fragment.append(...just);
     if (where === "down") {
-      this.body.append(...just);
       this.to = want.to;
       if (want.from !== this.from) {
-        this.holdingPlace(() => this.dropAbove(want.from));
+        this.holdingPlace(() => {
+          this.body.append(fragment);
+          this.dropAbove(want.from);
+        });
         this.from = want.from;
+      } else {
+        this.body.append(fragment);
       }
     } else {
-      this.holdingPlace(() => this.body.prepend(...just));
+      this.holdingPlace(() => this.body.prepend(fragment));
       this.from = want.from;
       if (want.to !== this.to) {
         // Nothing to correct: what goes is below the fold, and the reader is at
@@ -1001,7 +1140,7 @@ export class PaneView {
         this.to = want.to;
       }
     }
-    this.paint(just);
+    this.paint(just, true);
   }
 
   /**
@@ -1025,38 +1164,79 @@ export class PaneView {
     this.body.scrollTop += this.body.scrollHeight - before;
   }
 
-  /** Take off every drawn line before `from`. */
+  /** Take off every drawn line before `from`, headings and comments included.
+   *
+   * The old loop returned at the first `.line-above` because a heading is not a
+   * `.line` — so a window whose top line carried one never trimmed at all, and
+   * a heading left behind at the far end was left behind for good. This walks
+   * the leading siblings, decides a heading by the line it heads, and removes
+   * the contiguous run in one range deletion.
+   */
   private dropAbove(from: number): void {
-    for (;;) {
-      const first = this.body.firstElementChild;
-      if (!(first instanceof HTMLElement)) return;
-      // A block of commentary hangs *under* its line, so one standing at the
-      // top of the page is one whose line has already gone (W43).
-      if (first.classList.contains("line-said")) {
-        first.remove();
-        continue;
+    const remove: HTMLElement[] = [];
+    let node = this.body.firstElementChild;
+    while (node instanceof HTMLElement) {
+      const next = node.nextElementSibling;
+      if (node.classList.contains("line-said")) {
+        // A block of commentary hangs *under* its line, so one standing at the
+        // top of the page is one whose line has already gone (W43).
+        remove.push(node);
+      } else if (node.classList.contains("line-above")) {
+        const line =
+          next instanceof HTMLElement && next.classList.contains("line") ? next : null;
+        const at = line ? this.byId.get(line.dataset.id ?? "") : undefined;
+        if (at === undefined || at >= from) break;
+        remove.push(node);
+      } else if (node.classList.contains("line")) {
+        const at = this.byId.get(node.dataset.id ?? "");
+        // A line this pane cannot place is left alone rather than thrown away:
+        // `from`/`to` are indices, and removing something whose index is unknown
+        // would put the two out of step with the page.
+        if (at === undefined || at >= from) break;
+        remove.push(node);
+      } else {
+        break;
       }
-      if (!first.classList.contains("line")) return;
-      const at = this.byId.get(first.dataset.id ?? "");
-      // A line this pane cannot place is left alone rather than thrown away:
-      // `from`/`to` are indices, and removing something whose index is unknown
-      // would put the two out of step with the page.
-      if (at === undefined || at >= from) return;
-      first.remove();
+      node = next;
     }
+    if (remove.length === 0) return;
+    const range = document.createRange();
+    range.setStartBefore(remove[0]!);
+    range.setEndAfter(remove[remove.length - 1]!);
+    range.deleteContents();
   }
 
-  /** Take off every drawn line at or after `to`. */
+  /** Take off every drawn line at or after `to`, headings and comments included. */
   private dropBelow(to: number): void {
-    for (;;) {
-      const last = this.body.lastElementChild;
-      if (!(last instanceof HTMLElement)) return;
-      const line = last.classList.contains("line-said") ? last.previousElementSibling : last;
-      if (!(line instanceof HTMLElement) || !line.classList.contains("line")) return;
-      const at = this.byId.get(line.dataset.id ?? "");
-      if (at === undefined || at < to) return;
-      last.remove();
+    const remove: HTMLElement[] = [];
+    let node = this.body.lastElementChild;
+    while (node instanceof HTMLElement) {
+      const prev = node.previousElementSibling;
+      if (node.classList.contains("line-said")) {
+        remove.push(node);
+      } else if (node.classList.contains("line-above")) {
+        // A heading with no line after it is a heading for a line that has
+        // already gone — it belongs to the same cut.
+        remove.push(node);
+      } else if (node.classList.contains("line")) {
+        const at = this.byId.get(node.dataset.id ?? "");
+        if (at === undefined || at < to) break;
+        remove.push(node);
+        if (prev instanceof HTMLElement && prev.classList.contains("line-above")) {
+          remove.push(prev);
+          node = prev.previousElementSibling;
+          continue;
+        }
+      } else {
+        break;
+      }
+      node = prev;
     }
+    if (remove.length === 0) return;
+    const range = document.createRange();
+    range.setStartBefore(remove[remove.length - 1]!);
+    range.setEndAfter(remove[0]!);
+    range.deleteContents();
   }
 
   private scrolled(): void {
@@ -1066,9 +1246,11 @@ export class PaneView {
     }
     if (this.quiet) return;
     const top = this.topLine();
-    if (top) {
+    const id = top?.dataset.id ?? "";
+    if (top && id !== this.topAt) {
+      this.topAt = id;
       this.where.textContent = addressOf(top);
-      this.onMove(this.id, top.dataset.id ?? "");
+      this.onMove(this.id, id);
     }
   }
 
@@ -1303,6 +1485,7 @@ export class PaneView {
     this.quiet = true;
     this.body.scrollTop += target.getBoundingClientRect().top - this.body.getBoundingClientRect().top - 8;
     this.where.textContent = addressOf(target);
+    this.topAt = target.dataset.id ?? "";
     if (mark) this.highlight(ids);
     // One frame is not enough on a long list; the scroll event lands after.
     window.setTimeout(() => {
@@ -1420,7 +1603,7 @@ export class PaneView {
     const heading = this.body.querySelector<HTMLElement>(
       `.line-above[data-head-for="${cssEscape(line.id)}"]`,
     );
-    drawn?.replaceWith(...lineElement(heading ? { ...line, above: "" } : line));
+    drawn?.replaceWith(...lineElement(heading ? { ...line, above: "" } : line, this.foldUi));
     // The line was redrawn from scratch, so anything painted on it went with
     // it. Where a highlight now lands is Rust's answer, not this one's — the
     // caller asks again after a correction.
@@ -1580,21 +1763,20 @@ export class PaneView {
     if (!held) return;
     const cut = (id: string, row: Element | null): void => {
       const ranges = held.byId.get(id);
+      if (!ranges) return;
       const words = row?.querySelector<HTMLElement>(".line-text");
-      if (!ranges || !words) return;
+      if (!words) return;
       cutWords(words, ranges, held.current?.id === id ? held.current.span : null);
     };
-    if (rows) {
-      // Proportional to the lines an edge added, not to the places held: a
-      // common word is in thousands of them and the edge adds three hundred.
-      for (const row of rows) {
-        const id = row.classList.contains("line") ? row.dataset.id : undefined;
-        if (id !== undefined) cut(id, row);
-      }
-      return;
-    }
-    for (const id of held.byId.keys()) {
-      cut(id, this.body.querySelector(`.line[data-id="${cssEscape(id)}"]`));
+    // Both paths walk the drawn rows and ask whether each one has a place.
+    // The old whole-page path walked **every held place** and queried the
+    // document for each — a common word held in thousands of places cost
+    // thousands of `querySelector`s to paint the four hundred lines on screen.
+    const drawn = rows ?? this.body.querySelectorAll<HTMLElement>(".line");
+    for (const row of drawn) {
+      if (!row.classList.contains("line")) continue;
+      const id = row.dataset.id;
+      if (id !== undefined) cut(id, row);
     }
   }
 
@@ -1637,7 +1819,12 @@ export class PaneView {
 // Exported for the print sheet, which draws the same lines with the same
 // function on purpose: a printer path with its own idea of a line would be a
 // second answer to what the sefer says, and the two would drift.
-export function lineElement(line: Line): HTMLElement[] {
+export interface FoldUi {
+  folded(key: string): boolean;
+  toggle(lineId: string, key: string): void;
+}
+
+export function lineElement(line: Line, fold?: FoldUi): HTMLElement[] {
   // A line of your own .ksav knows what it is — a footnote, a list item, a row
   // of a table, a block quote — and is drawn as that rather than as one more
   // paragraph. Nothing else in the corpus has these kinds, so nothing else
@@ -1688,8 +1875,25 @@ export function lineElement(line: Line): HTMLElement[] {
   }
   row.append(label, words);
   if (line.fixed?.length) row.append(fixMark(line));
+  if (kind === "heading" && !line.above && fold) {
+    row.append(foldButton(line.id, headingKey(line), fold));
+  }
   if (!line.above) return [row];
-  return [aboveElement(line.above, line.id), row];
+  return [aboveElement(line.above, line.id, fold, headingKey(line)), row];
+}
+
+/** The triangle that folds a heading, and what it is called in both states. */
+function foldButton(lineId: string, key: string, fold: FoldUi): HTMLElement {
+  const folded = fold.folded(key);
+  const name = say(folded ? "unfoldHeading" : "foldHeading");
+  const control = glyph(folded ? "▸" : "▾", name, (event) => {
+    event.stopPropagation();
+    fold.toggle(lineId, key);
+  });
+  control.classList.add("line-fold");
+  control.title = say(folded ? "unfoldHeadingWhy" : "foldHeadingWhy");
+  control.setAttribute("aria-expanded", String(!folded));
+  return control;
 }
 
 /**
@@ -1706,10 +1910,13 @@ export function lineElement(line: Line): HTMLElement[] {
  * change is about — `פרק ד משנה א` in a `3.4em` gutter, with the words starting
  * wherever it happened to end.
  */
-function aboveElement(said: string, id: string): HTMLElement {
+function aboveElement(said: string, id: string, fold?: FoldUi, key?: string): HTMLElement {
   const head = el("p", "line-above");
   head.dataset.headFor = id;
-  head.textContent = said;
+  if (fold && key) head.append(foldButton(id, key, fold));
+  const words = el("span", "line-above-text");
+  words.textContent = said;
+  head.append(words);
   return head;
 }
 

@@ -919,6 +919,24 @@ impl Workspace {
         }
     }
 
+    /// Every other pane in this pane's tab, in layout order.
+    ///
+    /// Used for a click that moves the related columns without changing the
+    /// reader's `follows` choice (#106). It is deliberately **not** `moved` or
+    /// `followers_of`: a pane that has its own scroll off is still beside this
+    /// one and should still show the corresponding line when it is clicked.
+    #[must_use]
+    pub fn others_in_tab(&self, pane: PaneId) -> Vec<PaneId> {
+        let Some(tab) = self.tab_holding(pane) else {
+            return Vec::new();
+        };
+        tab.layout
+            .panes()
+            .into_iter()
+            .filter(|id| *id != pane)
+            .collect()
+    }
+
     /// Set whether a pane follows another, or nothing.
     pub fn set_follows(&mut self, pane: PaneId, leader: Option<PaneId>) {
         // A pane cannot follow itself, and two panes cannot follow each other:
@@ -1008,6 +1026,10 @@ impl Workspace {
     #[must_use]
     pub fn pane(&self, id: PaneId) -> Option<&Pane> {
         self.tabs.iter().find_map(|t| t.pane(id))
+    }
+
+    fn tab_holding(&self, pane: PaneId) -> Option<&Tab> {
+        self.tabs.iter().find(|t| t.pane(pane).is_some())
     }
 
     fn tab_holding_mut(&mut self, pane: PaneId) -> Option<&mut Tab> {
@@ -1302,6 +1324,33 @@ mod tests {
         w.close(first);
         let second = w.open_tab("b", None);
         assert_ne!(first, second);
+    }
+
+    #[test]
+    fn pick_moves_every_pane_beside_it_without_making_any_of_them_a_follower() {
+        // #106: a click in the Gemara jumps the Rashi column to the
+        // corresponding line even when shared scrolling is off.
+        let mut w = Workspace::default();
+        let gemara = w.open_tab("bavli/berakhot", None);
+        let rashi = w
+            .split(gemara, Axis::Vertical, "rashi/berakhot", false)
+            .expect("splits");
+        let tosafot = w
+            .split(gemara, Axis::Vertical, "tosafot/berakhot", false)
+            .expect("splits");
+        assert_eq!(
+            w.others_in_tab(gemara),
+            vec![tosafot, rashi],
+            "both columns are beside the base without following it"
+        );
+        assert!(w.pane(rashi).and_then(|p| p.follows).is_none());
+        assert!(w.pane(tosafot).and_then(|p| p.follows).is_none());
+        let followers = w.moved(gemara, id(1));
+        assert!(
+            followers.is_empty(),
+            "scrolling a pane nobody follows moves no followers"
+        );
+        assert_eq!(w.others_in_tab(gemara), vec![tosafot, rashi]);
     }
 
     #[test]

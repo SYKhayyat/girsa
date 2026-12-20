@@ -876,3 +876,49 @@ mod tests {
         assert!(addresses_agree(&a("7"), &a("2a:3"), false));
     }
 }
+
+/// Which panes beside a leader have a corresponding place at `at`, and where.
+///
+/// The one algorithm behind both **scrolling** (`moved`, the panes that follow
+/// this one) and **clicking** (`pick`, every pane in the tab, #106). A move is
+/// a pure question about open panes and their join; the shell only decides
+/// which pane ids it is asking about. That keeps the two behaviours from
+/// drifting: a click cannot gain a different fallback or scan page count from
+/// a scroll.
+pub fn moves_beside(
+    open: &crate::held::Held<std::sync::Arc<Open>>,
+    scans: &std::collections::HashMap<String, girsa_scan::Scan>,
+    joined: &std::collections::HashMap<(String, String), Joined>,
+    leader_slug: &str,
+    at: &SegmentId,
+    wanted: &[(crate::workspace::PaneId, String)],
+) -> Vec<crate::view::Move> {
+    let mut moves: Vec<crate::view::Move> = Vec::new();
+    for (id, slug) in wanted {
+        let Some(follower) = open.peek(slug) else {
+            continue;
+        };
+        if let Some(scan) = scans.get(slug) {
+            let joined = Joined::over_scan(scan.clone(), leader_slug);
+            let beside = Beside::over(follower, &joined);
+            moves.push(crate::view::Move {
+                pane: *id,
+                place: beside.place(at),
+                relation: beside.relation(),
+                page: beside.page(at),
+            });
+            continue;
+        }
+        let Some(built) = joined.get(&(leader_slug.to_string(), slug.clone())) else {
+            continue;
+        };
+        let beside = Beside::over(follower, built);
+        moves.push(crate::view::Move {
+            pane: *id,
+            place: beside.place(at),
+            relation: beside.relation(),
+            page: None,
+        });
+    }
+    moves
+}

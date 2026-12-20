@@ -5,7 +5,6 @@
 //! anything — see the note at the top of `lib.rs` for why that rule is not
 //! negotiable.
 
-use girsa_app::beside::Beside;
 use girsa_app::view::Move;
 use girsa_app::workspace::PaneId;
 use girsa_corpus::segment::SegmentId;
@@ -77,59 +76,55 @@ pub(crate) fn moved(
         state.sefer(slug)?;
     }
 
-    let mut moves = Vec::new();
-    let mut alongside: Vec<(PaneId, String)> = Vec::new();
-    for (id, slug) in wanted {
-        let Some(follower) = state.open.peek(&slug) else {
-            continue;
-        };
-        // A scan follows the sefer beside it by turning to the page the daf is
-        // printed on — but only where the reader has said it is a scan **of**
-        // that sefer (W25). Which `Place` that is, and which `Relation`, are
-        // `Beside`'s to decide: this block used to work both out by hand and
-        // synthesise `Relation::Declared { follower_is_commentary: false }` out
-        // of nothing, with `Beside::between` reached only in the `else` below —
-        // so a scan open beside a Gemara, the case W9 was accepted on, never
-        // touched the tested path.
-        if let Ok(shelf) = state.shelf() {
-            if let Some(scan) = girsa_app::scan_of(&shelf, follower) {
-                let joined = girsa_app::Joined::over_scan(scan, &leader_slug);
-                let beside = Beside::over(follower, &joined);
-                moves.push(Move {
-                    pane: id,
-                    place: beside.place(&at),
-                    relation: beside.relation(),
-                    page: beside.page(&at),
-                });
-                continue;
-            }
-        }
-        alongside.push((id, slug));
-    }
+    let moves: Vec<girsa_app::view::Move> = state.moves_beside(&leader_slug, &root, &at, &wanted);
+    state.save_scroll();
+    Ok(moves)
+}
 
-    // The joins, worked out once per pair rather than once per scroll event.
-    // A second pass because filling the cache borrows `state` mutably while the
-    // loop above is holding two seforim out of it.
-    for (_, slug) in &alongside {
-        state.join(&leader_slug, slug, &root);
-    }
-    for (id, slug) in alongside {
-        // Two immutable borrows of two different fields, which is why the
-        // cache is filled above rather than here.
-        let (Some(joined), Some(follower)) = (
-            state.joined.get(&(leader_slug.clone(), slug.clone())),
-            state.open.peek(&slug),
-        ) else {
-            continue;
+/// The corresponding place in every pane beside `pane`, without changing which
+/// panes follow it (#106).
+#[tauri::command(async)]
+pub(crate) fn pick(
+    shared: tauri::State<'_, Shared>,
+    pane: PaneId,
+    at: String,
+) -> Result<Vec<Move>, String> {
+    let at: SegmentId = at.parse().map_err(|e| format!("{e}"))?;
+    let (leader_slug, root, wanted) = {
+        let mut state = shared.lock().map_err(|_| State::poisoned())?;
+        state.session.remember(at.clone());
+        let others = state.session.workspace.others_in_tab(pane);
+        if others.is_empty() {
+            state.save_scroll();
+            return Ok(Vec::new());
+        }
+        let leader_slug = at.work().to_string();
+        let root = {
+            let shelf = state.shelf()?;
+            shelf.root().to_path_buf()
         };
-        let beside = Beside::over(follower, joined);
-        moves.push(Move {
-            pane: id,
-            place: beside.place(&at),
-            relation: beside.relation(),
-            page: None,
-        });
+        let wanted: Vec<(PaneId, String)> = others
+            .iter()
+            .filter_map(|id| {
+                state
+                    .session
+                    .workspace
+                    .pane(*id)
+                    .map(|p| (*id, p.slug.clone()))
+            })
+            .collect();
+        (leader_slug, root, wanted)
+    };
+    hold(&shared, &leader_slug)?;
+    for (_, slug) in &wanted {
+        hold(&shared, slug)?;
     }
+    let mut state = shared.lock().map_err(|_| State::poisoned())?;
+    state.sefer(&leader_slug)?;
+    for (_, slug) in &wanted {
+        state.sefer(slug)?;
+    }
+    let moves: Vec<girsa_app::view::Move> = state.moves_beside(&leader_slug, &root, &at, &wanted);
     state.save_scroll();
     Ok(moves)
 }

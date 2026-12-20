@@ -1268,6 +1268,10 @@ body {
  * like a margin, because that is what it now is — it is no longer competing
  * with the text for the width of a line box. */
 .line-above {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35em;
   margin: calc(0.615em * var(--leading)) 0 calc(0.18em * var(--leading));
   font-family: var(--hebrew);
   font-size: calc(19px * var(--reading-size) / 100);
@@ -1276,6 +1280,41 @@ body {
   color: var(--mark);
   text-align: center;
   letter-spacing: 0.04em;
+}
+
+.line-above-text {
+  min-width: 0;
+}
+
+/* The fold triangle a heading may carry (#104), like an org-mode star. It is a
+ * real button — so it is reachable from the keyboard and has a name for a
+ * screen reader — and it is small enough not to compete with the heading. */
+.line-fold {
+  flex: 0 0 auto;
+  font-family: var(--plain);
+  font-size: 11px;
+  line-height: 1;
+  padding: 0.15em 0.25em;
+  color: var(--ink-quiet);
+  cursor: pointer;
+}
+
+.line-fold:hover,
+.line-fold:focus-visible {
+  color: var(--mark);
+  background: color-mix(in srgb, var(--mark) 10%, transparent);
+}
+
+.line.is-heading > .line-fold {
+  align-self: center;
+}
+
+/* A column following another (#105): the picker is a select with a name of its
+ * own, and the on-state says which column it is tied to. */
+.tool.tool-select {
+  min-width: 0;
+  max-width: 14rem;
+  padding-block: 2px;
 }
 
 /* Not above the first thing on the page: a heading with nothing over it does

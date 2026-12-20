@@ -481,6 +481,7 @@ pub fn run() {
             commands::settings::set_text_size,
             commands::settings::set_mefarshim_size,
             commands::following::moved,
+            commands::following::pick,
             shelf_tree,
             shelf_works,
             titles,

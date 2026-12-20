@@ -812,6 +812,36 @@ impl State {
             .ok_or_else(|| refuse(Code::NoSefer, "no words read"))
     }
 
+    /// Where every pane in `wanted` goes when `leader_slug` is at `at`.
+    ///
+    /// Keeps the cache borrows out of the command: the scan facts and joins
+    /// are gathered before handing the caches to the crate's
+    /// [`girsa_app::beside::moves_beside`].
+    pub(crate) fn moves_beside(
+        &mut self,
+        leader_slug: &str,
+        root: &std::path::Path,
+        at: &girsa_corpus::segment::SegmentId,
+        wanted: &[(girsa_app::workspace::PaneId, String)],
+    ) -> Vec<girsa_app::view::Move> {
+        let mut scans = std::collections::HashMap::new();
+        if let Ok(shelf) = self.shelf() {
+            for (_, slug) in wanted {
+                if let Some(sefer) = self.open.peek(slug) {
+                    if let Some(scan) = girsa_app::scan_of(&shelf, sefer) {
+                        scans.insert(slug.clone(), scan);
+                    }
+                }
+            }
+        }
+        for (_, slug) in wanted {
+            if !scans.contains_key(slug) {
+                self.join(leader_slug, slug, root);
+            }
+        }
+        girsa_app::beside::moves_beside(&self.open, &scans, &self.joined, leader_slug, at, wanted)
+    }
+
     /// Work out how two open seforim are joined, once.
     ///
     /// Both must already be in `open`; the caller reads them first because

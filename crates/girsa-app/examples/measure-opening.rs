@@ -103,28 +103,39 @@ fn main() {
         // What `open_sefer` actually sends: a window, not the sefer. The
         // whole-sefer numbers are kept beside it because they are what this
         // measurement was built to argue about — see `view::Text`.
+        //
+        // The window is built through `view::window_in`, the same call the
+        // shell's `open_sefer` and `sefer_lines` use, so this is the cost a
+        // pane is actually handed rather than a parallel loop beside it.
         let window = 600.min(sefer.segments.len());
         let began = Instant::now();
-        let only: Vec<Line> = sefer.segments[..window]
-            .iter()
-            .map(|s| {
-                Line::of(
-                    &sefer,
-                    s,
-                    Pointing::Full,
-                    girsa_app::shemos::Shemos::AsWritten,
-                    girsa_cite::CiteStyle::HebrewShort,
-                    None,
-                )
-            })
-            .collect();
+        let only: Vec<Line> = girsa_app::view::window_in(
+            &sefer,
+            0,
+            window,
+            Pointing::Full,
+            girsa_app::shemos::Shemos::AsWritten,
+            girsa_cite::CiteStyle::HebrewShort,
+            None,
+        );
         let sent = serde_json::to_string(&only).expect("a window serializes");
         let windowed = began.elapsed();
+
+        // The nikud scan `open_sefer` runs once per work. Measured beside the
+        // window because it is on the same open path and on a large unpointed
+        // work it walks every segment.
+        let began = Instant::now();
+        let has_nikud = sefer
+            .segments
+            .iter()
+            .any(|s| girsa_app::display::has_marks(&s.text));
+        let scanned = began.elapsed();
 
         println!(
             "{slug}: {} segments · read {} ms
     whole:  draw {} ms · serialize {} ms · {} KB
-    window: draw+serialize {} ms · {} KB  ← what a pane is handed",
+    window: draw+serialize {} ms · {} KB  ← what a pane is handed
+    nikud:  scan {} ms ({} )",
             lines.len(),
             read.as_millis(),
             drawn.as_millis(),
@@ -132,6 +143,8 @@ fn main() {
             json.len() / 1024,
             windowed.as_millis(),
             sent.len() / 1024,
+            scanned.as_millis(),
+            if has_nikud { "pointed" } else { "unpointed" },
         );
     }
 }

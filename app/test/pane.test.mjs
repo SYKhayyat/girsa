@@ -22,7 +22,7 @@
 // bounded one whatever the bound.
 
 import { check, ok } from "./harness.mjs";
-import { Navigation, added, byLine, cutRuns, framedAt, grown, nextPlace } from "../.tmp-test/pane.mjs";
+import { Navigation, added, byLine, cutRuns, foldedRows, framedAt, grown, headingKey, nextPlace } from "../.tmp-test/pane.mjs";
 
 /** Mishnah Berurah, which is the sefer the audit sat with. */
 const MISHNAH_BERURAH = 17_418;
@@ -30,6 +30,38 @@ const MISHNAH_BERURAH = 17_418;
 const span = (w) => w.to - w.from;
 
 export function run() {
+  // ------------------------------------------------ folding headings (#104)
+  const page = [
+    { id: "1", address: "א", kind: "heading" },
+    { id: "2", address: "ב" },
+    { id: "3", address: "ג" },
+    { id: "4", address: "ד", kind: "heading" },
+    { id: "5", address: "ה" },
+  ];
+  check("an unfolded heading leaves every line on the page", foldedRows(page, 0, 5, new Set()).map((r) => r.row), [true, true, true, true, true]);
+  check("a folded heading stays and its body goes", foldedRows(page, 0, 5, new Set(["line:1"])).map((r) => [r.index, r.row]), [[0, true], [3, true], [4, true]]);
+  const above = [
+    { id: "1", address: "1", above: "פרק ד" },
+    { id: "2", address: "2" },
+    { id: "3", address: "3", above: "פרק ה" },
+    { id: "4", address: "4" },
+  ];
+  const folded = foldedRows(above, 0, 4, new Set([headingKey(above[0])]));
+  check("folding an above heading keeps its heading and hides its body", folded.map((r) => [r.index, r.above, r.row]), [[0, true, false], [2, true, true], [3, false, true]]);
+  check("a seam alone knows whether the heading above is folded", foldedRows(above, 1, 4, new Set(["above:פרק ד"])).map((r) => r.index), [2, 3]);
+  const headingAbove = [
+    { id: "1", address: "1", above: "פרק ד", kind: "heading" },
+    { id: "2", address: "2" },
+  ];
+  check(
+    "a heading with text above stays an anchor even while folded",
+    foldedRows(headingAbove, 0, 2, new Set([headingKey(headingAbove[0])])).map((r) => [r.index, r.above, r.row]),
+    [[0, false, true]],
+  );
+  check("folding a heading keeps every following section until the next heading", foldedRows(above, 2, 4, new Set(["above:פרק ד"])).map((r) => [r.index, r.above, r.row]), [[2, true, true], [3, false, true]]);
+  check("a folded heading is remembered by its readable title across a seam", headingKey(above[0]), "above:פרק ד");
+
+
   // ------------------------------------------------ it stops (the finding)
   //
   // Two hundred and forty edges, which is what the sitting did.

@@ -320,14 +320,67 @@ pub struct Refusal {
 /// are in, and a heading at the top of the visible text is not a repeat of one
 /// they cannot see. `pane.ts` drops it at a seam, where they can.
 pub fn only_when_it_changes(lines: &mut [Line]) {
-    let mut said: Option<String> = None;
-    for line in lines.iter_mut() {
-        if said.as_deref() == Some(line.above.as_str()) {
-            line.above.clear();
-        } else if !line.above.is_empty() {
-            said = Some(line.above.clone());
+    // Keep the index of the last line that said something, rather than a
+    // clone of its string. A stretch of six hundred lines repeats the same
+    // `פרק ד'` on nearly every line, and cloning it on every first occurrence
+    // was one allocation per chapter boundary per window; comparing against
+    // the row already holding the answer is free.
+    let mut said: Option<usize> = None;
+    for i in 0..lines.len() {
+        if lines[i].above.is_empty() {
+            continue;
+        }
+        let same = said.is_some_and(|at| lines[at].above == lines[i].above);
+        if same {
+            lines[i].above.clear();
+        } else {
+            said = Some(i);
         }
     }
+}
+
+/// A stretch of lines, built with one prepared addresser for the whole slice.
+///
+/// The one door the shell's reading commands use for a window — `open_sefer`,
+/// `sefer_lines`, `mefarshim_at`, a printed sheet. It keeps the per-line builder
+/// and the address preparation in one place so a command cannot forget one of
+/// the two and become a second answer to what a line says.
+#[must_use]
+pub fn lines_in(
+    sefer: &crate::Open,
+    from: usize,
+    to: usize,
+    pointing: crate::session::Pointing,
+    shemos: crate::shemos::Shemos,
+    style: girsa_cite::CiteStyle,
+    lexicon: Option<&girsa_ref::Lexicon>,
+) -> Vec<Line> {
+    let from = from.min(sefer.segments.len());
+    let to = to.min(sefer.segments.len());
+    let addresser = crate::sending::Addresser::new(&sefer.work, Some(sefer.sections()));
+    sefer.segments[from..to]
+        .iter()
+        .map(|s| Line::of_with(sefer, s, pointing, shemos, style, lexicon, &addresser))
+        .collect()
+}
+
+/// The same, with repeated containing addresses emptied for the page.
+///
+/// The window the reading pane receives: [`lines_in`] followed by
+/// [`only_when_it_changes`], which is the pair every reading command wants.
+#[must_use]
+pub fn window_in(
+    sefer: &crate::Open,
+    from: usize,
+    to: usize,
+    pointing: crate::session::Pointing,
+    shemos: crate::shemos::Shemos,
+    style: girsa_cite::CiteStyle,
+    lexicon: Option<&girsa_ref::Lexicon>,
+) -> Vec<Line> {
+    let mut lines = lines_in(sefer, from, to, pointing, shemos, style, lexicon);
+    only_when_it_changes(&mut lines);
+    lines
 }
 
 /// One line of a sefer, ready to be put on the page.
@@ -1982,6 +2035,29 @@ impl Line {
         style: girsa_cite::CiteStyle,
         lexicon: Option<&girsa_ref::Lexicon>,
     ) -> Self {
+        let addresser = crate::sending::Addresser::new(&sefer.work, Some(sefer.sections()));
+        Self::of_with(sefer, segment, pointing, shemos, style, lexicon, &addresser)
+    }
+
+    /// The same, with the sefer's address facts prepared once for a whole window.
+    ///
+    /// [`Line::of`] builds an [`Addresser`](crate::sending::Addresser) per line,
+    /// which is right for a single row (a correction redraw, a print sheet's
+    /// helper) and needlessly repeats for the six hundred lines of a window.
+    /// The shell's reading commands call this with one addresser for the whole
+    /// slice — see `Addresser`'s own note for what stops being rebuilt per
+    /// line. The line is otherwise built by the same body, so there is one
+    /// answer to what a line says.
+    #[must_use]
+    pub fn of_with(
+        sefer: &crate::Open,
+        segment: &girsa_corpus::import::Segment,
+        pointing: crate::session::Pointing,
+        shemos: crate::shemos::Shemos,
+        style: girsa_cite::CiteStyle,
+        lexicon: Option<&girsa_ref::Lexicon>,
+        addresser: &crate::sending::Addresser<'_>,
+    ) -> Self {
         let corrected = sefer.correction(&segment.id);
         // The text the pane is about to draw, and the one linkify is run over.
         // Not `segment.text`: taking the nikud out shortens the string, and a
@@ -2004,12 +2080,7 @@ impl Line {
         // The margin says what a citation would say — and only the part of it
         // that is about *this* line. See `printed_address_split_in`: a Mishnah
         // printed its perek on all six of its mishnayos, in a 3.4em column.
-        let (above, leaf) = crate::sending::printed_address_split_in(
-            &sefer.work,
-            Some(sefer.sections()),
-            &segment.id,
-            style,
-        );
+        let (above, leaf) = addresser.split(&segment.id, style);
         Self {
             id: segment.id.to_string(),
             // **The margin says what a citation would say.** It used to be

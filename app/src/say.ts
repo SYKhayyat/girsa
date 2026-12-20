@@ -382,6 +382,22 @@ const WORDS = {
     "this column scrolls on its own. Click to link it to the one beside it",
   ] as Both,
   following: ["גלילה עם", "scrolling with"] as Both,
+  scrollFollow: ["גלילה עם מי", "Follow which column"] as Both,
+  scrollFollowWhy: [
+    "בחר אם הטור הזה גולל לבדו או לאחר מטור אחר. אפשר לבחור כל אחד מן הטורים שלצדו",
+    "choose whether this column scrolls on its own or follows another. Any of the columns beside it can be chosen",
+  ] as Both,
+  followPane: ["גלילה עם {title}", "follow {title}"] as Both,
+  foldHeading: ["קפל כותרת", "Collapse heading"] as Both,
+  unfoldHeading: ["פתח כותרת", "Expand heading"] as Both,
+  foldHeadingWhy: [
+    "הסתר את השורות שמתחת לכותרת הזאת",
+    "hide the lines under this heading",
+  ] as Both,
+  unfoldHeadingWhy: [
+    "הצג את השורות שמתחת לכותרת הזאת",
+    "show the lines under this heading",
+  ] as Both,
   // The mefarshim beside a sefer, and the shelf they are kept for (#44).
   gedolah: ["המפרשים שלצד הספר", "The mefarshim beside this sefer"] as Both,
   gedolahNotKept: ["לצד הספר, ולא נשמר למדף:", "beside it, kept for no shelf:"] as Both,

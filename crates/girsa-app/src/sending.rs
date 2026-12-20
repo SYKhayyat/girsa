@@ -206,51 +206,126 @@ pub fn printed_address_in(
     id: &SegmentId,
     style: CiteStyle,
 ) -> String {
-    let path = id.path();
-    let named = sections.map_or(0, |s| s.named(path));
-    // The address below the named sections. For a flat work this is the whole
-    // of it and nothing changes.
-    let below = path[named..].join(":");
-    // A place that is **only** named sections — the row for אורח חיים in a
-    // table of contents, which is a chelek and not an address inside one. There
-    // is nothing for the formatter to count, and falling through to it returns
-    // the id's own spelling, which is the slug this whole function exists to
-    // stop printing.
-    if named > 0 && below.is_empty() {
-        return said_sections(path, named, sections);
+    Addresser::new(work, sections).whole(id, style)
+}
+
+/// The sefer facts a page of addresses all share, prepared once.
+///
+/// Building a margin for a window of six hundred lines used to rebuild the
+/// same things six hundred times over: split the slug, clone the work's
+/// section words, construct a [`Sefer`], and do it **again** for the parent
+/// address of every line's split (`printed_address_split_in` formats the whole
+/// and the prefix separately so the two cannot disagree). Almost all of that
+/// answer is a fact about the sefer, not about the line — so this holds the
+/// prepared half and is handed to every line in the window. The public
+/// functions above still build one of these for a single caller; the shell's
+/// window commands build one and pass it to [`crate::view::Line::of_with`].
+///
+/// Nothing here decides a different answer from the public formatter: both
+/// doors lead to [`Self::whole`] and [`Self::split`], which are the only
+/// implementations of the string.
+pub struct Addresser<'a> {
+    slug: Vec<String>,
+    /// The work's own section words, where it has them. A sefer whose schema
+    /// branches has no one list until the path is known; that case still asks
+    /// the sections object per line, as it must.
+    fixed: Option<Sefer>,
+    sections: Option<&'a girsa_corpus::sections::Sections>,
+}
+
+impl<'a> Addresser<'a> {
+    #[must_use]
+    pub fn new(work: &Work, sections: Option<&'a girsa_corpus::sections::Sections>) -> Self {
+        Self {
+            slug: work.slug.split('/').map(str::to_string).collect(),
+            fixed: (!work.he_sections.is_empty())
+                .then(|| Sefer::new("", "").with_sections(work.he_sections.iter().cloned())),
+            sections,
+        }
     }
-    let Some(address) = girsa_ref::Address::parse(&below) else {
-        // An id whose address will not parse. Its own spelling is the only
-        // thing anybody knows about where it is, and a blank margin is worse
-        // than a machine-shaped one.
-        return id.address();
-    };
-    // The schema's words where the catalogue has none, which is every work whose
-    // schema branches.
-    let words: Vec<String> = if work.he_sections.is_empty() {
-        sections
-            .map(|s| s.levels(path).to_vec())
-            .unwrap_or_default()
-    } else {
-        work.he_sections.clone()
-    };
-    let bare = Sefer::new("", "").with_sections(words);
-    let slug: Vec<String> = work.slug.split('/').map(str::to_string).collect();
-    let said = cite(&bare, &girsa_ref::Ref::point(slug, address), style);
-    let said = said.trim();
-    let said = if said.is_empty() {
-        below
-    } else {
-        said.to_string()
-    };
-    if named == 0 {
-        return if said.is_empty() { id.address() } else { said };
+
+    fn printed(&self, id: &SegmentId, path: &[String], style: CiteStyle) -> String {
+        let named = self.sections.map_or(0, |s| s.named(path));
+        // The address below the named sections. For a flat work this is the
+        // whole of it and nothing changes.
+        let below = path[named..].join(":");
+        // A place that is **only** named sections — the row for אורח חיים in a
+        // table of contents, which is a chelek and not an address inside one.
+        // There is nothing for the formatter to count, and falling through to
+        // it returns the id's own spelling, which is the slug this whole
+        // function exists to stop printing.
+        if named > 0 && below.is_empty() {
+            return said_sections(path, named, self.sections);
+        }
+        let Some(address) = girsa_ref::Address::parse(&below) else {
+            // An id whose address will not parse. Its own spelling is the only
+            // thing anybody knows about where it is, and a blank margin is
+            // worse than a machine-shaped one.
+            return id.address();
+        };
+        // The schema's words where the catalogue has none, which is every work
+        // whose schema branches. `fixed` is already constructed for the common
+        // case; the branching case asks the sections object for this path.
+        let dynamic: Sefer;
+        let bare: &Sefer = if let Some(fixed) = &self.fixed {
+            fixed
+        } else {
+            let words: Vec<String> = self
+                .sections
+                .map(|s| s.levels(path).to_vec())
+                .unwrap_or_default();
+            dynamic = Sefer::new("", "").with_sections(words);
+            &dynamic
+        };
+        let said = cite(
+            bare,
+            &girsa_ref::Ref::point(self.slug.clone(), address),
+            style,
+        );
+        let said = said.trim();
+        let said = if said.is_empty() {
+            below
+        } else {
+            said.to_string()
+        };
+        if named == 0 {
+            return if said.is_empty() { id.address() } else { said };
+        }
+        let head = said_sections(path, named, self.sections);
+        if said.is_empty() {
+            head
+        } else {
+            format!("{head} {said}")
+        }
     }
-    let head = said_sections(path, named, sections);
-    if said.is_empty() {
-        head
-    } else {
-        format!("{head} {said}")
+
+    /// The whole address, as a citation prints it.
+    #[must_use]
+    pub fn whole(&self, id: &SegmentId, style: CiteStyle) -> String {
+        self.printed(id, id.path(), style)
+    }
+
+    /// The containing address and the leaf, as [`printed_address_split_in`] does.
+    #[must_use]
+    pub fn split(&self, id: &SegmentId, style: CiteStyle) -> (String, String) {
+        let whole = self.whole(id, style);
+        let path = id.path();
+        if path.len() < 2 {
+            return (String::new(), whole);
+        }
+        let above = SegmentId::new(
+            id.work(),
+            path[..path.len() - 1].to_vec(),
+            id.ordinal().clone(),
+        );
+        let head = self.printed(&above, above.path(), style);
+        if head.is_empty() {
+            return (String::new(), whole);
+        }
+        match whole.strip_prefix(&head) {
+            Some(leaf) if !leaf.trim().is_empty() => (head, leaf.trim().to_string()),
+            _ => (String::new(), whole),
+        }
     }
 }
 
@@ -294,24 +369,7 @@ pub fn printed_address_split_in(
     id: &SegmentId,
     style: CiteStyle,
 ) -> (String, String) {
-    let whole = printed_address_in(work, sections, id, style);
-    let path = id.path();
-    if path.len() < 2 {
-        return (String::new(), whole);
-    }
-    let above = SegmentId::new(
-        id.work(),
-        path[..path.len() - 1].to_vec(),
-        id.ordinal().clone(),
-    );
-    let head = printed_address_in(work, sections, &above, style);
-    if head.is_empty() {
-        return (String::new(), whole);
-    }
-    match whole.strip_prefix(&head) {
-        Some(leaf) if !leaf.trim().is_empty() => (head, leaf.trim().to_string()),
-        _ => (String::new(), whole),
-    }
+    Addresser::new(work, sections).split(id, style)
 }
 
 /// The named sections at the front of a path, said the way the sefer says them.
@@ -1287,5 +1345,60 @@ mod tests {
             }
         });
         girsa_corpus::sections::Sections::of(&json.to_string()).expect("it reads")
+    }
+
+    #[test]
+    fn the_prepared_addresser_answers_exactly_like_the_per_call_formatter() {
+        let work = Work {
+            slug: "tur/orach_chayim".into(),
+            he_title: "טור".into(),
+            en_title: "Tur".into(),
+            categories: Vec::new(),
+            order: Vec::new(),
+            source: girsa_corpus::work::Source::Sefaria,
+            origin: std::path::PathBuf::new(),
+            schema: None,
+            author: None,
+            era: None,
+            comp_date: None,
+            version: None,
+            he_sections: Vec::new(),
+            commentary_on: Vec::new(),
+        };
+        let sections = tur_sections();
+        let ids: [SegmentId; 3] = [
+            "girsa:tur/orach_chayim:orach_chayim:1:1#1"
+                .parse()
+                .expect("id"),
+            "girsa:tur/orach_chayim:orach_chayim:intro:3#2"
+                .parse()
+                .expect("id"),
+            "girsa:tur/orach_chayim:orach_chayim:1#3"
+                .parse()
+                .expect("id"),
+        ];
+        let addresser = Addresser::new(&work, Some(&sections));
+        for id in &ids {
+            for style in [
+                CiteStyle::HebrewFull,
+                CiteStyle::HebrewShort,
+                CiteStyle::English,
+            ] {
+                assert_eq!(
+                    addresser.whole(id, style),
+                    printed_address_in(&work, Some(&sections), id, style),
+                    "whole {} {:?}",
+                    id,
+                    style
+                );
+                assert_eq!(
+                    addresser.split(id, style),
+                    printed_address_split_in(&work, Some(&sections), id, style),
+                    "split {} {:?}",
+                    id,
+                    style
+                );
+            }
+        }
     }
 }

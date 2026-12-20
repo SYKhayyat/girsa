@@ -1815,6 +1815,9 @@ export const api = {
    * argument: `A+` and Ctrl+= mean the sefer. */
   setMefarshimSize: (percent: number) => call<void>("set_mefarshim_size", { percent }),
   moved: (pane: PaneId, at: string) => call<Move[]>("moved", { pane, at }),
+  /** Jump every related pane in the tab to the corresponding line, without
+   * changing which panes follow this one (#106). */
+  pick: (pane: PaneId, at: string) => call<Move[]>("pick", { pane, at }),
 
   // --- the shelf (W10) ----------------------------------------------------
   //
@@ -2708,6 +2711,12 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     case "pin_mefaresh":
       throw new Error(say("browserLayer"));
     case "moved": {
+      const places = await json<Record<string, Move[]>>("/dev/moves.json").catch(
+        () => ({}) as Record<string, Move[]>,
+      );
+      return (places[String(args?.at)] ?? []) as T;
+    }
+    case "pick": {
       const places = await json<Record<string, Move[]>>("/dev/moves.json").catch(
         () => ({}) as Record<string, Move[]>,
       );
