@@ -42,6 +42,31 @@ pub(crate) fn luach(
     Ok(luach)
 }
 
+/// Convert a date between the civil and Hebrew calendars (H3).
+///
+/// `mode` is `"civil"` or `"hebrew"`; anything else is refused by name. An
+/// impossible date — 30 February, Adar II in a common year — is refused rather
+/// than nudged to the nearest day that exists.
+#[tauri::command(async)]
+pub(crate) fn convert_date(
+    mode: String,
+    year: i32,
+    month: u32,
+    day: u32,
+) -> Result<girsa_app::dates::DateAnswer, String> {
+    let answer = match mode.as_str() {
+        "civil" => girsa_app::dates::from_civil(girsa_app::luach::Civil { year, month, day }),
+        "hebrew" => girsa_app::dates::from_hebrew(girsa_app::luach::Hebrew { year, month, day }),
+        other => {
+            return Err(girsa_app::trouble::refuse(
+                girsa_app::trouble::Code::NoSuch,
+                format!("no such date kind: {other}"),
+            ))
+        }
+    };
+    answer.map_err(|e| girsa_app::trouble::refuse(girsa_app::trouble::Code::NoSuch, e))
+}
+
 /// How the shemos are written (`girsa_app::shemos`).
 ///
 /// > *"i would like if you could add a feature that every יהוה or אל or אלהים

@@ -182,7 +182,7 @@
       "tests": [
         "app/src-tauri/src/adapter_tests.rs"
       ],
-      "note": "adapter_tests.rs drives 92 commands against the fixture shelf; held by shell clippy, shell fmt, the window suite's wire tests, and the girsa-app checks that read the shell's source"
+      "note": "adapter_tests.rs drives 94 commands against the fixture shelf; held by shell clippy, shell fmt, the window suite's wire tests, and the girsa-app checks that read the shell's source"
     },
     {
       "name": "app/src (the window)",
@@ -1511,7 +1511,7 @@
     {
       "surface": "app/src-tauri",
       "what": "every line of the shell's commands",
-      "status": "92 of the 155 commands are driven by adapter_tests.rs against the fixture shelf; the rest are covered by clippy, fmt, the wire tests and the girsa-app gates"
+      "status": "94 of the 157 commands are driven by adapter_tests.rs against the fixture shelf; the rest are covered by clippy, fmt, the wire tests and the girsa-app gates"
     },
     {
       "surface": "the runtime half of the offline promise",
@@ -1520,8 +1520,8 @@
     },
     {
       "surface": "the Tauri command surface's behaviour",
-      "what": "what each of the 155 commands does when it is called",
-      "status": "2 of the 155 are named in no test at all: lane_embed and check_for_update (#82). The three lists are agreed on every run, and the debt register in tools/commands-manifest.json cannot grow and cannot rot (node tools/commands.mjs); the other 92 are driven by adapter_tests.rs"
+      "what": "what each of the 157 commands does when it is called",
+      "status": "2 of the 157 are named in no test at all: lane_embed and check_for_update (#82). The three lists are agreed on every run, and the debt register in tools/commands-manifest.json cannot grow and cannot rot (node tools/commands.mjs); the other 94 are driven by adapter_tests.rs"
     }
   ],
   "platform_gated": [

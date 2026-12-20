@@ -21,7 +21,7 @@
 // click through to, is the bug back, whatever the number says.
 
 import { check, ok, notOk } from "./harness.mjs";
-import { countedOn, dropping, landing, mapped } from "../.tmp-test/shelf.mjs";
+import { countedOn, dropping, duplicateWarning, landing, mapped } from "../.tmp-test/shelf.mjs";
 
 /** A shelf, with only the fields this decision reads. */
 function branch(key, here, count, children = []) {
@@ -34,6 +34,8 @@ function loose(parent, count) {
 }
 
 export function run() {
+  const dup = duplicateWarning("gemara.txt", "ברכות");
+  check("a duplicate warning names the file and the existing sefer", dup.includes("gemara.txt") && dup.includes("ברכות"), true);
   // --- a leaf: one number, one meaning -------------------------------------
   const leaf = countedOn(branch("torah/genesis", 5, 5));
   check("a shelf with nothing under it counts what stands on it", leaf.said, "5");

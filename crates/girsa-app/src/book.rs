@@ -199,6 +199,7 @@ pub fn book_about(shelf: &Shelf, sefer: &Open, reading: Option<ReadingRow>) -> B
         note: shelf.book_note(slug).to_string(),
         font: None,
         fonts: Vec::new(),
+        look: None,
         credits: Credit::lines(work)
             .into_iter()
             .map(|credit| CreditRow {

@@ -49,7 +49,7 @@ import { PaneView } from "./pane.ts";
 import { ScanView } from "./scanview.ts";
 import { Picker } from "./picker.ts";
 import { SearchView } from "./search.ts";
-import { landing, ShelfView, type Where } from "./shelf.ts";
+import { duplicateWarning, landing, ShelfView, type Where } from "./shelf.ts";
 import { LanePanel } from "./laneview.ts";
 import { SettingsView, applyLook } from "./settingsview.ts";
 import { applyRuler } from "./ruler.ts";
@@ -407,6 +407,86 @@ async function runPrint(
   }
 }
 
+let datePanel: HTMLElement | null = null;
+
+function closeDatePanel(): void {
+  datePanel?.remove();
+  datePanel = null;
+}
+
+/** H3: convert one date between the civil and Hebrew calendars. */
+function openDatePanel(): void {
+  closeDatePanel();
+  const panel = document.createElement("div");
+  panel.className = "print-panel";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", say("dateConvert"));
+  panel.append(about(say("dateConvertWhy")));
+  const mode = choice(say("dateModeLabel"), "date-mode");
+  for (const [value, label] of [
+    ["civil", say("dateModeCivil")],
+    ["hebrew", say("dateModeHebrew")],
+  ] as const) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    mode.append(option);
+  }
+  const now = new Date();
+  const year = field(say("dateYear"), {
+    className: "date-year",
+    inputMode: "numeric",
+    value: String(now.getFullYear()),
+  });
+  const month = field(say("dateMonth"), {
+    className: "date-month",
+    inputMode: "numeric",
+    value: String(now.getMonth() + 1),
+  });
+  const day = field(say("dateDay"), {
+    className: "date-day",
+    inputMode: "numeric",
+    value: String(now.getDate()),
+  });
+  const out = document.createElement("p");
+  out.className = "date-out";
+  out.setAttribute("role", "status");
+  const run = (): void => {
+    tap((async () => {
+      try {
+        const y = Number.parseInt(year.value, 10);
+        const m = Number.parseInt(month.value, 10);
+        const d = Number.parseInt(day.value, 10);
+        if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) {
+          out.textContent = say("dateInvalid");
+          return;
+        }
+        const answer = await api.convertDate(mode.value as "civil" | "hebrew", y, m, d);
+        out.textContent = `${say("dateCivil")}: ${answer.civil.year}/${answer.civil.month}/${answer.civil.day} · ${say("dateHebrew")}: ${answer.hebrew_said} · ${answer.weekday}`;
+      } catch (e) {
+        out.textContent = trouble(e, "date").said;
+      }
+    })());
+  };
+  const row = document.createElement("div");
+  row.className = "print-panel-row";
+  row.append(mode, year, month, day);
+  const actions = document.createElement("div");
+  actions.className = "print-panel-actions";
+  actions.append(
+    button(say("dateGo"), say("dateGoWhy"), run),
+    shut(() => closeDatePanel()),
+  );
+  panel.append(row, out, actions);
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") run();
+    if (event.key === "Escape") closeDatePanel();
+  });
+  document.body.append(panel);
+  datePanel = panel;
+  year.focus();
+}
+
 /**
  * Today's luach, asked with **this machine's own date**.
  *
@@ -622,10 +702,14 @@ async function whenDropped(paths: string[]): Promise<void> {
     // Both halves, always. A drop that half-worked and said nothing leaves a
     // reader believing a sefer is on the shelf when it is not.
     const refused = dropped.refused.map((r) => r.why).join(" · ");
+    const duplicates = dropped.duplicates
+      .map((d) => duplicateWarning(d.file, sefer(d.existing)))
+      .join(" · ");
+    const warning = duplicates ? ` — ${duplicates}` : "";
     if (dropped.added.length > 0 && dropped.refused.length === 0) {
-      shelf.say(`${say("addedSeforim")}: ${added}`, false);
+      shelf.say(`${say("addedSeforim")}: ${added}${warning}`, false);
     } else if (dropped.added.length > 0) {
-      shelf.say(`${say("addedSeforim")}: ${added} — ${say("refusedSeforim")}: ${refused}`, true);
+      shelf.say(`${say("addedSeforim")}: ${added} — ${say("refusedSeforim")}: ${refused}${warning}`, true);
     } else {
       shelf.say(refused || say("nothingAdded"), true);
     }
@@ -819,9 +903,17 @@ async function draw(): Promise<void> {
   for (const pane of open.panes) {
     const slot = slots.get(pane.id);
     if (!slot) continue;
-    const chosen = state?.book_fonts[pane.slug];
+    const chosen = state?.book_fonts?.[pane.slug];
     if (chosen) slot.style.setProperty("--hebrew-chosen", chosen);
     else slot.style.removeProperty("--hebrew-chosen");
+    const look = state?.book_looks?.[pane.slug];
+    if (look?.paper) slot.dataset.paper = look.paper;
+    else delete slot.dataset.paper;
+    if (look?.column_ch && look.column_ch > 0) {
+      slot.style.setProperty("--measure", `${look.column_ch}ch`);
+    } else {
+      slot.style.removeProperty("--measure");
+    }
     const held = views.get(pane.id) ?? scans.get(pane.id);
     if (held) {
       slot.replaceChildren(held.element);
@@ -1957,6 +2049,8 @@ function toolBar(): HTMLElement {
   // settings rather than gestures, and a toolbar that carried one of the two
   // taught a reader that the other did not exist.
   const setup = button(say("settings"), say("settingsWhy"), () => void settingsview.toggle());
+  const dates = button(say("dateConvert"), say("dateConvertWhy"), () => openDatePanel());
+  dates.classList.add("tools-advanced");
   daf.classList.add("tools-advanced");
   theme.classList.add("tools-advanced");
   ruler.classList.add("tools-advanced");
@@ -1981,7 +2075,7 @@ function toolBar(): HTMLElement {
     back.dataset.back = returnTo.slug;
     bar.append(back);
   }
-  bar.append(daf, theme, ruler, nikud, showing, smaller, bigger, setup, moreTools, where);
+  bar.append(daf, theme, ruler, nikud, showing, smaller, bigger, setup, dates, moreTools, where);
 
   // Presence (spec.md §10.6): the affordance is never offered when it would
   // fail. Live, it is a button; not live, it is a word saying which of the two

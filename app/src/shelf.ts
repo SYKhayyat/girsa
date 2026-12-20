@@ -52,6 +52,11 @@ export function landing(where: Where, focused: number | null): { beside: number 
   return "tab";
 }
 
+/** A warning line for a dropped file that looks like an existing sefer (G10/A8). */
+export function duplicateWarning(file: string, title: string): string {
+  return `${file} — ${say("possibleDuplicate")} ${title}`;
+}
+
 /** What is being dragged: a sefer by slug, or a shelf by key. */
 export interface Held {
   what: "work" | "shelf";

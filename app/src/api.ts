@@ -73,6 +73,14 @@ export interface Branch {
 export interface Dropped {
   added: Card[];
   refused: Refusal[];
+  /** Added files that look like a sefer already on the shelf (G10/A8). */
+  duplicates: Duplicate[];
+}
+
+/** One added file that looks like an existing sefer. A warning, never a refusal. */
+export interface Duplicate {
+  file: string;
+  existing: Card;
 }
 
 /** A file the window would not take, and why. */
@@ -870,6 +878,22 @@ export type Pointing = "full" | "nikud" | "plain";
  */
 export type Shemos = "as-written" | "changed";
 
+/** A sefer's own look override (K2) — `girsa_app::book_looks::BookLook`.
+ * Absent fields fall back to the window's global look. */
+export interface BookLook {
+  paper: "light" | "sepia" | "night" | null;
+  column_ch: number | null;
+}
+
+/** One date on both calendars (H3) — `girsa_app::dates::DateAnswer`. */
+export interface DateAnswer {
+  civil: { year: number; month: number; day: number };
+  hebrew: { year: number; month: number; day: number };
+  hebrew_said: string;
+  civil_said: string;
+  weekday: string;
+}
+
 /** What an update check found — `girsa_app::newer::Newer`. */
 export interface Newer {
   /** What is running. */
@@ -1135,6 +1159,8 @@ export interface AppState {
   };
   /** Per-sefer Hebrew fonts (C3), slug → family. */
   book_fonts: Record<string, string>;
+  /** Per-sefer look overrides (K2), slug → paper/width; absent falls back. */
+  book_looks: Record<string, BookLook>;
   /**
    * The narrowest and widest a pane may be, in tenths of a per cent.
    *
@@ -1267,6 +1293,8 @@ export interface BookView {
   font: string | null;
   /** The families offered for a per-sefer choice. */
   fonts: string[];
+  /** The per-sefer paper/width override (K2), if any. */
+  look: BookLook | null;
   credits: CreditRow[];
 }
 
@@ -1694,6 +1722,9 @@ export const api = {
    * argues why it is a setting rather than a computed nightfall. */
   luach: (year: number, month: number, day: number, hour: number) =>
     call<Luach>("luach", { year, month, day, hour }),
+  /** Convert between the civil and Hebrew calendars (H3). */
+  convertDate: (mode: "civil" | "hebrew", year: number, month: number, day: number) =>
+    call<DateAnswer>("convert_date", { mode, year, month, day }),
   /** The hour the daf turns over, 0–23. */
   setDayTurnsAt: (hour: number) => call<void>("set_day_turns_at", { hour }),
   /** Find a phrase inside one sefer — Ctrl+F. The whole sefer, not the lines
@@ -1779,6 +1810,9 @@ export const api = {
   /** Choose a Hebrew font for one sefer, or clear it with null (C3). */
   setBookFont: (slug: string, font: string | null) =>
     call<BookView>("set_book_font", { slug, font }),
+  /** Keep or clear one sefer's paper and width override (K2). */
+  setBookLook: (slug: string, paper: string | null, columnCh: number | null) =>
+    call<BookView>("set_book_look", { slug, paper, columnCh }),
   /** The declared start page for a sefer, or null when it opens at the last
    * position (C12). */
   startPage: (slug: string) => call<string | null>("start_page", { slug }),
@@ -2452,6 +2486,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       keys: {},
       look: { theme: "system", paper: "theme", hebrew_font: "", latin_font: "", line_height: 195, column_ch: 0, ruler: false },
       book_fonts: {},
+      book_looks: {},
       works: 0,
       cite: "hebrew_full",
       pairing: say("browserWriting"),
@@ -2623,12 +2658,15 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         note: "",
         font: fixtureState.book_fonts[card.slug] ?? null,
         fonts: [],
+        look: fixtureState.book_looks?.[card.slug] ?? null,
         credits: [{ of: "source", value: card.source }],
       } as T;
     }
     case "book_note":
       throw new Error(say("browserLayer"));
     case "set_book_font":
+      throw new Error(say("browserLayer"));
+    case "set_book_look":
       throw new Error(say("browserLayer"));
     case "start_page":
       return null as T;
@@ -2911,6 +2949,8 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     // at to decide whether the feature works.
     case "luach":
       throw new Error("the luach is the shell's");
+    case "convert_date":
+      throw new Error("the date converter is the shell's");
     // Same: the fold that makes `שהחיינו` match `שֶׁהֶחֱיָנוּ` is in Rust, and a
     // second one written here would be a second answer to *what matches*.
     case "sefer_find":

@@ -26,12 +26,14 @@ pub mod arrangement;
 pub mod beside;
 pub mod book;
 pub mod book_fonts;
+pub mod book_looks;
 // spec.md §8's walk, as rows. It had a library and a terminal tool and nothing
 // that drew it, so the whole tier was a feature you had to leave the window to
 // see.
 pub mod chaining;
 pub mod citing;
 pub mod contents;
+pub mod dates;
 pub mod display;
 pub mod enough;
 pub mod fixing;

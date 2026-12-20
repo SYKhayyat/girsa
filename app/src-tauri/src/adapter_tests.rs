@@ -1605,3 +1605,99 @@ fn a_report_is_saved_with_its_version_and_a_print_range_comes_back() {
     .refused("a range across two seforim is refused");
     assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
 }
+
+#[test]
+fn a_date_converts_both_ways_and_an_impossible_one_is_refused() {
+    let answer = crate::commands::luach::convert_date(
+        "hebrew".to_string(),
+        5785,
+        7,
+        1,
+    )
+    .expect("Rosh Hashanah converts");
+    let json = serde_json::to_value(&answer).expect("date answer serializes");
+    assert_eq!(
+        json.pointer("/civil/year").and_then(serde_json::Value::as_i64),
+        Some(2024)
+    );
+    assert_eq!(
+        json.pointer("/civil/month").and_then(serde_json::Value::as_u64),
+        Some(10)
+    );
+    assert_eq!(
+        json.pointer("/civil/day").and_then(serde_json::Value::as_u64),
+        Some(3)
+    );
+    assert!(
+        json.get("hebrew_said").and_then(serde_json::Value::as_str).is_some(),
+        "the Hebrew date is said: {json}"
+    );
+
+    let said = crate::commands::luach::convert_date("civil".to_string(), 2023, 2, 29)
+        .refused("29 February in a common year is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+    let said = crate::commands::luach::convert_date("lunar".to_string(), 2024, 1, 1)
+        .refused("an invented date kind is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+}
+
+#[test]
+fn a_book_look_is_kept_per_sefer_and_falls_back_when_cleared() {
+    use tauri::Manager;
+
+    let (built, personal) = fixture_app("book-look", false);
+    let shared = built.state::<Shared>().clone();
+    let slug = "bavli/berakhot";
+
+    let before = crate::commands::shelf::book_details(shared.clone(), slug.to_string())
+        .expect("the book page opens");
+    assert_eq!(before.look, None);
+
+    let after = crate::commands::shelf::set_book_look(
+        shared.clone(),
+        slug.to_string(),
+        Some("sepia".to_string()),
+        Some(42),
+    )
+    .expect("the look is kept");
+    let look = after.look.expect("the page carries its look");
+    assert_eq!(look.paper.as_deref(), Some("sepia"));
+    assert_eq!(look.column_ch, Some(42));
+    let kept = std::fs::read_to_string(personal.join("book-looks.json")).expect("book-looks.json");
+    assert!(kept.contains(slug), "{kept}");
+    assert!(kept.contains("sepia"), "{kept}");
+
+    let again = app(fixture_state(&personal, false));
+    let shared = again.state::<Shared>().clone();
+    let opening = crate::state(shared.clone()).expect("the opening state");
+    assert_eq!(opening.book_looks.get(slug).and_then(|l| l.paper.as_deref()), Some("sepia"));
+    let page = crate::commands::shelf::book_details(shared.clone(), slug.to_string())
+        .expect("the page opens after a restart");
+    assert_eq!(page.look.and_then(|l| l.column_ch), Some(42));
+
+    let cleared = crate::commands::shelf::set_book_look(
+        shared.clone(),
+        slug.to_string(),
+        None,
+        Some(0),
+    )
+    .expect("the look is cleared");
+    assert_eq!(cleared.look, None);
+
+    let said = crate::commands::shelf::set_book_look(
+        shared.clone(),
+        slug.to_string(),
+        Some("paper".to_string()),
+        None,
+    )
+    .refused("an unknown paper is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+    let said = crate::commands::shelf::set_book_look(
+        shared,
+        "no/such/sefer".to_string(),
+        Some("night".to_string()),
+        None,
+    )
+    .refused("an unknown sefer is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSefer));
+}

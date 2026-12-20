@@ -111,6 +111,7 @@ export type Doing =
   | "follow"
   | "keep_mefarshim"
   | "save_report"
+  | "date"
   | "general";
 
 export interface Trouble {
@@ -164,6 +165,7 @@ const DOING: Record<Doing, () => string> = {
   follow: () => say("doingFollow"),
   keep_mefarshim: () => say("doingKeepMefarshim"),
   save_report: () => say("doingSaveReport"),
+  date: () => say("doingDate"),
   general: () => say("doingSomething"),
 };
 

@@ -95,6 +95,7 @@ fn main() -> std::process::ExitCode {
         keys: girsa_app::keys::Bound::of(&session.keys).table().clone(),
         look: session.look.clone(),
         book_fonts: BTreeMap::new(),
+        book_looks: BTreeMap::new(),
         share_bounds: [
             girsa_app::workspace::SMALLEST_SHARE,
             girsa_app::workspace::LARGEST_SHARE,

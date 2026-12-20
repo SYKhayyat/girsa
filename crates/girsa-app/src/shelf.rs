@@ -768,6 +768,29 @@ impl Shelf {
         slug
     }
 
+    /// An existing sefer with the same normalised title as an incoming one
+    /// (G10/A8). A warning only: two catalogue entries are kept and the reader
+    /// decides; this answers *would a reader read these as one sefer*.
+    #[must_use]
+    pub fn looks_like_duplicate(&self, incoming: &Work) -> Option<&Work> {
+        let key = |text: &str| -> String {
+            girsa_hebrew::normalize(text)
+                .to_lowercase()
+                .chars()
+                .filter(|c| c.is_alphanumeric())
+                .collect()
+        };
+        let he = key(&incoming.he_title);
+        let en = key(&incoming.en_title);
+        if he.is_empty() && en.is_empty() {
+            return None;
+        }
+        self.works.iter().find(|work| {
+            (!he.is_empty() && key(&work.he_title) == he)
+                || (!en.is_empty() && key(&work.en_title) == en)
+        })
+    }
+
     /// The seforim worth opening in the column beside this one, best first.
     ///
     /// Two sources, and they are different kinds of claim. A **declaration** is
@@ -2187,5 +2210,34 @@ pub(crate) mod tests {
             "the search box is still answering out of the catalogue it cached"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod duplicate_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    use super::*;
+
+    #[test]
+    fn a_title_with_pointing_and_punctuation_still_looks_like_its_twin() {
+        let personal = std::env::temp_dir().join(format!(
+            "girsa-duplicate-{}-{}",
+            std::process::id(),
+            "title"
+        ));
+        let _ = std::fs::remove_dir_all(&personal);
+        let shelf =
+            Shelf::open(girsa_fixture::shelf().root(), &personal).expect("the fixture shelf opens");
+        let mut incoming = tests::work("mine/twin");
+        incoming.he_title = "  בְּרָכוֹת! ".to_string();
+        incoming.en_title = "Berakhot".to_string();
+        assert_eq!(
+            shelf.looks_like_duplicate(&incoming).map(|w| w.slug.as_str()),
+            Some("bavli/berakhot")
+        );
+        let mut distinct = tests::work("mine/other");
+        distinct.he_title = "ספר אחר לגמרי".to_string();
+        distinct.en_title = "Something Else".to_string();
+        assert!(shelf.looks_like_duplicate(&distinct).is_none());
     }
 }

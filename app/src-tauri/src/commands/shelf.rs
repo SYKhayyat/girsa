@@ -11,7 +11,7 @@ use crate::{make_searchable, Shared, State};
 use girsa_app::shelf::Companion;
 use girsa_app::taxonomy::Branch;
 use girsa_app::view::Refusal;
-use girsa_app::view::{BookView, Card, Dropped, ReadingRow};
+use girsa_app::view::{BookView, Card, Dropped, Duplicate, ReadingRow};
 
 #[tauri::command(async)]
 pub(crate) fn search(shared: tauri::State<'_, Shared>, query: String) -> Result<Vec<Card>, String> {
@@ -134,6 +134,7 @@ pub(crate) fn book_details(
         .iter()
         .map(|family| (*family).to_string())
         .collect();
+    about.look = state.book_looks.at(&slug).cloned();
     Ok(about)
 }
 
@@ -171,6 +172,34 @@ pub(crate) fn set_book_font(
             &personal,
             &slug,
             font.as_deref(),
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    book_details(shared, slug)
+}
+
+/// Choose the paper tone and measure for one sefer, or clear them back to the
+/// window's own look (K2). Returns the page so the panel redraws from what was
+/// stored.
+#[tauri::command(async)]
+pub(crate) fn set_book_look(
+    shared: tauri::State<'_, Shared>,
+    slug: String,
+    paper: Option<String>,
+    column_ch: Option<u32>,
+) -> Result<BookView, String> {
+    {
+        let mut state = shared.lock().map_err(|_| State::poisoned())?;
+        let personal = state.personal.clone();
+        let held = state.shelf_handle()?;
+        let shelf = held.read().map_err(|_| State::poisoned())?;
+        girsa_app::book_looks::set_look(
+            &shelf,
+            &mut state.book_looks,
+            &personal,
+            &slug,
+            paper.as_deref(),
+            column_ch,
         )
         .map_err(|e| e.to_string())?;
     }
@@ -292,6 +321,7 @@ pub(crate) fn add_mine(
 
     let mut added = Vec::new();
     let mut refused = Vec::new();
+    let mut duplicates = Vec::new();
     let of = paths.len() as u64;
     for (n, path) in paths.into_iter().enumerate() {
         let file = PathBuf::from(&path);
@@ -322,7 +352,14 @@ pub(crate) fn add_mine(
         let slug = {
             let mut state = shared.lock().map_err(|_| State::poisoned())?;
             let mut shelf = state.shelf_mut()?;
+            let existing = shelf.looks_like_duplicate(&read.work).map(Card::of);
             let slug = shelf.took_mine(read);
+            if let Some(existing) = existing {
+                duplicates.push(Duplicate {
+                    file: path.clone(),
+                    existing,
+                });
+            }
             if let Some(work) = shelf.work(&slug) {
                 added.push(Card::of(work));
             }
@@ -350,7 +387,11 @@ pub(crate) fn add_mine(
             of,
         },
     );
-    Ok(Dropped { added, refused })
+    Ok(Dropped {
+        added,
+        refused,
+        duplicates,
+    })
 }
 
 fn edit_shelf(

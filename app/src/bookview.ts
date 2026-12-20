@@ -11,7 +11,7 @@
 // sheet and the export cannot disagree about where a text came from.
 
 import { api, type BookView as Book, type CreditRow } from "./api.ts";
-import { about, area, button, choice, shut } from "./controls.ts";
+import { about, area, button, choice, field, shut } from "./controls.ts";
 import { dock, undock, wideAs } from "./dock.ts";
 import { Latest } from "./latest.ts";
 import { sefer } from "./names.ts";
@@ -232,6 +232,45 @@ export class BookView {
     face.append(names);
     body.append(face);
 
+    // K2: per-sefer paper and width, falling back to the window's own look.
+    const look = section("book-section", say("bookLook"));
+    const paper = choice(say("bookLookPaper"), "book-paper");
+    const defaultPaper = document.createElement("option");
+    defaultPaper.value = "";
+    defaultPaper.textContent = say("bookLookDefault");
+    paper.append(defaultPaper);
+    for (const [value, label] of [
+      ["light", say("paperLight")],
+      ["sepia", say("paperSepia")],
+      ["night", say("paperNight")],
+    ] as const) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      paper.append(option);
+    }
+    paper.value = book.look?.paper ?? "";
+    paper.addEventListener("change", () =>
+      void this.saveLook(book.work.slug, paper.value || null, book.look?.column_ch ?? null),
+    );
+    const width = field(say("bookLookWidth"), {
+      className: "book-width",
+      inputMode: "numeric",
+      placeholder: say("bookLookDefault"),
+      value: book.look?.column_ch ? String(book.look.column_ch) : "",
+    });
+    width.addEventListener("change", () => {
+      const typed = width.value.trim();
+      const widthCh = typed === "" ? null : Number.parseInt(typed, 10);
+      if (widthCh !== null && (!Number.isInteger(widthCh) || widthCh < 0 || widthCh > 200)) {
+        this.note.textContent = say("bookLookWidthBad");
+        return;
+      }
+      void this.saveLook(book.work.slug, paper.value || null, widthCh === 0 ? null : widthCh);
+    });
+    look.append(paper, width);
+    body.append(look);
+
     const own = section("book-own", say("bookReaderNote"));
     const input = area(say("bookNote"), {
       className: "book-note-input",
@@ -258,6 +297,24 @@ export class BookView {
       if (this.slug !== slug) return;
       this.draw(saved);
       this.note.textContent = say("bookFontSaved");
+      this.changedBook();
+    } catch (e) {
+      sayTrouble(this.note, e, "book");
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  private async saveLook(slug: string, paper: string | null, columnCh: number | null): Promise<void> {
+    if (this.saving) return;
+    this.saving = true;
+    this.note.textContent = say("bookSaving");
+    clearTrouble(this.note);
+    try {
+      const saved = await api.setBookLook(slug, paper, columnCh);
+      if (this.slug !== slug) return;
+      this.draw(saved);
+      this.note.textContent = say("bookLookSaved");
       this.changedBook();
     } catch (e) {
       sayTrouble(this.note, e, "book");

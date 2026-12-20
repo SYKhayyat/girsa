@@ -1025,6 +1025,32 @@ are kept as history, not as work to pick up.
   both Hebrew and English in either interface language, so the direction switch
   cannot split or reverse one name.
 
+- [x] #67 H3 date converter (civil ↔ Hebrew): `girsa-app::dates` converts both
+  ways from the existing calendar crate, validates the source date and the
+  round trip, and refuses a date that does not exist instead of nudging it.
+  The toolbar's advanced *Dates* dialog takes a civil or Hebrew date and shows
+  the other calendar and weekday. Held by `dates` unit tests and the shell
+  adapter test. **Not verified**: the Tauri window was not driven; `gh` was
+  signed out and the box is not ticked. Lifecycle/yahrzeit/aveilut/bar-mitzvah
+  dates are not built.
+
+- [x] #67 G10/A8 import duplicate warning: `Shelf::looks_like_duplicate` compares
+  incoming titles against the shelf on a normalized (pointing/punctuation/case
+  folded) key; `add_mine` reports `Dropped.duplicates` with the existing card
+  while still adding the file, and the window shows the possible duplicate
+  beside the drop notice. Held by `duplicate_tests` and `shelf.test.mjs`.
+  **Not verified**: the Tauri window was not driven; hidden-vs-removed status
+  metadata and a full metadata form were not added.
+
+- [x] #67 K2 per-book paper and width override: `girsa-app::book_looks` keeps
+  `personal/book-looks.json` (damaged file moved aside and reported), and the
+  sefer page's *Look for this sefer* section chooses a paper tone or clears it
+  to the global one and sets a measure (0–200 characters; empty/0 falls back).
+  The opening state carries the map and each pane applies it to its own slot.
+  Held by `book_looks` unit tests and the shell adapter test. **Not verified**:
+  the Tauri window was not driven and no narrow pane was looked at; `gh` was
+  signed out and the box is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

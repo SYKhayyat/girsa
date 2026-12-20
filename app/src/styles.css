@@ -99,7 +99,8 @@
  * these blocks only apply when the reader chose a tint on purpose. They come
  * after the theme blocks so an explicit tint wins and the theme is still what
  * the reader's `theme` setting says when they leave it alone. */
-:root[data-paper="light"] {
+:root[data-paper="light"],
+.slot[data-paper="light"] {
   --ink: #1d1a14;
   --ink-quiet: #6b6455;
   --page: #f8f4ea;
@@ -111,7 +112,8 @@
   color-scheme: light;
 }
 
-:root[data-paper="sepia"] {
+:root[data-paper="sepia"],
+.slot[data-paper="sepia"] {
   --ink: #2b2416;
   --ink-quiet: #75664b;
   --page: #f2e6cc;
@@ -123,7 +125,8 @@
   color-scheme: light;
 }
 
-:root[data-paper="night"] {
+:root[data-paper="night"],
+.slot[data-paper="night"] {
   --ink: #e4e0d8;
   --ink-quiet: #8f98a3;
   --page: #0e1116;

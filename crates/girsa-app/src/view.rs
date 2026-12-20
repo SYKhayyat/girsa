@@ -58,6 +58,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::beside::Place;
+use crate::book_looks::BookLook;
 use crate::display;
 use crate::taxonomy::Branch;
 use crate::workspace::PaneId;
@@ -287,6 +288,16 @@ impl Card {
 pub struct Dropped {
     pub added: Vec<Card>,
     pub refused: Vec<Refusal>,
+    /// Files that were added and look like an existing sefer by title (G10/A8).
+    /// A warning, not a refusal: the reader keeps both and decides.
+    pub duplicates: Vec<Duplicate>,
+}
+
+/// One added file that looks like a sefer already on the shelf.
+#[derive(Serialize)]
+pub struct Duplicate {
+    pub file: String,
+    pub existing: Card,
 }
 
 #[derive(Serialize)]
@@ -832,6 +843,8 @@ pub struct BookView {
     /// The families the reader may choose from, sent so this page does not ask
     /// a second time.
     pub fonts: Vec<String>,
+    /// The per-sefer paper/width override (K2), or nothing for the window's.
+    pub look: Option<BookLook>,
     /// Sources & credits, generated from the catalogue record.
     pub credits: Vec<CreditRow>,
 }
@@ -1859,6 +1872,8 @@ pub struct Opening {
     pub look: crate::session::Look,
     /// The per-sefer Hebrew fonts chosen by the reader (C3), slug → family.
     pub book_fonts: std::collections::BTreeMap<String, String>,
+    /// Per-sefer paper/width overrides (K2), slug → what was chosen.
+    pub book_looks: std::collections::BTreeMap<String, BookLook>,
     /// What a pane may be squeezed to, from [`crate::workspace`]. Sent because
     /// `layout.ts` has to draw a drag inside them and **used to know them by
     /// heart** — `Math.min(85, Math.max(15, share))` against `ratio.min(1000)`
