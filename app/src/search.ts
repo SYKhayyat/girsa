@@ -43,6 +43,7 @@ import {
   type Dimension,
   type FacetRow,
   type Found,
+  type Hit,
   type Run,
   type ScopeView,
 } from "./api.ts";
@@ -60,7 +61,7 @@ import {
   rungSaid,
   unpricedSaid,
 } from "./chips.ts";
-import { say } from "./say.ts";
+import { fill, say } from "./say.ts";
 import { ScopePanel } from "./scopeview.ts";
 import { sayTrouble } from "./trouble.ts";
 
@@ -112,6 +113,23 @@ const FACETS: { dimension: Dimension; label: () => string }[] = [
 
 /** How many rows of one facet before the rest are counted rather than listed. */
 const ROWS = 8;
+
+/**
+ * The distinct seforim in a result set, in the order they first appeared (F5).
+ *
+ * Saving results as a folder is about the books that answered, not every hit:
+ * twelve lines from one sefer are one member of the study set.
+ */
+export function hitWorks(hits: Hit[]): { work: string; title: string }[] {
+  const seen = new Set<string>();
+  const works: { work: string; title: string }[] = [];
+  for (const hit of hits) {
+    if (seen.has(hit.work)) continue;
+    seen.add(hit.work);
+    works.push({ work: hit.work, title: hit.title });
+  }
+  return works;
+}
 
 export class SearchView {
   readonly element: HTMLElement;
@@ -490,6 +508,7 @@ export class SearchView {
         ? `${found.total} · ${say("page")} ${found.page} ${say("pageOf")} ${found.pages}`
         : `${found.total}`;
     this.head.append(said, count);
+    if (found.hits.length > 0) this.saveResults(found);
     // A zero used to be a bare `0` over an entirely blank panel — no sentence,
     // no suggestion, nothing to do next. The ladder below offers the widenings
     // that would have hits; this says what happened, for the case where it
@@ -605,6 +624,67 @@ export class SearchView {
       });
       this.head.append(chip);
     }
+  }
+
+  /**
+   * Save the seforim in this result set as a folder (F5).
+   *
+   * The button is one click; the form only asks for a name, defaulting to the
+   * query. The folder is made by `folder_edit` if it is not there yet, and
+   * each distinct sefer is put in it once.
+   */
+  private saveResults(found: Found): void {
+    const box = document.createElement("div");
+    box.className = "find-save";
+    const start = () => {
+      const form = document.createElement("div");
+      form.className = "find-save-form";
+      const label = document.createElement("label");
+      label.className = "find-save-label";
+      label.textContent = say("saveFolderName");
+      const name = field(say("saveFolderName"), {
+        className: "find-save-name",
+        type: "text",
+        dir: "auto",
+        placeholder: say("saveFolderName"),
+      });
+      name.value = this.box.value.trim();
+      label.append(name);
+      const status = document.createElement("span");
+      status.className = "find-save-status";
+      const works = hitWorks(found.hits);
+      const go = button(say("saveResultsGo"), say("saveResultsWhy"), () => {
+        tap((async () => {
+          const folder = name.value.trim();
+          if (!folder) {
+            name.focus();
+            return;
+          }
+          go.disabled = true;
+          try {
+            for (const one of works) {
+              await api.folderEdit(folder, "put", `work:${one.work}`, one.title);
+            }
+            status.textContent = fill("savedFolder", { name: folder, count: works.length });
+            cancel.remove();
+            go.remove();
+            label.remove();
+          } catch (e) {
+            go.disabled = false;
+            sayTrouble(status, e, "save_folder");
+          }
+        })());
+      });
+      const cancel = button(say("saveResultsCancel"), "", () => box.replaceChildren(startButton));
+      form.append(label, go, cancel, status);
+      box.replaceChildren(form);
+      name.focus();
+      name.select();
+    };
+    const startButton = button(say("saveResults"), say("saveResultsWhy"), start);
+    startButton.classList.add("find-offer");
+    box.append(startButton);
+    this.head.append(box);
   }
 
   /**

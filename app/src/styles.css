@@ -3281,6 +3281,38 @@ body {
   min-height: 20px;
 }
 
+/* F5: turn the books in this result set into a folder of the reader's own. */
+.find-save {
+  margin-top: 8px;
+}
+
+.find-save-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--plain);
+  font-size: 12px;
+}
+
+.find-save-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-quiet);
+}
+
+.find-save-name {
+  min-width: 12em;
+}
+
+.find-save-status {
+  color: var(--mark);
+  font-family: var(--plain);
+  font-size: 12px;
+}
+
+
 .find-head.is-trouble {
   color: var(--mark);
 }

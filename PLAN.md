@@ -839,6 +839,16 @@ are kept as history, not as work to pick up.
   not driven and the peek card's placement was not watched; `gh` was signed out
   and the box on the issue is not ticked.
 
+- [x] #67 F5 save a result set as a folder: the search panel offers *Save these
+  results as a folder* on any page with hits, asks for a name defaulting to the
+  query, and puts each distinct sefer into that folder through the personal
+  layer's `folder_edit` (making the folder if it does not exist). The count and
+  folder name are said back, and a refusal goes through `trouble` with its own
+  doing (`save_folder`). Held by `hitWorks` in the browser tests, the label and
+  hole checks, and the adapter's existing folder coverage. **Not verified**: the
+  Tauri window was not driven; `gh` was signed out and the box on the issue is
+  not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

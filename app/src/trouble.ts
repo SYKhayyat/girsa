@@ -66,6 +66,7 @@ export type Doing =
   | "update"
   | "mark"
   | "keep_query"
+  | "save_folder"
   | "copy_scan"
   | "read_suspects"
   // Following a mekor the reader typed themselves (W19). Its own name because
@@ -144,6 +145,7 @@ const DOING: Record<Doing, () => string> = {
   update: () => say("doingUpdate"),
   mark: () => say("doingMark"),
   keep_query: () => say("doingKeepQuery"),
+  save_folder: () => say("doingSaveFolder"),
   copy_scan: () => say("doingCopySource"),
   read_suspects: () => say("doingReadSuspects"),
   open_ref: () => say("doingOpenRef"),
