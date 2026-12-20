@@ -3484,6 +3484,21 @@ body {
 }
 
 /* F5: turn the books in this result set into a folder of the reader's own. */
+.find-recent {
+  max-width: 140px;
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+  background: var(--page-raised);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+
+.find-recent:disabled {
+  opacity: 0.5;
+}
+
 .find-elapsed {
   font-family: var(--plain);
   font-size: 11px;

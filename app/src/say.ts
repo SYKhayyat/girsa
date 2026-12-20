@@ -885,6 +885,12 @@ const WORDS = {
   exactOnly: ["רק כלשונן", "exact form only"] as Both,
 
   /** Before anything has been typed: not a refusal, and not a zero. */
+  recentSearches: ["חיפושים אחרונים", "Recent searches"] as Both,
+  recentSearchesWhy: [
+    "בחרו חיפוש אחרון כדי לחזור אליו",
+    "pick a recent search to go back to it",
+  ] as Both,
+  clearRecent: ["נקה חיפושים אחרונים", "Clear recent searches"] as Both,
   searchElapsed: ["{ms} מ״ש", "{ms} ms"] as Both,
   searchElapsedWhy: [
     "זמן ההמתנה של החלון עד שהתשובה נצבעה",
@@ -1761,6 +1767,14 @@ const WORDS = {
   bookFixes: ["תיקונים שלך", "Your corrections"] as Both,
   bookMarks: ["סימנים שלך", "Your marks"] as Both,
   bookProof: ["מצב OCR והגהה", "OCR and proof status"] as Both,
+  bookProofRate: [
+    "קריאת OCR היא קריאת מכונה: במדידת ההשפלה של הפרויקט יצאו 89.9% בעמוד נקי ו־29.4% כשכל ההשחתות יחד. זה רצפה, לא הבטחה —בדקו מילה מול התמונה.",
+    "OCR is a machine reading: in the project's own degradation measurement a clean page came to 89.9% and all simulated damage at once to 29.4%. That is a floor, not a guarantee — check a word against the image.",
+  ] as Both,
+  sourcesAbout: [
+    "גרסא קוראת ספרים שכבר יש על המכשיר ואינה שולחת את הלימוד לשום מקום. מקור הספר והרישיון שלו כתובים בעמוד של כל ספר; איך גרסא נבנית ומה היא לוקחת מסריה של ספרדיה נמצא בתיעוד הפרויקט.",
+    "Girsa reads seforim already on this machine and does not send your learning anywhere. Each sefer's own page names its source and licence; how Girsa is built and what it takes from Sefaria is in the project's docs.",
+  ] as Both,
   bookNotScan: ["הספר אינו סריקה", "Not a scan"] as Both,
   bookPagesRead: ["עמודים שנקראו", "Pages read"] as Both,
   bookPaged: ["המיפוי לדפים", "Page mapping"] as Both,

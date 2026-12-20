@@ -981,6 +981,15 @@ are kept as history, not as work to pick up.
   read. **Not verified**: the Tauri window was not driven; `gh` was signed out
   and the boxes are not ticked.
 
+- [x] #67 G6 recent searches: the search bar carries a recent-question menu
+  (`rememberQuery`/`parseRecent`, capped and deduplicated in the window's own
+  storage), with a clear action; saved queries stay the durable object. `search.test.mjs`
+  holds the helper and the browser suite stays green.
+- [x] #67 I3/I6 provenance and OCR honesty: a sefer's proof section states the
+  measured OCR degradation (89.9% clean, 29.4% with all simulated damage at
+  once, a floor and not a guarantee), and Settings carries one short
+  where-this-comes-from note pointing at each sefer's source/licence and the
+  project docs. **Not verified**: Tauri window not driven; `gh` signed out.
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

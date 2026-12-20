@@ -192,6 +192,10 @@ export class BookView {
         row(say("bookEngine"), reading?.engine ?? say("bookNoEngine")),
         row(say("bookStranded"), reading ? String(reading.stranded) : null),
       ]);
+      const rate = document.createElement("p");
+      rate.className = "book-readonly";
+      rate.textContent = say("bookProofRate");
+      proof.append(rate);
     } else {
       const none = document.createElement("p");
       none.className = "book-not-scan";

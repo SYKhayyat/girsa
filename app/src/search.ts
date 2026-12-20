@@ -48,7 +48,7 @@ import {
   type ScopeView,
 } from "./api.ts";
 import { LaneColumn } from "./laneview.ts";
-import { announces, button, field, glyph, region, shut, tap } from "./controls.ts";
+import { announces, button, choice, field, glyph, region, shut, tap } from "./controls.ts";
 import { dock, isDocked, minimise, undock } from "./dock.ts";
 import { Latest } from "./latest.ts";
 import {
@@ -121,6 +121,36 @@ const ROWS = 8;
  * twelve lines from one sefer are one member of the study set.
  */
 /** Hits grouped by sefer, in the order each sefer first answered (F1). */
+/** How many recent searches the menu keeps (G6). */
+export const RECENT_MAX = 10;
+
+/** Put a query at the front of the recent list, once, capped. */
+export function rememberQuery(recent: readonly string[], typed: string, max = RECENT_MAX): string[] {
+  const ask = typed.trim();
+  if (!ask) return [...recent];
+  return [ask, ...recent.filter((one) => one !== ask)].slice(0, Math.max(0, max));
+}
+
+/** Read a recent list back from storage, leaving anything malformed out. */
+export function parseRecent(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: string[] = [];
+    for (const item of parsed) {
+      if (typeof item !== "string") continue;
+      const one = item.trim();
+      if (!one || out.includes(one)) continue;
+      out.push(one);
+      if (out.length >= RECENT_MAX) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 export function groupByWork(hits: Hit[]): { work: string; title: string; hits: Hit[] }[] {
   const by = new Map<string, { work: string; title: string; hits: Hit[] }>();
   for (const hit of hits) {
@@ -180,6 +210,9 @@ export class SearchView {
   private grouped = false;
   /** F2: how long the last answer took to arrive, in ms. */
   private elapsed: number | null = null;
+  /** G6: recent questions, kept beside the durable saved ones. */
+  private recent: string[] = [];
+  private readonly recentMenu: HTMLSelectElement;
   private opened: Opened = () => {};
   /** The query the results on screen actually answer, or null when they answer
    * nothing yet. Read by nothing but the *these are the previous results* line,
@@ -247,7 +280,25 @@ export class SearchView {
     // which is the same control on the other panel and the same complaint.
     const shrink = button(say("minimize"), say("minimizeWhy"), () => this.minimise());
     shrink.classList.add("find-minimise");
-    bar.append(this.box, keep, shrink, close);
+    this.recentMenu = choice(say("recentSearches"), "find-recent");
+    this.recentMenu.title = say("recentSearchesWhy");
+    this.recentMenu.addEventListener("change", () => {
+      const picked = this.recentMenu.value;
+      if (picked === "__clear__") {
+        this.recent = [];
+        this.saveRecent();
+        this.paintRecent();
+        return;
+      }
+      if (!picked) return;
+      this.box.value = picked;
+      this.page = 1;
+      this.rung = null;
+      void this.run();
+    });
+    this.recent = parseRecent(this.readRecent());
+    this.paintRecent();
+    bar.append(this.box, this.recentMenu, keep, shrink, close);
 
     this.chipRow = document.createElement("div");
     this.chipRow.className = "find-chips";
@@ -456,6 +507,44 @@ export class SearchView {
     await this.scope.refresh();
   }
 
+  private readRecent(): string | null {
+    try {
+      return window.localStorage.getItem("girsa.recentSearches");
+    } catch {
+      return null;
+    }
+  }
+
+  private saveRecent(): void {
+    try {
+      window.localStorage.setItem("girsa.recentSearches", JSON.stringify(this.recent));
+    } catch {
+      // A window with no storage keeps its recent list for this sitting only.
+    }
+  }
+
+  private paintRecent(): void {
+    this.recentMenu.replaceChildren();
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = say("recentSearches");
+    this.recentMenu.append(first);
+    for (const one of this.recent) {
+      const option = document.createElement("option");
+      option.value = one;
+      option.textContent = one;
+      this.recentMenu.append(option);
+    }
+    if (this.recent.length > 0) {
+      const clear = document.createElement("option");
+      clear.value = "__clear__";
+      clear.textContent = say("clearRecent");
+      this.recentMenu.append(clear);
+    }
+    this.recentMenu.disabled = this.recent.length === 0;
+    this.recentMenu.value = "";
+  }
+
   /** Ask, and draw what came back. */
   private async run(): Promise<void> {
     const typed = this.box.value.trim();
@@ -463,6 +552,9 @@ export class SearchView {
       await this.drawControls();
       return;
     }
+    this.recent = rememberQuery(this.recent, typed);
+    this.saveRecent();
+    this.paintRecent();
     const rung = this.rung;
     const page = this.page;
     const started = performance.now();

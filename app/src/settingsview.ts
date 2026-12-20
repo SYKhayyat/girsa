@@ -315,6 +315,9 @@ export class SettingsView {
     // **button**, because a window that checks on its own is a window making a
     // request nobody asked for. spec.md §14.
     this.body.append(this.update());
+    // I6: where the library comes from, in one short note rather than legal
+    // boilerplate — and every sefer's own page carries its source and licence.
+    this.body.append(about(say("sourcesAbout")));
 
     // How the shemos are written. Beside the pointing rather than off in a
     // corner of its own: they are the same kind of setting — *how the letters
