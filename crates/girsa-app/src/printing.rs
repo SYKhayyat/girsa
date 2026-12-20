@@ -74,6 +74,18 @@ pub fn run_of(sefer: &Open, at: &SegmentId) -> Option<(usize, usize)> {
     Some((from, to))
 }
 
+/// The half-open run from one place to another, inclusive, for a printed
+/// range (G12).
+///
+/// Both ends must name lines in the same sefer; the range is ordered so a
+/// reader can name them either way round. `None` when either is not there.
+#[must_use]
+pub fn run_between(sefer: &Open, from: &SegmentId, to: &SegmentId) -> Option<(usize, usize)> {
+    let a = sefer.position_of(from)?;
+    let b = sefer.position_of(to)?;
+    Some((a.min(b), a.max(b) + 1))
+}
+
 /// The lines at the head of a sheet: which sefer, then its generated credits —
 /// source, edition, provenance and licence where the record carries them.
 ///
@@ -196,5 +208,46 @@ mod tests {
             head.iter().any(|line| line.contains("Public Domain")),
             "the terms: {head:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod range_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    use super::*;
+    use girsa_corpus::import::{Segment, SegmentKind};
+    use girsa_corpus::segment::Ordinal;
+
+    fn sefer(paths: &[&[&str]]) -> Open {
+        let work = crate::pretend::sefer("s", "ספר", &["דף", "שורה"], &[]).work;
+        let segments = paths
+            .iter()
+            .enumerate()
+            .map(|(i, path)| {
+                #[allow(clippy::cast_possible_truncation)]
+                let n = i as u32 + 1;
+                Segment {
+                    id: SegmentId::new(
+                        "s",
+                        path.iter().map(|p| (*p).to_string()).collect(),
+                        Ordinal::root(n),
+                    ),
+                    kind: SegmentKind::Text,
+                    text: path.join(":"),
+                    anchors: Vec::new(),
+                }
+            })
+            .collect();
+        Open::new(work, segments)
+    }
+
+    #[test]
+    fn a_range_runs_from_one_named_place_to_another_in_either_order() {
+        let sefer = sefer(&[&["1", "1"], &["1", "2"], &["1", "3"], &["1", "4"]]);
+        let one = sefer.segments[1].id.clone();
+        let three = sefer.segments[3].id.clone();
+        assert_eq!(run_between(&sefer, &one, &three), Some((1, 4)));
+        assert_eq!(run_between(&sefer, &three, &one), Some((1, 4)));
+        assert_eq!(run_between(&sefer, &one, &one), Some((1, 2)));
     }
 }

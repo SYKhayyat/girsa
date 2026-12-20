@@ -30,6 +30,7 @@ pub(crate) mod people;
 pub(crate) mod questions;
 pub(crate) mod queue;
 pub(crate) mod reading;
+pub(crate) mod report;
 pub(crate) mod scans;
 pub(crate) mod search;
 pub(crate) mod settings;

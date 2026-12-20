@@ -66,6 +66,20 @@ export async function run() {
     "Berakhot",
   );
 
+  // K5: a title carrying both scripts is printed as it stands, in either
+  // interface language — the window must not flip or reorder the two inside
+  // one name just because the interface's direction is the other way.
+  check(
+    "a mixed Hebrew and English title is kept whole in Hebrew",
+    titleIn({ he_title: "ברכות (Berakhot)", en_title: "Berakhot" }, "hebrew"),
+    "ברכות (Berakhot)",
+  );
+  check(
+    "and in English the mixed title is not split or reversed",
+    titleIn({ he_title: "ברכות", en_title: "ברכות (Berakhot)" }, "english"),
+    "ברכות (Berakhot)",
+  );
+
   // ------------------------------------------------ one sefer, drawn twice
   //
   // > *"Rabbeinu Chananel appears twice (`רבינו חננאל על בראשית`, `ר חננאל על

@@ -4,7 +4,7 @@
 // one member of the study set, and the order is the order they answered in.
 
 import { check } from "./harness.mjs";
-import { groupByWork, hitWorks, parseRecent, rememberQuery } from "../.tmp-test/search.mjs";
+import { bestFormFirst, bestFormRank, groupByWork, hitWorks, parseRecent, rememberQuery } from "../.tmp-test/search.mjs";
 
 export function run() {
   const hit = (work, title) => ({ work, title, id: `${work}#1` });
@@ -39,4 +39,17 @@ export function run() {
   check("the recent list is capped", rememberQuery(["a", "b", "c"], "d", 2), ["d", "a"]);
   check("recent storage ignores malformed data", parseRecent("not json"), []);
   check("recent storage drops non-strings and duplicates", parseRecent('["a","a",2," b ",""]'), ["a", "b"]);
+
+  const form = (id, fields) => ({ id, work: "w", title: "w", page: null, by: null, guessed: false, ...fields });
+  const typeset = form("typeset", {});
+  const text = form("text", { by: "embedded" });
+  const ocrText = form("ocr-text", { by: "tesseract", guessed: true });
+  const scan = form("scan", { page: 3, by: "tesseract", guessed: true });
+  check("typeset ranks before text, OCR text and scans", [scan, ocrText, text, typeset].map(bestFormRank), [3, 2, 1, 0]);
+  check(
+    "best form first puts the best reading surface first and keeps within-kind order",
+    bestFormFirst([scan, text, ocrText, typeset, form("typeset-2", {})]).map((h) => h.id),
+    ["typeset", "typeset-2", "text", "ocr-text", "scan"],
+  );
+  check("one kind keeps the engine order", bestFormFirst([text, form("text-2", { by: "embedded" })]).map((h) => h.id), ["text", "text-2"]);
 }

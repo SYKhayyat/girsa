@@ -120,6 +120,25 @@ const ROWS = 8;
  * Saving results as a folder is about the books that answered, not every hit:
  * twelve lines from one sefer are one member of the study set.
  */
+/**
+ * Where a hit's reading surface stands (F11): typeset first, then text, then
+ * OCR-read text, and the raw scan last. The site's preference, kept as a sort
+ * rather than a score so the engine's ranking still decides inside a kind.
+ */
+export function bestFormRank(hit: Pick<Hit, "page" | "by" | "guessed">): number {
+  if (hit.page !== null) return 3;
+  if (hit.by === null) return 0;
+  return hit.guessed ? 2 : 1;
+}
+
+/** Hits ordered by [`bestFormRank`], keeping the engine's order within a kind. */
+export function bestFormFirst(hits: Hit[]): Hit[] {
+  return hits
+    .map((hit, index) => ({ hit, index, rank: bestFormRank(hit) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ hit }) => hit);
+}
+
 /** Hits grouped by sefer, in the order each sefer first answered (F1). */
 /** How many recent searches the menu keeps (G6). */
 export const RECENT_MAX = 10;
@@ -208,6 +227,8 @@ export class SearchView {
   private rung: string | null = null;
   /** F1: a second projection for a broad answer; the hit list stays default. */
   private grouped = false;
+  /** F11: best reading surface first, rather than the engine's score order. */
+  private bestForm = false;
   /** F2: how long the last answer took to arrive, in ms. */
   private elapsed: number | null = null;
   /** G6: recent questions, kept beside the durable saved ones. */
@@ -633,6 +654,19 @@ export class SearchView {
       this.head.append(took);
     }
     if (found.hits.length > 0) {
+      const best = button(
+        say(this.bestForm ? "byScore" : "bestForm"),
+        say(this.bestForm ? "byScoreWhy" : "bestFormWhy"),
+        () => {
+          this.bestForm = !this.bestForm;
+          this.drawHead(found);
+          this.drawHits(found);
+        },
+      );
+      best.classList.add("find-offer", "find-best");
+      best.setAttribute("aria-pressed", String(this.bestForm));
+      if (this.bestForm) best.classList.add("is-on");
+      this.head.append(best);
       const grouping = button(
         say(this.grouped ? "showHits" : "groupBySefer"),
         say("groupBySeferWhy"),
@@ -971,8 +1005,9 @@ export class SearchView {
       });
       this.list.append(row);
     };
+    const shown = this.bestForm ? bestFormFirst(found.hits) : found.hits;
     if (this.grouped) {
-      for (const group of groupByWork(found.hits)) {
+      for (const group of groupByWork(shown)) {
         const head = document.createElement("button");
         head.type = "button";
         head.className = "find-group-head";
@@ -988,7 +1023,7 @@ export class SearchView {
         for (const hit of group.hits) drawHit(hit, true);
       }
     } else {
-      for (const hit of found.hits) drawHit(hit, false);
+      for (const hit of shown) drawHit(hit, false);
     }
     if (found.pages > found.page) {
       const more = button(say("more"), say("more"), () => {

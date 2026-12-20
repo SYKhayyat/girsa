@@ -990,6 +990,41 @@ are kept as history, not as work to pick up.
   once, a floor and not a guarantee), and Settings carries one short
   where-this-comes-from note pointing at each sefer's source/licence and the
   project docs. **Not verified**: Tauri window not driven; `gh` signed out.
+- [x] #67 G11/I4 report bundle: the page menu offers *Report a problem* on
+  text and scans; `girsa-app::report::save` writes `personal/reports/girsa-report-*.txt`
+  with the running version at its head, never overwriting an earlier report, and
+  refuses an empty or oversized body. The window composes the sefer, slug, place,
+  selected words (for text), the line or scan page as passage (capped) and the
+  last refusal, and says where the file went. Held by `report.rs` unit tests,
+  `report.test.mjs`, and the shell adapter test. **Not verified**: the Tauri
+  window was not driven; `gh` was signed out and the box is not ticked.
+
+- [x] #67 G12 print range and marks: the print action opens a small dialog with
+  two place fields (a segment id or a citation the same resolver opens) and an
+  *Include my marks* checkbox. `girsa-app::printing::run_between` takes the
+  ordered half-open run between two places in one sefer; `sefer_sheet_range`
+  returns the same header, credits and lines as a section sheet; the print sheet
+  lists live highlights on the printed lines when asked, and refuses a range
+  across two seforim. Held by printing unit tests, `printview.test.mjs`'s
+  `marksOn`, and the shell adapter test. **Not verified**: the Tauri window,
+  a real printer and a citation typed into the range fields were not driven;
+  `gh` was signed out and the box is not ticked.
+
+- [x] #67 F11 best-form sort: the search header offers *Best form first*, which
+  orders hits by reading surface (typeset, text, OCR-read text, raw scan) and
+  keeps the engine's order inside each kind (`bestFormRank`/`bestFormFirst` in
+  the browser tests). **Not verified**: Tauri window not driven; `gh` signed out.
+
+- [x] #67 K3 narrow-window toolbar disclosure: below 760px the advanced toolbar
+  controls (today's daf, theme, ruler, pointing, showing, settings, send) are
+  hidden behind one *More* button with `aria-expanded`; letter size and the
+  toolbar note stay visible. **Not verified**: a real narrow Tauri window was not
+  resized and looked at; the CSS check and type check passed.
+
+- [x] #67 K5 mixed-title regression: `names.test.mjs` holds a title carrying
+  both Hebrew and English in either interface language, so the direction switch
+  cannot split or reverse one name.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

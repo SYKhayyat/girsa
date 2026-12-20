@@ -1559,3 +1559,49 @@ fn a_book_font_is_kept_per_sefer_and_comes_back_on_its_page() {
     .refused("an unknown sefer is refused");
     assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSefer));
 }
+
+#[test]
+fn a_report_is_saved_with_its_version_and_a_print_range_comes_back() {
+    use tauri::Manager;
+
+    let (built, personal) = fixture_app("report", false);
+    let shared = built.state::<Shared>().clone();
+
+    let saved = crate::commands::report::save_report(
+        shared.clone(),
+        "Sefer: ברכות\nPlace: 2a:1".to_string(),
+    )
+    .expect("a report is saved");
+    let json = serde_json::to_value(&saved).expect("saved report serializes");
+    let path = json
+        .get("path")
+        .and_then(serde_json::Value::as_str)
+        .expect("the report names its path");
+    assert!(path.starts_with(&personal.join("reports").display().to_string()));
+    let body = std::fs::read_to_string(path).expect("the report is readable");
+    assert!(body.starts_with(&format!("Girsa {}\n", env!("CARGO_PKG_VERSION"))), "{body}");
+    assert!(body.contains("Sefer: ברכות"), "{body}");
+
+    let said = crate::commands::report::save_report(shared.clone(), "   ".to_string())
+        .refused("an empty report is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::ReadOnly));
+
+    let sheet = crate::commands::reading::sefer_sheet_range(
+        shared.clone(),
+        "girsa:bavli/berakhot/2a:1#1".to_string(),
+        "girsa:bavli/berakhot/2a:2#2".to_string(),
+    )
+    .expect("a range of lines comes back as a sheet");
+    let json = serde_json::to_value(&sheet).expect("the range sheet serializes");
+    assert!(
+        json.get("lines").and_then(serde_json::Value::as_array).is_some_and(|lines| lines.len() >= 2),
+        "the range sheet has no lines: {json}"
+    );
+    let said = crate::commands::reading::sefer_sheet_range(
+        shared,
+        "girsa:bavli/berakhot/2a:1#1".to_string(),
+        "girsa:no/such/sefer/1#1".to_string(),
+    )
+    .refused("a range across two seforim is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+}

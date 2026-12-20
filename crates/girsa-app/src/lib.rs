@@ -64,6 +64,8 @@ pub mod newer;
 // The sources a line names in its own words, where a link already holds them.
 pub mod quoted;
 pub mod reading;
+// A reader's report about a page, written to a file they can send.
+pub mod report;
 pub mod scanning;
 pub mod sending;
 pub mod session;

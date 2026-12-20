@@ -8,7 +8,7 @@
 // line, where the first address and the last one are the same string.
 
 import { check } from "./harness.mjs";
-import { sheetWhere } from "../.tmp-test/printview.mjs";
+import { marksOn, sheetWhere } from "../.tmp-test/printview.mjs";
 
 export function run() {
   check(
@@ -40,4 +40,17 @@ export function run() {
   // reader sees everywhere else in this application. A hyphen here would be a
   // second convention on the one page that leaves the window.
   check("the dash is the one the rest of the window uses", sheetWhere("א", "ב").includes(" — "), true);
+
+  const lines = [{ id: "girsa:bavli/berakhot/2a:1#1" }];
+  const marks = [
+    { id: "m1", kind: "highlight", at: "girsa:bavli/berakhot/2a:1#1", was: "אמר", stale: false },
+    { id: "m2", kind: "bookmark", at: "girsa:bavli/berakhot/2a:1#1", was: "", stale: false },
+    { id: "m3", kind: "highlight", at: "girsa:bavli/berakhot/2a:2#1", was: "רבי", stale: false },
+    { id: "m4", kind: "highlight", at: "girsa:bavli/berakhot/2a:1#1", was: "אמר", stale: true },
+  ];
+  check(
+    "only live highlights on printed lines ride along",
+    marksOn(lines, marks).map((mark) => mark.id),
+    ["m1"],
+  );
 }

@@ -881,6 +881,12 @@ export interface Newer {
   newer: boolean;
 }
 
+/** A saved report, and the version written at its head (G11, I4). */
+export interface SavedReport {
+  path: string;
+  version: string;
+}
+
 /** A named arrangement — `girsa_app::session::Session::desks`. */
 export interface DeskRow {
   name: string;
@@ -1713,6 +1719,9 @@ export const api = {
   /** The section a line is in, ready to print. `whole: false` is the section;
    * `true` is the one line, which is what a highlight prints. */
   seferSheet: (at: string) => call<Sheet>("sefer_sheet", { at }),
+  /** A printable range between two places in one sefer (G12). */
+  seferSheetRange: (from: string, to: string) =>
+    call<Sheet>("sefer_sheet_range", { from, to }),
   /** What each sefer says at each of its places, as `[sefer, places]` pairs in
    * one request (#14). The links panel sends a pair for each sefer it draws
    * open, and one pair for a sefer the reader opens; the chain panel sends one
@@ -1725,6 +1734,8 @@ export const api = {
   /** The releases page, on the machine's own browser. No argument: one address,
    * compiled into Rust — see `girsa_app::newer::open_releases`. */
   openReleases: () => call<void>("open_releases"),
+  /** Save a reader's report under their personal folder (G11, I4). */
+  saveReport: (content: string) => call<SavedReport>("save_report", { content }),
   desks: () => call<DeskRow[]>("desks"),
   /** `over` says the reader was asked before a desk of this name is replaced. */
   deskKeep: (name: string, over: boolean) => call<DeskRow[]>("desk_keep", { name, over }),
@@ -2923,7 +2934,10 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     // question about the whole sefer — the fixtures are a few hundred lines of
     // it. Refused, like the search.
     case "sefer_sheet":
+    case "sefer_sheet_range":
       throw new Error("printing is the shell's");
+    case "save_report":
+      throw new Error("saving a report is the shell's");
     // The fixtures hold a few hundred lines of two seforim and the links panel
     // out here draws whatever `dev-fixtures` wrote. No words to quote: the rows
     // keep the sefer and the place, which is what they had before.

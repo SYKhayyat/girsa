@@ -80,10 +80,11 @@ import { presenceSaid } from "./presence.ts";
 import { Latest } from "./latest.ts";
 import { codeOf, sayTrouble, trouble } from "./trouble.ts";
 import { whatKey, type Pressed } from "./keys.ts";
-import { announces, ask, button, choice, field, glyph, region, tap } from "./controls.ts";
+import { about, announces, ask, button, choice, field, glyph, region, shut, tap } from "./controls.ts";
 import { closeOthersOrder, overflowing } from "./tabs.ts";
 import { Backs, sameReturn, type ReturnPoint } from "./history.ts";
 import { homeLearning, homeRecent } from "./home.ts";
+import { reportText } from "./report.ts";
 
 const root = document.querySelector<HTMLElement>("#app");
 const backs = new Backs();
@@ -323,7 +324,8 @@ async function whenAskedFor(landing: Asked): Promise<void> {
   announce(`${say("opened")} — ${landing.ref}`, false);
 }
 
-/** Put the section the reader is standing in onto paper. */
+/** Put the section the reader is standing in onto paper, after asking for an
+ * optional range and whether their marks should ride along (G12). */
 async function printHere(): Promise<void> {
   const open = tab();
   const pane = open ? views.get(open.focused) : undefined;
@@ -332,14 +334,76 @@ async function printHere(): Promise<void> {
     announce(say("printNothingOpen"), true);
     return;
   }
+  openPrintPanel(at, pane.slug);
+}
+
+let printPanel: HTMLElement | null = null;
+
+function closePrintPanel(): void {
+  printPanel?.remove();
+  printPanel = null;
+}
+
+/** Resolve a typed place to a segment id: a full id is already one, a citation
+ * asks the same command the go-to box uses. */
+async function resolvePrintPlace(typed: string, fallback: string): Promise<string> {
+  const clean = typed.trim();
+  if (!clean || clean === fallback) return fallback;
+  if (clean.startsWith("girsa:")) return clean;
+  const asked = await api.citeOpen(clean);
+  return asked.id;
+}
+
+function openPrintPanel(at: string, slug: string): void {
+  closePrintPanel();
+  const panel = document.createElement("div");
+  panel.className = "print-panel";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", say("printRange"));
+  panel.append(about(say("printRangeWhy")));
+  const from = field(say("printRangeFrom"), { className: "print-from", value: at });
+  const to = field(say("printRangeTo"), { className: "print-to", value: at });
+  const marks = field(say("printIncludeMarks"), { type: "checkbox", className: "print-marks-box" });
+  const row = document.createElement("div");
+  row.className = "print-panel-row";
+  row.append(from, to, marks);
+  const actions = document.createElement("div");
+  actions.className = "print-panel-actions";
+  actions.append(
+    button(say("print"), say("printWhy"), () => {
+      closePrintPanel();
+      tap(runPrint(at, slug, from.value, to.value, marks.checked));
+    }),
+    shut(() => closePrintPanel()),
+  );
+  panel.append(row, actions);
+  document.body.append(panel);
+  printPanel = panel;
+  from.focus();
+}
+
+async function runPrint(
+  at: string,
+  slug: string,
+  fromTyped: string,
+  toTyped: string,
+  includeMarks: boolean,
+): Promise<void> {
   try {
-    const what = await printSection(at);
+    const from = await resolvePrintPlace(fromTyped, at);
+    const to = await resolvePrintPlace(toTyped, at);
+    const marks = includeMarks ? await api.marksIn(slug) : undefined;
+    const what = await printSection(at, {
+      from: from !== at || to !== at ? from : undefined,
+      to: from !== at || to !== at ? to : undefined,
+      marks,
+    });
     // Said out loud, because a print dialogue tells the reader that something
     // happened and not what — and on a machine whose printer is a PDF writer,
     // the file lands under a name nobody chose.
     announce(`${say("printReady")} — ${what}`, false);
   } catch (e) {
-    announce(trouble(e, "print").said, true);
+    announce(trouble(e, "print").said, true, trouble(e, "print").detail);
   }
 }
 
@@ -1893,6 +1957,18 @@ function toolBar(): HTMLElement {
   // settings rather than gestures, and a toolbar that carried one of the two
   // taught a reader that the other did not exist.
   const setup = button(say("settings"), say("settingsWhy"), () => void settingsview.toggle());
+  daf.classList.add("tools-advanced");
+  theme.classList.add("tools-advanced");
+  ruler.classList.add("tools-advanced");
+  nikud.classList.add("tools-advanced");
+  showing.classList.add("tools-advanced");
+  setup.classList.add("tools-advanced");
+  const moreTools = button(say("moreTools"), say("moreToolsWhy"), () => {
+    const open = bar.classList.toggle("is-more-open");
+    moreTools.setAttribute("aria-expanded", String(open));
+  });
+  moreTools.classList.add("tools-more-toggle");
+  moreTools.setAttribute("aria-expanded", "false");
   const activeTab = state?.workspace.active ?? 0;
   const returnTo = backs.peek(activeTab);
   if (returnTo) {
@@ -1905,7 +1981,7 @@ function toolBar(): HTMLElement {
     back.dataset.back = returnTo.slug;
     bar.append(back);
   }
-  bar.append(daf, theme, ruler, nikud, showing, smaller, bigger, setup, where);
+  bar.append(daf, theme, ruler, nikud, showing, smaller, bigger, setup, moreTools, where);
 
   // Presence (spec.md §10.6): the affordance is never offered when it would
   // fail. Live, it is a button; not live, it is a word saying which of the two
@@ -1918,7 +1994,7 @@ function toolBar(): HTMLElement {
         say("sendToKsavWhy"),
         () => void sendToKsav(),
       );
-      send.classList.add("tool-wide");
+      send.classList.add("tool-wide", "tools-advanced");
       bar.append(send);
     } else {
       // Three states, three sentences, and the transport's own English behind the
@@ -3322,7 +3398,8 @@ function closePageMenu(): void {
 function openPageMenu(x: number, y: number, paneId: PaneId): void {
   closePageMenu();
   const view = views.get(paneId);
-  if (!view) return;
+  const scan = scans.get(paneId);
+  if (!view && !scan) return;
   const menu = document.createElement("div");
   menu.className = "page-menu";
   menu.setAttribute("role", "menu");
@@ -3341,13 +3418,16 @@ function openPageMenu(x: number, y: number, paneId: PaneId): void {
     });
     menu.append(b);
   };
-  item(say("menuCopy"), say("menuCopyWhy"), () => tap(copySource()));
-  item(say("menuNote"), say("menuNoteWhy"), () => tap(noteHere()));
-  item(say("menuMark"), say("menuMarkWhy"), () => tap(markHere(false)));
-  item(say("menuBookmark"), say("menuBookmarkWhy"), () => tap(markHere(true)));
-  item(say("bookStart"), say("bookStartWhy"), () => tap(toggleStartPage(paneId)));
-  item(say("menuCorrect"), say("menuCorrectWhy"), () => correct());
-  item(say("links"), say("linksWhy"), () => tap(showLinks()));
+  if (view) {
+    item(say("menuCopy"), say("menuCopyWhy"), () => tap(copySource()));
+    item(say("menuNote"), say("menuNoteWhy"), () => tap(noteHere()));
+    item(say("menuMark"), say("menuMarkWhy"), () => tap(markHere(false)));
+    item(say("menuBookmark"), say("menuBookmarkWhy"), () => tap(markHere(true)));
+    item(say("bookStart"), say("bookStartWhy"), () => tap(toggleStartPage(paneId)));
+    item(say("menuCorrect"), say("menuCorrectWhy"), () => correct());
+    item(say("links"), say("linksWhy"), () => tap(showLinks()));
+  }
+  item(say("menuReport"), say("menuReportWhy"), () => tap(reportProblem(paneId)));
   document.body.append(menu);
   menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - 240))}px`;
   menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - 230))}px`;
@@ -3366,6 +3446,40 @@ function openPageMenu(x: number, y: number, paneId: PaneId): void {
   menu.querySelector<HTMLButtonElement>("button")?.focus();
 }
 
+/** G11/I4: save a report bundle with the sefer, place, passage and last
+ * refusal — a file the reader can send, never uploaded anywhere. */
+async function reportProblem(paneId: PaneId): Promise<void> {
+  const open = tab();
+  const pane = open?.panes.find((p) => p.id === paneId);
+  if (!pane) return;
+  const view = views.get(paneId);
+  const scan = scans.get(paneId);
+  const chosen = view?.selection();
+  const selected =
+    chosen && chosen !== "none" && chosen !== "elsewhere"
+      ? (view?.fixSelection()?.words ?? "")
+      : "";
+  const passage = view?.contextText() || scan?.textOfPage() || "";
+  const place = scan ? `${say("page")} ${scan.here()}` : (view?.here() ?? "");
+  const body = reportText({
+    sefer: titleOf(pane.slug),
+    slug: pane.slug,
+    place,
+    selected,
+    passage,
+    trouble: lastTrouble ?? undefined,
+    window: navigator.userAgent,
+    when: new Date().toISOString(),
+  });
+  try {
+    const saved = await api.saveReport(body);
+    announce(`${say("reportSaved")} — ${saved.path}`, false);
+  } catch (e) {
+    const said = trouble(e, "save_report");
+    announce(said.said, true, said.detail);
+  }
+}
+
 /**
  * A line the window says and then stops saying.
  *
@@ -3373,7 +3487,10 @@ function openPageMenu(x: number, y: number, paneId: PaneId): void {
  * the same arrangement `sayTrouble` makes for an element, for the one surface
  * that is not an element anybody hands over.
  */
+let lastTrouble: string | null = null;
+
 function announce(words: string, trouble: boolean, detail?: string): void {
+  if (trouble) lastTrouble = detail ?? words;
   if (!root) return;
   let toast = root.querySelector<HTMLElement>(".said");
   if (!toast) {

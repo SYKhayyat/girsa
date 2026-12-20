@@ -136,6 +136,56 @@ pub(crate) fn sefer_sheet(shared: tauri::State<'_, Shared>, at: String) -> Resul
     })
 }
 
+/// A printable range between two places in one sefer (G12), with the same
+/// header and credits as a section sheet.
+#[tauri::command(async)]
+pub(crate) fn sefer_sheet_range(
+    shared: tauri::State<'_, Shared>,
+    from: String,
+    to: String,
+) -> Result<Sheet, String> {
+    let from: SegmentId = from.parse().map_err(|e| format!("{e}"))?;
+    let to: SegmentId = to.parse().map_err(|e| format!("{e}"))?;
+    if from.work() != to.work() {
+        return Err(refuse(
+            Code::NoSuch,
+            format!("{from} and {to} are not in the same sefer"),
+        ));
+    }
+    hold(&shared, from.work())?;
+    let mut state = shared.lock().map_err(|_| State::poisoned())?;
+    let pointing = state.session.pointing;
+    let shemos = state.session.shemos;
+    let style = state.session.cite;
+    let (sefer, lexicon) = state.reading(from.work())?;
+    let (a, b) = girsa_app::printing::run_between(sefer, &from, &to).ok_or_else(|| {
+        refuse(Code::NoSuch, format!("{from} — {to} is not a range in this sefer"))
+    })?;
+    let mut lines: Vec<Line> = sefer.segments[a..b]
+        .iter()
+        .map(|s| Line::of(sefer, s, pointing, shemos, style, lexicon))
+        .collect();
+    let whole_address = |line: Option<&Line>| {
+        line.map(|l| {
+            if l.above.is_empty() {
+                l.address.clone()
+            } else {
+                format!("{} {}", l.above, l.address)
+            }
+        })
+        .unwrap_or_default()
+    };
+    let address = whole_address(lines.first());
+    let to_address = whole_address(lines.last());
+    girsa_app::view::only_when_it_changes(&mut lines);
+    Ok(Sheet {
+        title: girsa_app::printing::header(sefer),
+        address,
+        to_address,
+        lines,
+    })
+}
+
 /// A printable run of a sefer, with what has to be on the page beside it.
 #[derive(Serialize)]
 pub(crate) struct Sheet {

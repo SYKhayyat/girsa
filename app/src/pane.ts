@@ -1436,6 +1436,17 @@ export class PaneView {
     };
   }
 
+  /** The words of the line the reader is standing on, for a report bundle. */
+  contextText(): string {
+    const here = this.here();
+    if (!here || !this.text) return "";
+    const at = this.byId.get(here);
+    if (at === undefined) return "";
+    const line = this.lines[at];
+    if (!line) return "";
+    return line.runs.map((run) => run.text).join("");
+  }
+
   /** The corrections on the line the reader is standing on. */
   fixesHere(): { at: string; fixed: FixMark[]; printed: string | null } | null {
     const here = this.here();

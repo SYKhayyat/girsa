@@ -110,6 +110,7 @@ export type Doing =
   // arrangement, and the button's whole job is to change it.
   | "follow"
   | "keep_mefarshim"
+  | "save_report"
   | "general";
 
 export interface Trouble {
@@ -162,6 +163,7 @@ const DOING: Record<Doing, () => string> = {
   ruler: () => say("doingRuler"),
   follow: () => say("doingFollow"),
   keep_mefarshim: () => say("doingKeepMefarshim"),
+  save_report: () => say("doingSaveReport"),
   general: () => say("doingSomething"),
 };
 

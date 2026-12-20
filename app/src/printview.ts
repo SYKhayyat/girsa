@@ -27,8 +27,9 @@
 // be true outside it — `girsa-export` puts the same four lines at the head of a
 // `.docx`, and a sheet of paper is a file leaving by another road.
 
-import { api, type Sheet } from "./api.ts";
+import { api, type MarkRow, type Sheet } from "./api.ts";
 import { lineElement } from "./pane.ts";
+import { say } from "./say.ts";
 
 /** Where the sheet is built. One, reused, and empty the rest of the time. */
 let sheet: HTMLElement | null = null;
@@ -64,16 +65,36 @@ function surface(): HTMLElement {
   return sheet;
 }
 
+export interface PrintOptions {
+  /** The two ends of a range (G12). Absent prints the current section. */
+  from?: string;
+  to?: string;
+  /** The reader's marks; only highlights on printed lines are listed. */
+  marks?: MarkRow[];
+}
+
+/** The marks that land on the printed lines, in the order the lines have them. */
+export function marksOn(lines: Sheet["lines"], marks: MarkRow[]): MarkRow[] {
+  const ids = new Set(lines.map((line) => line.id));
+  return marks.filter(
+    (mark) => mark.kind === "highlight" && !mark.stale && ids.has(mark.at),
+  );
+}
+
 /**
- * Put the section a line is in onto paper.
+ * Put the section a line is in onto paper, or a chosen range between two
+ * places, with the reader's highlights when asked (G12).
  *
  * Returns what it printed, so the caller can say it out loud — a print dialogue
  * that opens over the window tells the reader *something* happened and not
  * *what*, and on a machine whose printer is a PDF writer the file lands
  * somewhere with a name nobody chose.
  */
-export async function printSection(at: string): Promise<string> {
-  const found: Sheet = await api.seferSheet(at);
+export async function printSection(at: string, options: PrintOptions = {}): Promise<string> {
+  const found: Sheet =
+    options.from && options.to
+      ? await api.seferSheetRange(options.from, options.to)
+      : await api.seferSheet(at);
   const page = surface();
   page.replaceChildren();
 
@@ -95,6 +116,23 @@ export async function printSection(at: string): Promise<string> {
   page.append(head);
 
   for (const line of found.lines) page.append(...lineElement(line));
+
+  const marks = marksOn(found.lines, options.marks ?? []);
+  if (marks.length > 0) {
+    const section = document.createElement("section");
+    section.className = "print-marks";
+    const title = document.createElement("h2");
+    title.textContent = say("printMarksTitle");
+    section.append(title);
+    const list = document.createElement("ul");
+    for (const mark of marks) {
+      const item = document.createElement("li");
+      item.textContent = mark.label ? `${mark.label}: ${mark.was}` : mark.was;
+      list.append(item);
+    }
+    section.append(list);
+    page.append(section);
+  }
 
   // The class is what the print stylesheet keys off, and it comes off again
   // whether the dialogue was accepted or dismissed — `print()` returns when the

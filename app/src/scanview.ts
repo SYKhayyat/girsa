@@ -282,6 +282,11 @@ export class ScanView {
     return this.page;
   }
 
+  /** The page's text as currently read, for a report bundle. */
+  textOfPage(): string {
+    return this.words ? pageText(this.words.words) : "";
+  }
+
   /**
    * Warm one page's layout without drawing it. Called for the next page after
    * a turn and by the window for the other open tabs, one at a time.
