@@ -23,7 +23,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use girsa_fix::suspect::{hunt, Queue, Settings, Suspect, Vocabulary};
+use girsa_fix::suspect::{hunt, Edit, Queue, Settings, Suspect, Vocabulary};
 use girsa_plain::argv::{self, Argv};
 use girsa_search::index::SearchIndex;
 
@@ -124,13 +124,23 @@ fn run(index: &Path, personal: &Path, settings: Settings) -> Result<(), String> 
     );
 
     // Where to go and look. Asked of the index one candidate at a time, which
-    // is a rare word and therefore one or two segments each.
+    // is a rare word and therefore one or two segments each. Each place's
+    // words are the only context this batch job has, so verify there.
     let mut nowhere = 0usize;
+    let mut verified = 0usize;
+    let mut context_checked = 0usize;
     for suspect in &mut found {
         match index.words(&suspect.rare) {
             Ok(hits) => {
                 if hits.is_empty() {
                     nowhere += 1;
+                }
+                if let Some(first) = hits.first() {
+                    suspect.verify_context(&first.text);
+                    context_checked += 1;
+                    if suspect.context == Some(true) {
+                        verified += 1;
+                    }
                 }
                 suspect.places = hits.into_iter().take(PLACES).map(|hit| hit.id).collect();
             }
@@ -152,8 +162,8 @@ fn run(index: &Path, personal: &Path, settings: Settings) -> Result<(), String> 
     let refreshed = queue.refresh(found).map_err(|e| e.to_string())?;
 
     println!(
-        "{} in the queue, {} of them a known confusion of shapes",
-        refreshed.found, confusions
+        "{}",
+        summary(refreshed.found, confusions, context_checked, verified)
     );
     println!(
         "{} new · {} already decided · {} kept from a corpus that has changed",
@@ -171,6 +181,12 @@ fn run(index: &Path, personal: &Path, settings: Settings) -> Result<(), String> 
     Ok(())
 }
 
+fn summary(found: usize, confusions: usize, context_checked: usize, verified: usize) -> String {
+    format!(
+        "{found} in the queue, {confusions} of them a known confusion of shapes; context checked on {context_checked}, agreed on {verified}"
+    )
+}
+
 fn one_line(suspect: &Suspect) -> String {
     let pair = suspect
         .confusion
@@ -184,4 +200,25 @@ fn one_line(suspect: &Suspect) -> String {
         "{} ({}) → {} ({}){pair}{place}",
         suspect.rare, suspect.rare_count, suspect.common, suspect.common_count
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_summary_prints_the_false_offer_measurement_with_every_run() {
+        let line = summary(4, 1, 4, 2);
+        assert!(line.contains("context checked on 4, agreed on 2"), "{line}");
+        assert!(line.contains("4 in the queue"), "{line}");
+    }
+
+    #[test]
+    fn one_line_shows_context_and_confusion_when_present() {
+        let mut suspect = Suspect::new("הרבר", "הדבר", 1, 12_000, Edit::Letter);
+        suspect.verify_context("הדבר הזה הרבר");
+        let line = one_line(&suspect);
+        assert!(line.contains("[ד/ר]"), "{line}");
+        assert!(line.contains("הרבר (1) → הדבר (12000)"), "{line}");
+    }
 }

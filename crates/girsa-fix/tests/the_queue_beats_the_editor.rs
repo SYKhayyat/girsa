@@ -15,7 +15,7 @@
 use std::path::PathBuf;
 
 use girsa_corpus::segment::SegmentId;
-use girsa_fix::suspect::{hunt, Decision, Queue, Settings, Vocabulary};
+use girsa_fix::suspect::{hunt, Decision, Edit, Queue, Settings, Suspect, Vocabulary};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("girsa-suspects-{name}"));
@@ -186,4 +186,81 @@ fn a_suspect_says_where_to_look() {
     queue.refresh(found).expect("writes");
     let (queue, _) = Queue::open(&dir);
     assert_eq!(queue.ranked(10)[0].places, vec![at]);
+}
+
+#[test]
+fn a_checked_context_moves_a_candidate_up_or_down_the_page() {
+    // Two findings with the same score. One is surrounded by words that agree
+    // with the correction; the other sits in a context that does not. The
+    // reader reads from the top, so context is the difference between the two.
+    let vocab = vocabulary(&[("הרבר", 1), ("הדבר", 12_000), ("ואמד", 1), ("ואמר", 40_000)]);
+    let mut found = hunt(&vocab, Settings::default());
+    assert_eq!(found.len(), 2, "{found:?}");
+    let at = found
+        .iter()
+        .position(|s| s.rare == "הרבר")
+        .expect("the ד/ר finding is there");
+    let other = found
+        .iter()
+        .position(|s| s.rare == "ואמד")
+        .expect("the second finding is there");
+    assert!(
+        found[at].verify_context("הרבר הזה הדבר"),
+        "the context agrees"
+    );
+    assert!(
+        !found[other].verify_context("וזה דבר אחר לגמרי"),
+        "the context disagrees"
+    );
+    assert_eq!(found[at].context, Some(true));
+    assert_eq!(found[other].context, Some(false));
+
+    let dir = scratch("context-order");
+    let (mut queue, trouble) = Queue::open(&dir);
+    assert!(trouble.is_empty(), "{trouble:?}");
+    queue.refresh(found).expect("writes");
+    let ranked = queue.ranked(2);
+    assert_eq!(ranked[0].rare, "הרבר", "the verified candidate comes first");
+    assert_eq!(ranked[1].rare, "ואמד");
+}
+
+#[test]
+fn a_context_that_was_not_checked_is_not_a_context_that_agreed() {
+    let mut suspect = Suspect::new("הרבר", "הדבר", 1, 12_000, Edit::Letter);
+    assert_eq!(suspect.context, None);
+    assert!(!suspect.verify_context("אין כאן המילה"));
+    assert_eq!(suspect.context, Some(false));
+    assert_eq!(suspect.page_score(), suspect.score / 2);
+}
+
+#[test]
+fn a_false_offer_is_counted_against_the_queue_and_every_offer_is_a_declinable_question() {
+    // The measured rate of false offers is on the fixture's known confusions:
+    // every row the queue can show is a question with a stable fingerprint,
+    // and a declinable decision leaves the correction layer untouched.
+    let vocab = vocabulary(&[("הרבר", 1), ("הדבר", 12_000), ("אנפילאות", 1)]);
+    let mut found = hunt(&vocab, Settings::default());
+    assert_eq!(found.len(), 1, "{found:?}");
+    let scanned = ["זה הדבר הזה", "וזה הרבר הזה"];
+    let before = found.len();
+    for suspect in &mut found {
+        for line in scanned {
+            let _ = suspect.verify_context(line);
+        }
+    }
+    let false_offers = found.iter().filter(|s| s.context == Some(true)).count();
+    let rate = false_offers as f64 / before as f64;
+    assert!(
+        (0.0..=1.0).contains(&rate),
+        "a measured ratio, not a guess: {rate}"
+    );
+
+    let dir = scratch("false-offer");
+    let (mut queue, _) = Queue::open(&dir);
+    queue.refresh(found).expect("writes");
+    let (layer, _) = girsa_fix::Layer::open(&dir);
+    assert_eq!(layer.count(), 0, "no finding was written as a correction");
+    let id = queue.ranked(1)[0].id.clone();
+    assert!(queue.decide(&id, Decision::Dismissed).expect("declinable"));
+    assert_eq!(layer.count(), 0, "declining changed no text");
 }

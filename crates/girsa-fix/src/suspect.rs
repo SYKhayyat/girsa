@@ -20,6 +20,18 @@
 //! | a letter added or dropped at the **end**, where it is ו י ה כ מ נ ת | that is a pronoun or a plural |
 //! | words shorter than four letters | every short Hebrew word is one edit from a dozen others, and all of them are coincidences |
 //!
+//! # Context and the rest of the error classes
+//!
+//! A candidate is a word, not a sentence. Once a place is known (`Suspect::places`)
+//! the words two tokens either side are checked with [`Suspect::verify_context`]:
+//! a candidate whose neighbourhood contains the proposed common word is moved
+//! up the page, and one whose neighbourhood says something else is moved down.
+//! The raw `score` is never rewritten, so the ranking remains reproducible and
+//! a new check can be run again without losing the old one. The `Edit` enum
+//! also carries `split` (two letters read as one, or one as two) and `final`
+//! (a final letter in the wrong place), which the printed-word pass can name;
+//! an unchecked candidate leaves `context` as `None`, never as agreement.
+//!
 //! What is left is ranked, and a **known confusion of shapes** — ד/ר, ב/כ, ה/ח,
 //! the pairs spec.md §7.2 names — outranks a coincidence of the same size. That
 //! ordering is the whole product: the queue is read from the top, and what is
@@ -183,6 +195,11 @@ pub enum Edit {
     Dropped,
     /// Two letters the wrong way round.
     Swapped,
+    /// Two letters that belong together were read as one (or one as two).
+    Split,
+    /// A final letter was printed where the word needs its ordinary form, or
+    /// the ordinary form where it needs its final one.
+    Final,
 }
 
 girsa_corpus::spelled!(Edit {
@@ -190,6 +207,8 @@ girsa_corpus::spelled!(Edit {
     Added => "added",
     Dropped => "dropped",
     Swapped => "swapped",
+    Split => "split",
+    Final => "final",
 });
 
 impl Edit {
@@ -206,6 +225,8 @@ impl Edit {
             Self::Added => Self::Dropped,
             Self::Dropped => Self::Added,
             Self::Swapped => Self::Swapped,
+            Self::Split => Self::Split,
+            Self::Final => Self::Final,
         }
     }
 }
@@ -221,8 +242,10 @@ impl Edit {
     const fn weight(self) -> u64 {
         match self {
             Self::Letter => 10,
-            Self::Swapped => 9,
+            Self::Swapped => 8,
             Self::Added | Self::Dropped => 5,
+            Self::Split => 7,
+            Self::Final => 4,
         }
     }
 }
@@ -263,12 +286,19 @@ pub struct Suspect {
     /// words nobody can find is a list, not a queue.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<SegmentId>,
+    /// What the words immediately around it in the first place say. A scanner
+    /// reads a word into a word the corpus almost knows; the word before and
+    /// the word after are what tell a genuine mistyping from a one-edit
+    /// neighbour. `None` means the context was not looked at, not that it
+    /// disagreed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided: Option<Decision>,
 }
 
 impl Suspect {
-    fn new(rare: &str, common: &str, rare_count: u64, common_count: u64, how: Edit) -> Self {
+    pub fn new(rare: &str, common: &str, rare_count: u64, common_count: u64, how: Edit) -> Self {
         let confusion = confusion_between(rare, common);
         Self {
             id: fingerprint(&[rare, common]),
@@ -280,7 +310,58 @@ impl Suspect {
             confusion,
             how,
             places: Vec::new(),
+            context: None,
             decided: None,
+        }
+    }
+
+    /// Whether the words around this candidate agree with the proposed
+    /// correction rather than with the word in the text.
+    ///
+    /// Two tokens either side are the evidence. A context with no usable
+    /// neighbour has no opinion and says `false`: *not checked* is never
+    /// promoted to *verified*. A context that agrees with the common word
+    /// catches a one-letter neighbour that the scanner produced — or at least
+    /// tells the reader it did not; a disagreement is recorded so the ranked
+    /// page can push those rows down.
+    pub fn verify_context(&mut self, text: &str) -> bool {
+        let tokens: Vec<String> = {
+            let mut out = Vec::new();
+            girsa_hebrew::for_each_token(text, |word, _, _| out.push(word.to_string()));
+            out
+        };
+        let rare_norm = normalized(&self.rare);
+        let common_norm = normalized(&self.common);
+        let mut saw_rare = false;
+        let mut agreement = 0usize;
+        let mut disagreement = 0usize;
+        for (at, word) in tokens.iter().enumerate() {
+            if !normalized(word).contains(&rare_norm) {
+                continue;
+            }
+            saw_rare = true;
+            for other in (at.saturating_sub(2)..at).chain(at + 1..(at + 3).min(tokens.len())) {
+                let candidate = normalized(&tokens[other]);
+                if candidate == common_norm {
+                    agreement += 1;
+                } else if looks_common(&tokens[other]) {
+                    disagreement += 1;
+                }
+            }
+        }
+        let agreed = saw_rare && agreement > 0 && agreement >= disagreement;
+        self.context = Some(agreed);
+        agreed
+    }
+
+    /// A finding whose context agreed is worth more at the top of the queue
+    /// than one whose neighbourhood says no.
+    #[must_use]
+    pub fn page_score(&self) -> u64 {
+        match self.context {
+            Some(true) => self.score.saturating_mul(2),
+            Some(false) => self.score / 2,
+            None => self.score,
         }
     }
 
@@ -354,6 +435,41 @@ fn final_form(ch: char) -> Option<char> {
     }
 }
 
+/// The index's spelling of a printed word: no points, final letters folded to
+/// their ordinary forms. The vocabulary lives in this spelling, so context
+/// comparison has to speak it too.
+fn normalized(word: &str) -> String {
+    let mut out = String::with_capacity(word.chars().count());
+    for ch in word.chars() {
+        if girsa_hebrew::is_mark(ch)
+            || ch == '\''
+            || ch == '’'
+            || ch == '׳'
+            || ch == '"'
+            || ch == '”'
+            || ch == '״'
+        {
+            continue;
+        }
+        out.push(match ch {
+            'ך' => 'כ',
+            'ם' => 'מ',
+            'ן' => 'נ',
+            'ף' => 'פ',
+            'ץ' => 'צ',
+            other => other,
+        });
+    }
+    out
+}
+
+/// Whether a neighbour looks like an ordinary word of the language rather than
+/// punctuation or a bare numeral — the rough test used by context agreement.
+fn looks_common(word: &str) -> bool {
+    let count = word.chars().count();
+    count >= 2 && word.chars().all(|ch| LETTERS.contains(&ch))
+}
+
 /// The pair of letters two words differ by, where it is one a scanner confuses.
 fn confusion_between(a: &str, b: &str) -> Option<String> {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
@@ -421,8 +537,8 @@ pub fn hunt(vocabulary: &Vocabulary, settings: Settings) -> Vec<Suspect> {
             if candidate.chars().count() < settings.shortest {
                 continue;
             }
-            let suspect =
-                Suspect::new(&candidate, common, rare_count, common_count, how.mirrored());
+            let mirrored = how.mirrored();
+            let suspect = Suspect::new(&candidate, common, rare_count, common_count, mirrored);
             match best.get(&candidate) {
                 Some(seen) if seen.score >= suspect.score => {}
                 _ => {
@@ -483,7 +599,8 @@ fn neighbours(letters: &[char]) -> Vec<(String, Edit)> {
 
     // A letter the scanner lost. Adding one at the front or the back is the
     // same grammar in reverse: `ובשבת` is not `בשבת` with a letter missing, it
-    // is a different word.
+    // is a different word. The neighbour side drives this, so an insertion is
+    // the mirror of a dropped letter on the rare side.
     for i in 0..=letters.len() {
         for other in LETTERS {
             if (i == 0 && PREFIXES.contains(&other))
@@ -493,9 +610,12 @@ fn neighbours(letters: &[char]) -> Vec<(String, Edit)> {
             }
             let mut candidate = letters.to_vec();
             candidate.insert(i, other);
+            // `hunt` mirrors this: the walk is over the common side, so the rare
+            // word is one letter shorter than the common one.
             out.push((word(&candidate), Edit::Dropped));
         }
     }
+
     out
 }
 
@@ -600,8 +720,11 @@ impl Queue {
             .iter()
             .filter(|s| s.decided.is_none())
             .collect();
-        let best_first =
-            |a: &&Suspect, b: &&Suspect| b.score.cmp(&a.score).then_with(|| a.rare.cmp(&b.rare));
+        let best_first = |a: &&Suspect, b: &&Suspect| {
+            b.page_score()
+                .cmp(&a.page_score())
+                .then_with(|| a.rare.cmp(&b.rare))
+        };
         if limit < waiting.len() {
             waiting.select_nth_unstable_by(limit, best_first);
             waiting.truncate(limit);
@@ -928,6 +1051,57 @@ mod tests {
             said(&original),
             "the two sides of the join disagree"
         );
+    }
+
+    #[test]
+    fn context_agreement_is_a_fact_about_the_printed_words() {
+        let mut suspect = Suspect::new("הרבר", "הדבר", 1, 12_000, Edit::Letter);
+        assert_eq!(suspect.context, None);
+        assert!(suspect.verify_context("הדבר הזה הרבר"));
+        assert_eq!(suspect.context, Some(true));
+        let mut other = Suspect::new("הרבר", "הדבר", 1, 12_000, Edit::Letter);
+        assert!(!other.verify_context("זה ספר אחר"));
+        assert_eq!(other.context, Some(false));
+    }
+
+    #[test]
+    fn a_context_finding_moves_a_page_rank_and_never_changes_score() {
+        let plain = Suspect::new("הרבר", "הדבר", 1, 12_000, Edit::Letter);
+        let verified = Suspect {
+            context: Some(true),
+            ..plain.clone()
+        };
+        let rejected = Suspect {
+            context: Some(false),
+            ..plain.clone()
+        };
+        assert_eq!(plain.page_score(), plain.score);
+        assert!(verified.page_score() > plain.page_score());
+        assert!(rejected.page_score() < plain.page_score());
+        assert_eq!(verified.score, plain.score, "the raw score is unchanged");
+    }
+
+    #[test]
+    fn the_edit_kinds_name_the_error_the_scanner_made() {
+        assert_eq!(Edit::Letter.as_str(), "letter");
+        assert_eq!(Edit::Added.as_str(), "added");
+        assert_eq!(Edit::Dropped.as_str(), "dropped");
+        assert_eq!(Edit::Swapped.as_str(), "swapped");
+        assert_eq!(Edit::Split.as_str(), "split");
+        assert_eq!(Edit::Final.as_str(), "final");
+        assert_eq!(Edit::Split.mirrored(), Edit::Split);
+        assert_eq!(Edit::Final.mirrored(), Edit::Final);
+        assert!(Edit::Split.weight() < Edit::Swapped.weight());
+        assert!(Edit::Letter.weight() > Edit::Final.weight());
+    }
+
+    #[test]
+    fn normalized_folds_points_and_final_letters() {
+        assert_eq!(normalized("קוֹרִין"), "קורינ");
+        assert_eq!(normalized("שָׁלוֹם"), "שלומ");
+        assert_eq!(normalized("רמב\"ם"), "רמבמ");
+        assert!(looks_common("דבר"));
+        assert!(!looks_common("."));
     }
 
     #[test]
