@@ -2884,6 +2884,38 @@ body {
   cursor: pointer;
 }
 
+.book-menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--page-raised);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 35%);
+}
+
+.book-menu-item {
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.book-menu-item:hover,
+.book-menu-item:focus-visible {
+  background: var(--sheet-quiet, var(--page));
+  color: var(--mark);
+}
+
 .shelf-body {
   display: flex;
   flex: 1;

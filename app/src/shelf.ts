@@ -182,6 +182,9 @@ export class ShelfView {
   private mapMode = false;
   private readonly mapToggle: HTMLButtonElement;
   private readonly mapFilter: HTMLInputElement;
+  /** B4: the right-click menu on one sefer in the list. */
+  private menu: HTMLElement | null = null;
+  private menuCleanup: (() => void) | null = null;
 
   constructor() {
     this.element = document.createElement("div");
@@ -289,6 +292,7 @@ export class ShelfView {
   }
 
   close(): void {
+    this.closeMenu();
     this.element.hidden = true;
     this.element.classList.remove("is-docked", "is-small");
     undock("shelf");
@@ -610,6 +614,69 @@ export class ShelfView {
     return row;
   }
 
+  private closeMenu(): void {
+    this.menu?.remove();
+    this.menu = null;
+    this.menuCleanup?.();
+    this.menuCleanup = null;
+  }
+
+  /** B4: the sefer's verbs at the pointer, wired to the same doors as the row's
+   * buttons and the shelf's click. */
+  private openBookMenu(card: Card, x: number, y: number): void {
+    this.closeMenu();
+    const menu = document.createElement("div");
+    menu.className = "book-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", sefer(card));
+    const item = (label: string, why: string, run: () => void): void => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "book-menu-item";
+      b.setAttribute("role", "menuitem");
+      b.textContent = label;
+      b.title = why;
+      b.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.closeMenu();
+        run();
+      });
+      menu.append(b);
+    };
+    item(say("open"), say("openSefer"), () => {
+      this.dock();
+      this.opened(card.slug, "tab");
+    });
+    item(say("openNewTab"), say("newTabWhy"), () => {
+      this.dock();
+      this.opened(card.slug, "newTab");
+    });
+    item(say("openHere"), say("openHere"), () => {
+      this.dock();
+      this.opened(card.slug, "here");
+    });
+    item(say("bookTitle"), say("bookWhy"), () => this.book?.(card.slug));
+    this.element.append(menu);
+    const left = Math.max(8, Math.min(x, window.innerWidth - 240));
+    const top = Math.max(8, Math.min(y, window.innerHeight - 180));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    this.menu = menu;
+    const away = (event: PointerEvent): void => {
+      if (!menu.contains(event.target as Node)) this.closeMenu();
+    };
+    const key = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") this.closeMenu();
+    };
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key, true);
+    this.menuCleanup = () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", key, true);
+    };
+    menu.querySelector<HTMLButtonElement>("button")?.focus();
+  }
+
   private card(card: Card): HTMLElement {
     const row = document.createElement("div");
     row.className = "shelf-work";
@@ -650,6 +717,10 @@ export class ShelfView {
     row.addEventListener("click", () => {
       this.dock();
       this.opened(card.slug, "tab");
+    });
+    row.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      this.openBookMenu(card, event.clientX, event.clientY);
     });
     row.addEventListener("dragstart", (event) => {
       this.held = { what: "work", id: card.slug, from: this.chosen };

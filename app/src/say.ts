@@ -68,6 +68,7 @@ const WORDS = {
     "לשונית חדשה — גם לספר שכבר פתוח",
     "a new tab — for a sefer already open too",
   ] as Both,
+  openNewTab: ["פתח בלשונית חדשה", "Open in a new tab"] as Both,
   closeTab: ["סגור", "Close"] as Both,
   closeOthers: ["סגור אחרים", "Close others"] as Both,
   closeOthersWhy: [

@@ -892,6 +892,14 @@ are kept as history, not as work to pick up.
   `aspectRatio` in the browser tests. **Not verified**: the Tauri window was
   not driven; `gh` was signed out and the box on the issue is not ticked.
 
+- [x] #67 B4 the book context menu: right-clicking a sefer in the shelf list
+  opens a menu at the pointer with *Open*, *Open in a new tab*, *Open here,
+  beside what I am reading*, and *About this sefer* — the same doors as the row
+  and its buttons, with Escape/outside-click closing and the first item focused.
+  The site's per-book *pin* is not included because Girsa has no book-pin model
+  (only shelves and pinned commentaries). **Not verified**: the Tauri window was
+  not driven; `gh` was signed out and the box on the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud
