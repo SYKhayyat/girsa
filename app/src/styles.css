@@ -1435,6 +1435,10 @@ body {
   opacity: 0.55;
 }
 
+.tool.is-on {
+  color: var(--mark);
+}
+
 /* --- links, and repairing them (W23) -----------------------------------
  *
  * A drawer down the side, like the queue. Two things are load-bearing rather

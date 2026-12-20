@@ -1631,6 +1631,25 @@ const WORDS = {
   bookNoteSave: ["שמור הערה", "Save the note"] as Both,
   bookNoteSaved: ["ההערה נשמרה", "The note was saved"] as Both,
   doingBook: ["קריאת פרטי הספר", "reading the sefer's details"] as Both,
+  bookStart: ["פתיחה תמיד כאן", "Always open here"] as Both,
+  bookStartWhy: [
+    "כשהספר הזה ייפתח, הוא יתחיל במקום שאתה עומד בו עכשיו במקום האחרון שקראת",
+    "when this sefer opens, start at the place you are standing in now instead of where you last stopped",
+  ] as Both,
+  bookStartOn: [
+    "הספר נפתח במקום שקבעת — לחץ כדי לחזור למקום האחרון שקראת",
+    "this sefer opens at the place you set — click to return to the last place you read",
+  ] as Both,
+  bookStartSet: ["נשמר: הספר ייפתח תמיד כאן", "Saved: this sefer will always open here"] as Both,
+  bookStartCleared: [
+    "נשמר: הספר ייפתח במקום האחרון שקראת",
+    "Saved: this sefer opens where you last read",
+  ] as Both,
+  bookStartNoPlace: [
+    "אין כאן מקום קבוע לשמור — עצור על שורה או על עמוד שיש להם כתובת",
+    "there is no permanent place here to save — stand on a line or page that has an address",
+  ] as Both,
+  doingStartPage: ["שמירת מקום הפתיחה", "saving the start page"] as Both,
   tocTitle: ["תוכן הספר", "Contents"] as Both,
   tocWhy: [
     "תוכן הספר — סימנים, פרקים ודפים, לקפוץ ביניהם (Ctrl+Shift+T)",

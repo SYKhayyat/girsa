@@ -109,6 +109,14 @@ pub(crate) struct State {
     /// whether it opens with columns. `girsa_app::gedolah::keep` and `forget`
     /// write the file before they change this, so the two cannot disagree.
     pub(crate) kept: girsa_app::gedolah::Profiles,
+    /// The declared start page for each sefer (C12) —
+    /// `personal/starts.json`, read once when the window opens.
+    ///
+    /// Held beside the session rather than in it: a declared start survives
+    /// finishing the sefer, and the session's last position is what opens when
+    /// nothing is declared. `girsa_app::starts::set_start` writes the file
+    /// before changing this, so the two cannot disagree.
+    pub(crate) starts: girsa_app::starts::Starts,
     /// The loopback desk (W16). Held because dropping it withdraws the endpoint
     /// file — which is exactly how presence stops being reported the moment
     /// this application stops.
@@ -264,6 +272,8 @@ impl State {
             lexicon,
             lane,
         } = opened;
+        let (starts, starts_noted) = girsa_app::starts::Starts::load(&personal);
+        let trouble = trouble.or(starts_noted);
         Self {
             shelf: shelf.map(|shelf| Arc::new(std::sync::RwLock::new(shelf))),
             documents: None,
@@ -278,6 +288,7 @@ impl State {
             session,
             session_path,
             kept,
+            starts,
             desk: None,
             no_post: None,
             lexicon,

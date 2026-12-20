@@ -1170,6 +1170,11 @@ function addControls(view: PaneView, id: PaneId): void {
   const info = button(say("bookTitle"), say("bookWhy"), () => {
     showBook();
   });
+  // C12: declare that this sefer always opens at the place the reader is on.
+  let start!: HTMLButtonElement;
+  start = button(say("bookStart"), say("bookStartWhy"), () => {
+    void toggleStartPage(id, start);
+  });
   // W22: base text + your patches → a file. On the pane, because what is
   // written out is the sefer this pane is reading, corrections and all — and it
   // asks **where**, which it did not.
@@ -1193,6 +1198,7 @@ function addControls(view: PaneView, id: PaneId): void {
   view.addControl(chain);
   view.addControl(contents);
   view.addControl(info);
+  view.addControl(start);
   const move = moveToTab(id);
   if (move) view.addControl(move);
   view.addControl(save);
@@ -1218,6 +1224,12 @@ function addScanControls(view: ScanView, id: PaneId): void {
   const info = button(say("bookTitle"), say("bookWhy"), () => {
     showBook();
   });
+  // C12 applies to a scan's page as well as a text line: a scan page has a
+  // permanent id, and its daf can be the place the sefer always opens at.
+  let start!: HTMLButtonElement;
+  start = button(say("bookStart"), say("bookStartWhy"), () => {
+    void toggleStartPage(id, start);
+  });
   const close = button(say("closePane"), say("closePaneWhy"), async () => {
     try {
       await api.closePane(id);
@@ -1231,7 +1243,36 @@ function addScanControls(view: ScanView, id: PaneId): void {
   view.addControl(beside);
   view.addControl(scrollLink(id));
   view.addControl(info);
+  view.addControl(start);
   view.addControl(close);
+}
+
+/** Set or clear the declared start page for the pane's sefer (C12). */
+async function toggleStartPage(id: PaneId, btn: HTMLButtonElement): Promise<void> {
+  const pane = tab()?.panes.find((p) => p.id === id);
+  if (!pane) return;
+  const here = views.get(id)?.here() ?? scans.get(id)?.currentId() ?? null;
+  if (here === null) {
+    announce(say("bookStartNoPlace"), true);
+    return;
+  }
+  try {
+    const declared = await api.startPage(pane.slug);
+    if (declared === here) {
+      await api.setStartPage(pane.slug, null);
+      btn.classList.remove("is-on");
+      btn.title = say("bookStartWhy");
+      announce(say("bookStartCleared"), false);
+    } else {
+      await api.setStartPage(pane.slug, here);
+      btn.classList.add("is-on");
+      btn.title = say("bookStartOn");
+      announce(say("bookStartSet"), false);
+    }
+  } catch (e) {
+    const t = trouble(e, "start_page");
+    announce(t.said, true, t.detail);
+  }
 }
 
 /** A pane reported a new position. Ask what has to move, and move it. */

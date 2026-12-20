@@ -755,6 +755,20 @@ are kept as history, not as work to pick up.
   note there refuses because a browser has no personal layer. The box on the
   issue is not ticked; `gh` was signed out.
 
+- [x] #67 C12 "always open at this page": a declared start page per sefer in
+  `personal/starts.json` (`girsa_app::starts`, beside the arrangement and kept
+  mefarshim). A pane's `Always open here` button sets it to the current text
+  segment or scan page; clicking again on that page clears it back to *last
+  position*. `open_tab` and `scan` prefer the declared page over the session's
+  remembered position, so the daf being learned opens on its daf even after the
+  reader scrolled elsewhere, and a fresh window reads it back. An unknown sefer
+  or another sefer's segment is refused (`no-sefer`, `no-such`); an unreadable
+  file is kept aside and reported (`unreadable`). Held by the `starts` unit
+  tests, the shell adapter test for `start_page`/`set_start_page`, and the
+  window suite. **Not verified**: the Tauri window was not driven; the browser
+  shim has no personal layer, so setting there refuses and reading answers
+  none. The box on the issue is not ticked; `gh` was signed out.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

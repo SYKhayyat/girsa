@@ -37,7 +37,7 @@
 //! the command reaches, the crate function it forwards to, and the shape it hands
 //! back. What it is not about — that the command is registered, and that the
 //! window passes the argument names the shell declares — is `tools/commands.mjs`,
-//! measured over all 148 on every run.
+//! measured over all 150 on every run.
 //!
 //! # What it does not claim
 //!
@@ -1324,4 +1324,95 @@ fn book_note_is_kept_in_the_personal_layer_and_comes_back_with_the_page() {
         .expect("the page answers from the reopened shelf");
     let reread = serde_json::to_value(&reread).expect("the page serializes");
     assert_eq!(reread["note"], "look at the first Tosfos");
+}
+
+#[test]
+fn a_declared_start_page_is_kept_over_the_last_position_and_can_be_cleared() {
+    use tauri::Manager;
+
+    let (built, personal) = fixture_app("start-page", false);
+    let shared = built.state::<Shared>().clone();
+    let slug = "bavli/berakhot".to_string();
+    let start: girsa_corpus::segment::SegmentId =
+        "girsa:bavli/berakhot/2a:1#1".parse().expect("a segment id");
+    let last: girsa_corpus::segment::SegmentId =
+        "girsa:bavli/berakhot/2a:2#2".parse().expect("a segment id");
+
+    assert_eq!(
+        crate::commands::panes::start_page(shared.clone(), slug.clone())
+            .expect("no declared start is not a refusal"),
+        None
+    );
+    assert_eq!(
+        crate::commands::panes::set_start_page(shared.clone(), slug.clone(), Some(start.clone()))
+            .expect("the start page is kept"),
+        Some(start.clone())
+    );
+    assert_eq!(
+        crate::commands::panes::start_page(shared.clone(), slug.clone()).expect("the start page"),
+        Some(start.clone())
+    );
+    let kept = std::fs::read_to_string(personal.join("starts.json")).expect("starts.json");
+    assert!(kept.contains("bavli/berakhot"), "{kept}");
+
+    // A fresh window reads what the first one saved and opens at it, even when
+    // the session remembers a later line.
+    let again = app(fixture_state(&personal, false));
+    let shared = again.state::<Shared>().clone();
+    assert_eq!(
+        crate::commands::panes::start_page(shared.clone(), slug.clone())
+            .expect("the declared start survived the restart"),
+        Some(start.clone())
+    );
+    {
+        let mut state = shared.lock().expect("unpoisoned");
+        state.session.remember(last.clone());
+    }
+    let pane = crate::commands::panes::open_tab(shared.clone(), slug.clone(), None)
+        .expect("opening a tab");
+    {
+        let state = shared.lock().expect("unpoisoned");
+        assert_eq!(
+            state
+                .session
+                .workspace
+                .pane(pane)
+                .and_then(|pane| pane.at.clone()),
+            Some(start.clone()),
+            "the declared start did not win over the last position"
+        );
+    }
+    crate::commands::panes::close_pane(shared.clone(), pane).expect("closing the pane");
+    assert_eq!(
+        crate::commands::panes::set_start_page(shared.clone(), slug.clone(), None)
+            .expect("clearing the declared start"),
+        None
+    );
+    let pane = crate::commands::panes::open_tab(shared.clone(), slug.clone(), None)
+        .expect("opening a tab again");
+    {
+        let state = shared.lock().expect("unpoisoned");
+        assert_eq!(
+            state
+                .session
+                .workspace
+                .pane(pane)
+                .and_then(|pane| pane.at.clone()),
+            Some(last),
+            "with nothing declared, the last position opens"
+        );
+    }
+
+    let foreign: girsa_corpus::segment::SegmentId =
+        "girsa:bavli/shabbat/2a:1#1".parse().expect("a segment id");
+    let said = crate::commands::panes::set_start_page(shared.clone(), slug, Some(foreign))
+        .refused("another sefer's place is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSuch));
+    let said =
+        crate::commands::panes::set_start_page(shared.clone(), "no/such/sefer".to_string(), None)
+            .refused("an unknown sefer is refused");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSefer));
+    let said = crate::commands::panes::start_page(shared, "no/such/sefer".to_string())
+        .refused("an unknown sefer has no start page");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::NoSefer));
 }

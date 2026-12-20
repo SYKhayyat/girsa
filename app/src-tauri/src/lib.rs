@@ -407,6 +407,8 @@ pub fn run() {
             commands::mefarshim::sefer_index_of,
             commands::mefarshim::sefer_indices_of,
             commands::panes::open_tab,
+            commands::panes::start_page,
+            commands::panes::set_start_page,
             commands::mefarshim::sefer_contents,
             commands::panes::open_set,
             commands::scans::scan,

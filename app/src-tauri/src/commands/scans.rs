@@ -21,7 +21,11 @@ pub(crate) fn scan(shared: tauri::State<'_, Shared>, slug: String) -> Result<Sca
     state.sefer(&slug)?;
     // Where this scan was left last time. Looked up here rather than worked out
     // in the window from the id it remembered, for the reason in `page_of_id`.
-    let left = state.session.positions.get(&slug).cloned();
+    let left = girsa_app::starts::opening_at(
+        &state.starts,
+        state.session.positions.get(&slug).cloned(),
+        &slug,
+    );
     let shelf = state.shelf()?;
     let sefer = state
         .open

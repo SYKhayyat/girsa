@@ -6,6 +6,7 @@
 //! negotiable.
 
 use girsa_app::workspace::{Axis, PaneId};
+use girsa_corpus::segment::SegmentId;
 use serde::Serialize;
 
 use crate::{Shared, State};
@@ -17,9 +18,13 @@ pub(crate) fn open_tab(
     again: Option<bool>,
 ) -> Result<PaneId, String> {
     let mut state = shared.lock().map_err(|_| State::poisoned())?;
-    // A sefer reopens where it was left, which is the whole point of
-    // remembering (BUILDER.md W9, per-sefer position memory).
-    let at = state.session.where_i_was(&slug).cloned();
+    // A sefer reopens at its declared start page (C12) if it has one, and
+    // otherwise where it was left (BUILDER.md W9, per-sefer position memory).
+    let at = girsa_app::starts::opening_at(
+        &state.starts,
+        state.session.where_i_was(&slug).cloned(),
+        &slug,
+    );
     // **Go to it if it is open**, rather than opening a second tab on one sefer
     // — `Workspace::open`, and the reason is in its doc comment. `again` is the
     // reader having asked for the other thing in so many words: see
@@ -49,6 +54,34 @@ pub(crate) fn open_tab(
     drop(shelf);
     state.save();
     Ok(pane)
+}
+
+/// The declared start page for a sefer, if the reader has set one (C12).
+#[tauri::command(async)]
+pub(crate) fn start_page(
+    shared: tauri::State<'_, Shared>,
+    slug: String,
+) -> Result<Option<SegmentId>, String> {
+    let state = shared.lock().map_err(|_| State::poisoned())?;
+    let held = state.shelf_handle()?;
+    let shelf = held.read().map_err(|_| State::poisoned())?;
+    girsa_app::starts::start_of(&state.starts, &shelf, &slug).map_err(|e| e.to_string())
+}
+
+/// Set or clear a sefer's declared start page (C12). `None` returns it to the
+/// last position the session remembers.
+#[tauri::command(async)]
+pub(crate) fn set_start_page(
+    shared: tauri::State<'_, Shared>,
+    slug: String,
+    at: Option<SegmentId>,
+) -> Result<Option<SegmentId>, String> {
+    let mut state = shared.lock().map_err(|_| State::poisoned())?;
+    let personal = state.personal.clone();
+    let held = state.shelf_handle()?;
+    let shelf = held.read().map_err(|_| State::poisoned())?;
+    girsa_app::starts::set_start(&shelf, &mut state.starts, &personal, &slug, at)
+        .map_err(|e| e.to_string())
 }
 
 /// Keep the mefarshim open beside the sefer being read, for one of the shelves

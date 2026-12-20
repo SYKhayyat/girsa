@@ -87,6 +87,10 @@ export type Doing =
   | "contents"
   // Reading a sefer's own page (A4): its identity, edition, credits and note.
   | "book"
+  // Saving the declared start page of a sefer (C12). Its own name because a
+  // refusal here is about the reader's layer, and the page they are reading is
+  // still there.
+  | "start_page"
   // Closing a pane, and switching the pointing (nikud) on the toolbar. Their
   // own names because their commonest failure is the same one — the engine
   // refused, and the pane stays open / the words stay as they are — and
@@ -145,6 +149,7 @@ const DOING: Record<Doing, () => string> = {
   read_shelf: () => say("doingReadShelf"),
   contents: () => say("doingContents"),
   book: () => say("doingBook"),
+  start_page: () => say("doingStartPage"),
   close_pane: () => say("doingClosePane"),
   pointing: () => say("doingPointing"),
   close_tab: () => say("doingCloseTab"),

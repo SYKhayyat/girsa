@@ -249,6 +249,11 @@ export class ScanView {
     return this.page;
   }
 
+  /** The permanent id of the page on the screen, or null when it has none. */
+  currentId(): string | null {
+    return this.said?.id ?? null;
+  }
+
   setFocused(on: boolean): void {
     this.element.classList.toggle("is-focused", on);
   }

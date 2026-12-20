@@ -69,6 +69,7 @@ pub mod shelf;
 pub mod shemos;
 pub mod source_sheet;
 pub mod spans;
+pub mod starts;
 pub mod taxonomy;
 // The window turned an error into a Hebrew sentence by matching 21 regexes
 // against the English prose of Rust's `Display` impls.

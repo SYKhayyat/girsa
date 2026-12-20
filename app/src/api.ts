@@ -1743,6 +1743,12 @@ export const api = {
   bookDetails: (slug: string) => call<BookView>("book_details", { slug }),
   /** Write the reader's own note about a sefer, and get the page back. */
   bookNote: (slug: string, note: string) => call<BookView>("book_note", { slug, note }),
+  /** The declared start page for a sefer, or null when it opens at the last
+   * position (C12). */
+  startPage: (slug: string) => call<string | null>("start_page", { slug }),
+  /** Set or clear the declared start page; null returns to the last position. */
+  setStartPage: (slug: string, at: string | null) =>
+    call<string | null>("set_start_page", { slug, at }),
   shelfPutWork: (slug: string, shelf: string) => call<void>("shelf_put_work", { slug, shelf }),
   shelfPutShelf: (key: string, parent: string) => call<void>("shelf_put_shelf", { key, parent }),
   shelfRename: (key: string, title: string) => call<void>("shelf_rename", { key, title }),
@@ -2575,6 +2581,10 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       } as T;
     }
     case "book_note":
+      throw new Error(say("browserLayer"));
+    case "start_page":
+      return null as T;
+    case "set_start_page":
       throw new Error(say("browserLayer"));
     case "moved": {
       const places = await json<Record<string, Move[]>>("/dev/moves.json").catch(
