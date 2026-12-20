@@ -5,7 +5,8 @@
 //! `girsa_app::proof` — it only asks the held sefer how many pages it has and
 //! forwards.
 
-use crate::state::{Shared, State};
+use crate::state::State;
+use crate::Shared;
 use girsa_app::view::ProofPage;
 
 
