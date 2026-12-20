@@ -120,6 +120,20 @@ const ROWS = 8;
  * Saving results as a folder is about the books that answered, not every hit:
  * twelve lines from one sefer are one member of the study set.
  */
+/** Hits grouped by sefer, in the order each sefer first answered (F1). */
+export function groupByWork(hits: Hit[]): { work: string; title: string; hits: Hit[] }[] {
+  const by = new Map<string, { work: string; title: string; hits: Hit[] }>();
+  for (const hit of hits) {
+    let group = by.get(hit.work);
+    if (!group) {
+      group = { work: hit.work, title: hit.title, hits: [] };
+      by.set(hit.work, group);
+    }
+    group.hits.push(hit);
+  }
+  return [...by.values()];
+}
+
 export function hitWorks(hits: Hit[]): { work: string; title: string }[] {
   const seen = new Set<string>();
   const works: { work: string; title: string }[] = [];
@@ -162,6 +176,10 @@ export class SearchView {
   /** The rung the reader clicked, if any. Cleared by anything that makes it a
    * different search — which is the undo of spec.md §9.6. */
   private rung: string | null = null;
+  /** F1: a second projection for a broad answer; the hit list stays default. */
+  private grouped = false;
+  /** F2: how long the last answer took to arrive, in ms. */
+  private elapsed: number | null = null;
   private opened: Opened = () => {};
   /** The query the results on screen actually answer, or null when they answer
    * nothing yet. Read by nothing but the *these are the previous results* line,
@@ -415,6 +433,11 @@ export class SearchView {
             hint.className = "find-said is-hint";
             hint.textContent = say("searchNothingAsked");
             this.head.append(hint);
+            const ops = document.createElement("p");
+            ops.className = "find-note find-operators";
+            ops.textContent = say("searchOperators");
+            ops.title = say("searchOperatorsWhy");
+            this.head.append(ops);
           }
           if (this.answering !== null) {
             // What is on screen, and whose question it answers. This is the
@@ -442,10 +465,12 @@ export class SearchView {
     }
     const rung = this.rung;
     const page = this.page;
+    const started = performance.now();
     const drew = await this.draws.run(
       () => (rung ? api.findRung(typed, page, rung) : api.find(typed, page)),
       (found) => {
         this.answering = typed;
+        this.elapsed = Math.round(performance.now() - started);
         // A sigil sets a chip; the box shows what is left, so what is on screen
         // is what was searched for.
         this.drawChips(found.chips);
@@ -508,7 +533,28 @@ export class SearchView {
         ? `${found.total} · ${say("page")} ${found.page} ${say("pageOf")} ${found.pages}`
         : `${found.total}`;
     this.head.append(said, count);
-    if (found.hits.length > 0) this.saveResults(found);
+    if (this.elapsed !== null) {
+      const took = document.createElement("span");
+      took.className = "find-elapsed";
+      took.textContent = fill("searchElapsed", { ms: this.elapsed });
+      took.title = say("searchElapsedWhy");
+      this.head.append(took);
+    }
+    if (found.hits.length > 0) {
+      const grouping = button(
+        say(this.grouped ? "showHits" : "groupBySefer"),
+        say("groupBySeferWhy"),
+        () => {
+          this.grouped = !this.grouped;
+          this.drawHead(found);
+          this.drawHits(found);
+        },
+      );
+      grouping.classList.add("find-offer", "find-group-toggle");
+      grouping.setAttribute("aria-pressed", String(this.grouped));
+      this.head.append(grouping);
+      this.saveResults(found);
+    }
     // A zero used to be a bare `0` over an entirely blank panel — no sentence,
     // no suggestion, nothing to do next. The ladder below offers the widenings
     // that would have hits; this says what happened, for the case where it
@@ -787,14 +833,17 @@ export class SearchView {
       // not.
       this.list.append(this.landing(found));
     }
-    for (const hit of found.hits) {
+    const drawHit = (hit: Hit, grouped: boolean): void => {
       const row = document.createElement("button");
       row.type = "button";
-      row.className = "find-hit";
+      row.className = grouped ? "find-hit is-grouped" : "find-hit";
       const where = document.createElement("span");
       where.className = "find-where";
-      where.textContent =
-        hit.page === null
+      where.textContent = grouped
+        ? hit.page === null
+          ? hit.address
+          : `${say("page")} ${hit.page}`
+        : hit.page === null
           ? `${hit.title} ${hit.address}`
           : `${hit.title} — ${say("page")} ${hit.page}`;
       const text = document.createElement("p");
@@ -829,6 +878,25 @@ export class SearchView {
         );
       });
       this.list.append(row);
+    };
+    if (this.grouped) {
+      for (const group of groupByWork(found.hits)) {
+        const head = document.createElement("button");
+        head.type = "button";
+        head.className = "find-group-head";
+        head.textContent = `${group.title} · ${group.hits.length}`;
+        head.title = say("groupBySeferWhy");
+        head.addEventListener("click", () => {
+          const first = group.hits[0];
+          if (!first) return;
+          this.dock();
+          this.opened(first.work, first.id, first.marked);
+        });
+        this.list.append(head);
+        for (const hit of group.hits) drawHit(hit, true);
+      }
+    } else {
+      for (const hit of found.hits) drawHit(hit, false);
     }
     if (found.pages > found.page) {
       const more = button(say("more"), say("more"), () => {

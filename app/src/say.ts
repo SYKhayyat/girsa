@@ -885,6 +885,25 @@ const WORDS = {
   exactOnly: ["רק כלשונן", "exact form only"] as Both,
 
   /** Before anything has been typed: not a refusal, and not a zero. */
+  searchElapsed: ["{ms} מ״ש", "{ms} ms"] as Both,
+  searchElapsedWhy: [
+    "זמן ההמתנה של החלון עד שהתשובה נצבעה",
+    "how long the window waited before the answer was drawn",
+  ] as Both,
+  groupBySefer: ["לפי ספר", "Group by sefer"] as Both,
+  showHits: ["רשימת מקומות", "List hits"] as Both,
+  groupBySeferWhy: [
+    "קבץ את התוצאות לפי ספר עם מספר המקומות בכל ספר",
+    "group the hits by sefer with a count in each",
+  ] as Both,
+  searchOperators: [
+    "בתיבה: \"/\" חלופות · \"-\" החרגה · \"*\" סוף מילה · \"?\" אות אחת · \"...\" צירוף מדויק",
+    "In the box: \"/\" alternatives · \"-\" exclude · \"*\" suffix · \"?\" one letter · \"...\" exact phrase",
+  ] as Both,
+  searchOperatorsWhy: [
+    "הסימנים האלה נקראים בתוך השאילתה עצמה; צ'יפים מראים איך היא נקראה",
+    "these sigils are read inside the query itself; the chips show how it was read",
+  ] as Both,
   searchNothingAsked: [
     "הקש מה לחפש — או מראה מקום, כדי ללכת לשם",
     "type what to look for — or a mareh makom, to go there",

@@ -972,6 +972,15 @@ are kept as history, not as work to pick up.
   session; the browser suite holds `regionText` directly, and `gh` was signed
   out so the box is not ticked.
 
+- [x] #67 F1–F3 search results shaping and disclosure: *Group by sefer* toggles
+  a second projection of the same hits (order of first appearance, per-sefer
+  count, group header opens the first place; `groupByWork` in the browser
+  tests); each answer shows its measured round-trip in milliseconds on the
+  header; and the empty search panel documents the four sigils it already reads
+  (`/`, `-`, `*`, `?`, `"…"`) with the chips still showing how the query was
+  read. **Not verified**: the Tauri window was not driven; `gh` was signed out
+  and the boxes are not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

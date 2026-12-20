@@ -3484,6 +3484,42 @@ body {
 }
 
 /* F5: turn the books in this result set into a folder of the reader's own. */
+.find-elapsed {
+  font-family: var(--plain);
+  font-size: 11px;
+  color: var(--ink-quiet);
+  margin-inline-start: 8px;
+}
+
+.find-operators {
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.find-group-head {
+  display: block;
+  width: 100%;
+  text-align: start;
+  font-family: var(--hebrew);
+  font-size: 14px;
+  color: var(--mark);
+  background: var(--sheet-quiet, var(--page));
+  border: none;
+  border-bottom: 1px solid var(--rule);
+  padding: 7px 10px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.find-group-head:hover,
+.find-group-head:focus-visible {
+  background: var(--page-raised);
+}
+
+.find-hit.is-grouped .find-where {
+  margin-inline-start: 10px;
+}
+
 .find-save {
   margin-top: 8px;
 }

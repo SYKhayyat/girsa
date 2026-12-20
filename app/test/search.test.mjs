@@ -4,7 +4,7 @@
 // one member of the study set, and the order is the order they answered in.
 
 import { check } from "./harness.mjs";
-import { hitWorks } from "../.tmp-test/search.mjs";
+import { groupByWork, hitWorks } from "../.tmp-test/search.mjs";
 
 export function run() {
   const hit = (work, title) => ({ work, title, id: `${work}#1` });
@@ -22,4 +22,14 @@ export function run() {
     ["rambam", "רמב״ם"],
   ]);
   check("no hits is no works", hitWorks([]).length, 0);
+
+  const groups = groupByWork(found);
+  check("grouping by sefer keeps first-appearance order", groups.map((g) => g.work), [
+    "rashi",
+    "tosafot",
+    "rambam",
+  ]);
+  check("and puts every hit of one sefer in its own group", groups.map((g) => g.hits.length), [2, 1, 1]);
+  check("a sefer's title travels with its group", groups[0].title, "רש״י");
+  check("no hits makes no groups", groupByWork([]).length, 0);
 }
