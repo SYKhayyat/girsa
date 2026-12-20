@@ -23,7 +23,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use girsa_fix::suspect::{hunt, Edit, Queue, Settings, Suspect, Vocabulary};
+use girsa_fix::suspect::{hunt, Queue, Settings, Suspect, Vocabulary};
 use girsa_plain::argv::{self, Argv};
 use girsa_search::index::SearchIndex;
 
@@ -205,6 +205,7 @@ fn one_line(suspect: &Suspect) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use girsa_fix::suspect::Edit;
 
     #[test]
     fn the_summary_prints_the_false_offer_measurement_with_every_run() {
