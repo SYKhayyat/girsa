@@ -81,20 +81,23 @@ Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28
   `views.get(pane.id)?.goTo`); existing `toc.test.mjs` covers callbacks but not
   real pane landing. Resolving test: browser/integration test clicking a row
   and asserting the target segment (including outside the loaded window) moves.
-- [ ] #99 UAT: find within the current pane/window in a tab. `FindHere` calls
-  `seferFind(pane.slug, query)` for the whole focused sefer; no scope control.
-  Resolving test: two-pane tab test for pane-scoped find, scope label and switch
-  to whole-sefer find.
-- [ ] #100 UAT: find within the whole tab. No tab-scoped find command/UI exists;
-  companion to #99. Resolving test: multi-pane tab test landing a match in a
-  non-focused pane without affecting other tabs, with the same scope selector.
+- [x] #99 UAT: find within the current pane/window in a tab. `FindHere` now has
+  a scope selector (this window / this tab); this-window asks only the focused
+  pane, and `findhere.test.mjs` pins the pane selection.
+- [x] #100 UAT: find within the whole tab. Tab scope asks every reading pane in
+  the current tab (focused pane first), combines their matches in reading order,
+  jumps and focuses the pane holding the current match, and marks all of them.
+  `scopePanels` is tested in `findhere.test.mjs`; the bar stays one bar.
 
-- [ ] #101 UAT: search does not give results in order. Reported by the reader;
-  check the ranking/query order returned for results and add a fixture-order
-  test; existing *Best form first* sort is separate.
-- [ ] #102 UAT: searching with no results keeps the old results. A zero-hit or
-  error answer must replace the previous list and show the empty state; add a
-  browser test for non-empty → zero-result transition.
+- [x] #101 UAT: search does not give results in order. The source already
+  carries #86's total-order collector (`SortBySimilarityScore, ByScoreThenId`)
+  and `a_word_and_every_place_it_is_said.rs::equal_scores_break_by_the_segment_id_as_a_number_and_not_as_text`
+  pins numeric SegmentId tie order; the installed 17 December binary predates
+  that commit. Issue closed with the regression test reference.
+- [x] #102 UAT: searching with no results keeps the old results. `SearchView`
+  now clears the result list and rail before every new question, on an empty
+  query, and on a failed ask; `answerRows` returns no rows for a zero answer and
+  is pinned in `search.test.mjs` alongside the clear paths.
 - [ ] #103 UAT: keep everything that can be in Rust in Rust for snappiness.
   Audit TS logic (pane rendering/window, search/find shaping, view
   calculations), move non-presentational hot work into Rust crates/commands,

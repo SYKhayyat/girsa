@@ -7,7 +7,7 @@
 // end of the list would land.
 
 import { check, ok, notOk } from "./harness.mjs";
-import { countSaid, stepTo } from "../.tmp-test/findhere.mjs";
+import { countSaid, scopePanels, stepTo } from "../.tmp-test/findhere.mjs";
 import { whyNot } from "../.tmp-test/chips.mjs";
 import { say } from "../.tmp-test/say.mjs";
 
@@ -56,6 +56,22 @@ export function run() {
     const next = stepTo(at, 1, 33);
     ok(`a step from ${at} lands somewhere real`, Number.isInteger(next) && next >= 0 && next < 33);
   }
+
+  // --- where the bar looks: one window, or the whole tab --------------------
+  const pane = (id) => ({ id, slug: `s${id}`, label: `L${id}`, pane: {} });
+  const open = [pane(1), pane(2), pane(3)];
+  check("pane scope asks only the focused window", scopePanels("pane", pane(2), open).map((p) => p.id), [2]);
+  check(
+    "tab scope asks the focused window first, then the rest of the tab",
+    scopePanels("tab", pane(2), open).map((p) => p.id),
+    [2, 1, 3],
+  );
+  check(
+    "tab scope asks a pane once even when it is named twice",
+    scopePanels("tab", pane(1), [pane(1), pane(2)]).map((p) => p.id),
+    [1, 2],
+  );
+  check("tab scope with only the focused pane still asks it", scopePanels("tab", pane(2), []).map((p) => p.id), [2]);
 
   // --- the option this bar cannot honour -------------------------------------
   //

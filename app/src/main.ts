@@ -286,6 +286,19 @@ async function main(): Promise<void> {
   yoursview.onAsk((typed) => find.askAgain(openFound, typed));
   yoursview.onChanged(repaintMarks);
   find.onKeep(keepQuery);
+  findhere.onTabPanes(() => {
+    const open = tab();
+    if (!open) return [];
+    return open.panes.flatMap((pane) => {
+      const view = views.get(pane.id);
+      return view
+        ? [{ id: pane.id, slug: pane.slug, label: titleOf(pane.slug), pane: view }]
+        : [];
+    });
+  });
+  findhere.onFocusPane(async (target) => {
+    await whenFocused(target.id);
+  });
   document.addEventListener("keydown", shortcut);
   // **All four at once, because none of them waits on another.** Each is a
   // dynamic `import()` of the Tauri event module plus an IPC round trip to

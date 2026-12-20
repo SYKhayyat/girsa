@@ -800,6 +800,31 @@ body {
   outline: 2px solid var(--mark-quiet);
 }
 
+.find-here-scope {
+  max-width: 7.5rem;
+  min-width: 0;
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 3px 4px;
+  font: inherit;
+  font-size: 11px;
+}
+
+.find-here-where {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.find-here-where:empty {
+  display: none;
+}
+
 .find-here-count {
   font-size: 11px;
   opacity: 0.75;

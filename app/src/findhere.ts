@@ -23,7 +23,7 @@
 
 import { api, type Chip, type FoundHere } from "./api.ts";
 import { chipRow } from "./chips.ts";
-import { field, glyph } from "./controls.ts";
+import { choice, field, glyph } from "./controls.ts";
 import { Latest } from "./latest.ts";
 import { say } from "./say.ts";
 import { sayTrouble } from "./trouble.ts";
@@ -89,17 +89,58 @@ export function stepTo(at: number, by: number, places: number): number {
   return (at + by + places) % places;
 }
 
+/** One searchable reading pane in the active tab. */
+export interface FindPane {
+  id: number;
+  slug: string;
+  /** What the pane is called, so a tab-wide result can say where it landed. */
+  label: string;
+  pane: PaneView;
+}
+
+/** One place a find found, with the pane it belongs to. */
+export interface FindPlace extends FoundHere {
+  pane: FindPane;
+}
+
+/**
+ * Which panes a find should ask: the focused one, or the whole tab with the
+ * focused pane first so the reader sees their own page before the other
+ * windows. A pane named twice is asked once.
+ */
+export function scopePanels(
+  scope: "pane" | "tab",
+  focused: FindPane,
+  tab: readonly FindPane[],
+): FindPane[] {
+  if (scope === "pane") return [focused];
+  const seen = new Set<number>();
+  const out: FindPane[] = [];
+  for (const one of [focused, ...tab]) {
+    if (seen.has(one.id)) continue;
+    seen.add(one.id);
+    out.push(one);
+  }
+  return out;
+}
+
 export class FindHere {
   readonly element: HTMLElement;
   private readonly box: HTMLInputElement;
+  private readonly scopeBox: HTMLSelectElement;
   private readonly count: HTMLElement;
+  private readonly where: HTMLElement;
   private readonly note: HTMLElement;
   private chips: HTMLElement;
   private pane: PaneView | null = null;
-  private places: FoundHere[] = [];
+  private scope: "pane" | "tab" = "pane";
+  private groups: { pane: FindPane; places: FindPlace[] }[] = [];
+  private places: FindPlace[] = [];
   private total = 0;
   private at = 0;
   private open = false;
+  private tabPanes: () => FindPane[] = () => [];
+  private focusPane: (pane: FindPane) => Promise<void> | void = () => undefined;
   /** The keystroke that has not been searched yet. */
   private waiting: number | null = null;
   /** What was last asked for, so a repeat keystroke does not re-ask. */
@@ -165,7 +206,38 @@ export class FindHere {
       glyph("↓", say("findHereNext"), () => this.step(1)),
     );
 
-    row.append(this.box, this.count, walk, glyph("✕", say("findHereClose"), () => this.close()));
+    // Where the find looks: the window it is over, or every reading pane in
+    // the tab. Ctrl+F opened on the sefer in front of the reader; a split tab
+    // with Rashi beside the daf had no one control to ask both.
+    this.scopeBox = choice(say("findScope"), "find-here-scope");
+    for (const [value, label] of [
+      ["pane", say("findThisPane")],
+      ["tab", say("findThisTab")],
+    ] as const) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      this.scopeBox.append(option);
+    }
+    this.scopeBox.value = this.scope;
+    this.scopeBox.addEventListener("change", () => {
+      this.scope = this.scopeBox.value === "tab" ? "tab" : "pane";
+      this.asked = null;
+      this.at = 0;
+      void this.look();
+    });
+
+    this.where = document.createElement("span");
+    this.where.className = "find-here-where";
+
+    row.append(
+      this.box,
+      this.scopeBox,
+      this.count,
+      this.where,
+      walk,
+      glyph("✕", say("findHereClose"), () => this.close()),
+    );
 
     this.chips = document.createElement("div");
     this.chips.className = "find-chips";
@@ -179,6 +251,18 @@ export class FindHere {
     return this.open;
   }
 
+  /** The window's answer to *which panes are in this tab*. The bar is over a
+   * pane, so it cannot know the tab without being told. */
+  onTabPanes(ask: () => FindPane[]): void {
+    this.tabPanes = ask;
+  }
+
+  /** Bring another pane of the same tab to the front when a tab-wide result
+   * lands in it. */
+  onFocusPane(focus: (pane: FindPane) => Promise<void> | void): void {
+    this.focusPane = focus;
+  }
+
   /**
    * Open over a pane, with whatever is already typed.
    *
@@ -188,6 +272,8 @@ export class FindHere {
    */
   openOn(pane: PaneView): void {
     if (this.pane !== pane) {
+      this.unmark();
+      this.groups = [];
       this.places = [];
       this.total = 0;
       this.at = 0;
@@ -195,14 +281,7 @@ export class FindHere {
       this.say();
     }
     this.pane = pane;
-    pane.element.append(this.element);
-    // **Under the pane's own header, measured.** It floated at a fixed offset
-    // from the top of the pane and landed on top of the header's buttons —
-    // read off a screenshot of the running window, where it covered *The
-    // chain*. A constant cannot be right here: the header wraps to two lines on
-    // a narrow pane and carries a following-chip on some of them.
-    const head = pane.element.querySelector<HTMLElement>(".pane-head");
-    this.element.style.setProperty("--under-head", `${(head?.offsetHeight ?? 34) + 4}px`);
+    this.attach(pane);
     this.element.hidden = false;
     this.open = true;
     this.box.focus();
@@ -212,6 +291,18 @@ export class FindHere {
     // reason: a reader has to be able to see what the options are before
     // deciding whether to change one.
     void this.look();
+  }
+
+  /** Put the bar over a pane, under its own header, measured. */
+  private attach(pane: PaneView): void {
+    pane.element.append(this.element);
+    // **Under the pane's own header, measured.** It floated at a fixed offset
+    // from the top of the pane and landed on top of the header's buttons —
+    // read off a screenshot of the running window, where it covered *The
+    // chain*. A constant cannot be right here: the header wraps to two lines on
+    // a narrow pane and carries a following-chip on some of them.
+    const head = pane.element.querySelector<HTMLElement>(".pane-head");
+    this.element.style.setProperty("--under-head", `${(head?.offsetHeight ?? 34) + 4}px`);
   }
 
   close(): void {
@@ -260,18 +351,46 @@ export class FindHere {
     // between the two the reader may have closed the bar, and a scroll is the
     // one thing this panel does that cannot be undrawn.
     const ticket = this.draws.take();
+    this.unmark();
+    const focused: FindPane = {
+      id: pane.id,
+      slug: pane.slug,
+      label: say("findHere"),
+      pane,
+    };
+    const targets = scopePanels(this.scope, focused, this.tabPanes());
     try {
-      const found = await api.seferFind(pane.slug, query);
+      const answers = await Promise.all(
+        targets.map(async (target) => ({
+          target,
+          found: await api.seferFind(target.slug, query),
+        })),
+      );
       if (!ticket.current()) return;
-      this.places = found.places;
-      this.total = found.total;
-      this.drawChips(found.chips);
+      const groups: { pane: FindPane; places: FindPlace[] }[] = [];
+      let total = 0;
+      let chips: Chip[] = [];
+      let refused: string | null = null;
+      for (const { target, found } of answers) {
+        groups.push({
+          pane: target,
+          places: found.places.map((place) => ({ ...place, pane: target })),
+        });
+        total += found.total;
+        chips = found.chips;
+        refused ??= found.refused;
+      }
+      this.groups = groups;
+      this.places = groups.flatMap((group) => group.places);
+      this.total = total;
+      this.drawChips(chips);
       // A refusal in the engine's own words: a regex that will not compile, an
       // index that has not been built. Said, not swallowed — a bar that went
       // quiet on a bad pattern reads as a bar that found nothing.
-      if (found.refused) sayTrouble(this.note, found.refused, "general");
+      if (refused) sayTrouble(this.note, refused, "general");
     } catch (e) {
       if (!ticket.current()) return;
+      this.groups = [];
       this.places = [];
       this.total = 0;
       sayTrouble(this.note, e, "general");
@@ -281,7 +400,7 @@ export class FindHere {
     // The whole page, not only the place the bar is standing on. Drawn before
     // the scroll, so the reader arrives at a daf that already shows every place
     // they asked about rather than filling in under them.
-    pane.markHeld(this.places);
+    this.markAll();
     if (this.places.length > 0 && ticket.current() && this.open) await this.show();
   }
 
@@ -308,18 +427,34 @@ export class FindHere {
     void this.show();
   }
 
-  /** Take the marks off the page — the bar is closing, or nothing matched. */
+  /** Take the marks off every pane the bar has searched. */
   private unmark(): void {
+    for (const group of this.groups) group.pane.pane.clearHeld();
     this.pane?.clearHeld();
+  }
+
+  /** Paint every place on every pane, with the current one stronger. */
+  private markAll(): void {
+    const current = this.places[this.at];
+    for (const group of this.groups) {
+      const local = current ? group.places.indexOf(current) : -1;
+      group.pane.pane.markHeld(group.places, local >= 0 ? local : null);
+    }
   }
 
   private async show(): Promise<void> {
     const place = this.places[this.at];
     if (!place || !this.pane) return;
+    const target = place.pane;
+    if (target.pane !== this.pane) {
+      this.pane = target.pane;
+      this.attach(target.pane);
+      await this.focusPane(target);
+    }
     await this.pane.goToWords(place.id, place.from, place.to);
     // Which of the marks on the page is the bar's. Painted after the load, so
     // a place the walk just brought into the window gets its mark too.
-    this.pane.markHeld(this.places, this.at);
+    this.markAll();
     // The bar is inside the pane and the pane just scrolled; the caret goes
     // back to the box so the next Enter is another step rather than nothing.
     this.box.focus();
@@ -328,5 +463,7 @@ export class FindHere {
   /** What the count element says. See `countSaid`. */
   private say(): void {
     this.count.textContent = countSaid(this.box.value, this.at, this.total, this.places.length);
+    const current = this.places[this.at];
+    this.where.textContent = this.scope === "tab" && current ? current.pane.label : "";
   }
 }

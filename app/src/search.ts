@@ -139,6 +139,17 @@ export function bestFormFirst(hits: Hit[]): Hit[] {
     .map(({ hit }) => hit);
 }
 
+/**
+ * The rows an answer should draw.
+ *
+ * Every answer replaces the previous list — including a zero. A zero that left
+ * the old rows standing was read as *the search did not run*, which is worse
+ * than a wrong result: the reader cannot tell which question the screen answers.
+ */
+export function answerRows(found: Pick<Found, "hits" | "total">): Hit[] {
+  return found.total === 0 ? [] : found.hits;
+}
+
 /** Hits grouped by sefer, in the order each sefer first answered (F1). */
 /** How many recent searches the menu keeps (G6). */
 export const RECENT_MAX = 10;
@@ -466,6 +477,8 @@ export class SearchView {
     this.element.hidden = false;
     this.element.classList.remove("is-small");
     this.box.value = `"${phrase.trim()}"`;
+    this.page = 1;
+    this.rung = null;
     this.box.focus();
     await this.run();
   }
@@ -566,22 +579,42 @@ export class SearchView {
     this.recentMenu.value = "";
   }
 
+  /** Empty the answer area, and forget what was there. */
+  private clearAnswer(): void {
+    this.answering = null;
+    this.elapsed = null;
+    this.list.replaceChildren();
+    this.rail.replaceChildren();
+    this.head.replaceChildren();
+    this.head.classList.remove("is-trouble");
+  }
+
   /** Ask, and draw what came back. */
   private async run(): Promise<void> {
     const typed = this.box.value.trim();
     if (typed === "") {
+      // A cleared box is a new state, not the previous answer. Leaving the old
+      // rows standing made a zero look like a search that had not run.
+      this.clearAnswer();
       await this.drawControls();
       return;
     }
     this.recent = rememberQuery(this.recent, typed);
     this.saveRecent();
     this.paintRecent();
+    // Whatever was on screen answered the previous question. Clear it before
+    // the round trip so a zero, a refusal or a failure can never leave it
+    // looking like the answer to this one.
+    this.list.replaceChildren();
+    this.rail.replaceChildren();
     const rung = this.rung;
     const page = this.page;
     const started = performance.now();
-    const drew = await this.draws.run(
+    let answered = false;
+    const drew = await this.draws.attempt(
       () => (rung ? api.findRung(typed, page, rung) : api.find(typed, page)),
       (found) => {
+        answered = true;
         this.answering = typed;
         this.elapsed = Math.round(performance.now() - started);
         // A sigil sets a chip; the box shows what is left, so what is on screen
@@ -591,8 +624,17 @@ export class SearchView {
         this.drawHits(found);
         this.drawRail(found);
       },
+      (error) => {
+        this.answering = null;
+        this.elapsed = null;
+        this.list.replaceChildren();
+        this.rail.replaceChildren();
+        this.head.replaceChildren();
+        this.head.classList.add("is-trouble");
+        sayTrouble(this.head, error, "general");
+      },
     );
-    if (!drew) return;
+    if (!drew || !answered) return;
     await this.scope.refresh();
     // The lane, **after** — a separate call, a separate list, and a separate
     // claim (spec.md §9.9). It is not awaited: the literal answer is already on
@@ -1005,7 +1047,8 @@ export class SearchView {
       });
       this.list.append(row);
     };
-    const shown = this.bestForm ? bestFormFirst(found.hits) : found.hits;
+    const rows = answerRows(found);
+    const shown = this.bestForm ? bestFormFirst(rows) : rows;
     if (this.grouped) {
       for (const group of groupByWork(shown)) {
         const head = document.createElement("button");

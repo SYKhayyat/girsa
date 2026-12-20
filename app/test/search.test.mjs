@@ -4,7 +4,7 @@
 // one member of the study set, and the order is the order they answered in.
 
 import { check } from "./harness.mjs";
-import { bestFormFirst, bestFormRank, groupByWork, hitWorks, parseRecent, rememberQuery } from "../.tmp-test/search.mjs";
+import { answerRows, bestFormFirst, bestFormRank, groupByWork, hitWorks, parseRecent, rememberQuery } from "../.tmp-test/search.mjs";
 
 export function run() {
   const hit = (work, title) => ({ work, title, id: `${work}#1` });
@@ -52,4 +52,9 @@ export function run() {
     ["typeset", "typeset-2", "text", "ocr-text", "scan"],
   );
   check("one kind keeps the engine order", bestFormFirst([text, form("text-2", { by: "embedded" })]).map((h) => h.id), ["text", "text-2"]);
+
+  // A zero answer replaces the previous list rather than leaving its rows up.
+  check("a zero answer draws no rows", answerRows({ total: 0, hits: [text] }), []);
+  check("an answer with rows draws them", answerRows({ total: 1, hits: [text] }), [text]);
+  check("an empty answer is empty", answerRows({ total: 0, hits: [] }), []);
 }
