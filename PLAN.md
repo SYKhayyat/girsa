@@ -900,6 +900,14 @@ are kept as history, not as work to pick up.
   (only shelves and pinned commentaries). **Not verified**: the Tauri window was
   not driven; `gh` was signed out and the box on the issue is not ticked.
 
+- [x] #67 C7 two-page spread for scans: the scan bar offers *Spread* to show
+  the current page and the next side by side, each page rendered at half the
+  space and keeping its own aspect box; a spread's next/previous steps by two
+  pages, and the last page does not show a dangling empty second sheet. Held by
+  `spreadPair` in the browser tests and the label checks. **Not verified**: the
+  Tauri window was not driven; `gh` was signed out and the box on the issue is
+  not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

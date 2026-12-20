@@ -1605,6 +1605,8 @@ const WORDS = {
   ] as Both,
   scanCopyText: ["העתק טקסט", "Copy page text"] as Both,
   scanCopyTextWhy: ["העתק את מה שהחיפוש קורא בעמוד", "copy what search reads on this page"] as Both,
+  scanSpread: ["שני עמודים", "Spread"] as Both,
+  scanSpreadWhy: ["הצג שני עמודים זה לצד זה", "show two pages side by side"] as Both,
   /** Correcting the engine on the photograph itself (W21). `scan_fix` was a
    * command with no door: a word plainly wrong on the page had nothing to
    * click. */

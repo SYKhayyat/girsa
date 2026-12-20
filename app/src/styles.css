@@ -3827,6 +3827,21 @@ body {
   line-height: 0;
 }
 
+.scan-sheet[hidden] {
+  display: none;
+}
+
+/* C7: in a spread both pages share the width equally, and each keeps its own
+ * aspect-box so the pair does not jump while the second renders. */
+.scan-body.is-spread .scan-sheet {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.scan-body.is-spread .scan-sheet .scan-canvas {
+  width: 100%;
+}
+
 .scan-text {
   display: none;
   flex: 1;

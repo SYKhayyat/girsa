@@ -37,7 +37,7 @@ import { sayTrouble } from "./trouble.ts";
 import { area, button, choice, field, tap, toolStrip } from "./controls.ts";
 import { fill, say } from "./say.ts";
 import { pageText } from "./scantext.ts";
-import { aspectRatio, quantizedWidth } from "./scanpage.ts";
+import { aspectRatio, quantizedWidth, spreadPair } from "./scanpage.ts";
 
 /**
  * pdf.js, loaded the first time a scan is opened and not before.
@@ -119,6 +119,10 @@ export class ScanView {
   private readonly stage: HTMLElement;
   private readonly textPane: HTMLElement;
   private textMode = false;
+  private readonly sheet: HTMLElement;
+  private readonly secondSheet: HTMLElement;
+  private readonly secondCanvas: HTMLCanvasElement;
+  private spread = false;
   /** Set while the read-the-scan job is running; cleared to stop it. */
   private job = false;
   /** The render in flight, so a reader holding the arrow key down does not
@@ -186,6 +190,7 @@ export class ScanView {
       back,
       this.goBox,
       this.textButton(),
+      this.spreadButton(),
       this.mapButton(),
       this.readButton(),
       this.correctButton(),
@@ -201,15 +206,20 @@ export class ScanView {
     // be positioned in percentages and stay right at every zoom. A mark
     // positioned in pixels of the render would sit in the margin the moment the
     // window is resized.
-    const sheet = el("div", "scan-sheet");
+    this.sheet = el("div", "scan-sheet");
     this.canvas = document.createElement("canvas");
     this.canvas.className = "scan-canvas";
     this.overlay = el("div", "scan-marks");
-    sheet.append(this.canvas, this.overlay);
+    this.sheet.append(this.canvas, this.overlay);
+    this.secondSheet = el("div", "scan-sheet is-next");
+    this.secondSheet.hidden = true;
+    this.secondCanvas = document.createElement("canvas");
+    this.secondCanvas.className = "scan-canvas";
+    this.secondSheet.append(this.secondCanvas);
     this.textPane = el("aside", "scan-text");
     this.textPane.dir = "auto";
     this.stage = el("div", "scan-stage");
-    this.stage.append(sheet, this.textPane);
+    this.stage.append(this.sheet, this.secondSheet, this.textPane);
     this.body.append(this.stage);
     this.element.append(this.body);
 
@@ -319,7 +329,7 @@ export class ScanView {
   }
 
   private async turn(by: number): Promise<void> {
-    await this.goTo(this.page + by);
+    await this.goTo(this.page + by * (this.spread ? 2 : 1));
   }
 
   private async goTo(page: number): Promise<void> {
@@ -352,20 +362,15 @@ export class ScanView {
     const known = aspects.get(this.slug);
     if (known !== undefined) this.canvas.style.aspectRatio = String(known);
     const mine = this.drawing.then(async () => {
-      if (!this.doc) return;
-      const page = await this.doc.getPage(this.page);
-      const unscaled = page.getViewport({ scale: 1 });
-      const aspect = aspectRatio(unscaled.width, unscaled.height);
-      aspects.set(this.slug, aspect);
-      this.canvas.style.aspectRatio = String(aspect);
-      const cssWidth = this.body.clientWidth > 0 ? this.body.clientWidth - 36 : 900;
-      const width = quantizedWidth(cssWidth, window.devicePixelRatio || 1);
-      const viewport = page.getViewport({ scale: width / unscaled.width });
-      this.canvas.width = Math.floor(viewport.width);
-      this.canvas.height = Math.floor(viewport.height);
-      const context = this.canvas.getContext("2d");
-      if (!context) return;
-      await page.render({ canvas: this.canvas, canvasContext: context, viewport }).promise;
+      if (!this.doc || !this.open) return;
+      const pages = spreadPair(this.page, this.open.pages, this.spread);
+      await this.renderInto(this.canvas, pages[0]!);
+      if (pages[1] !== undefined) {
+        this.secondSheet.hidden = false;
+        await this.renderInto(this.secondCanvas, pages[1]);
+      } else {
+        this.secondSheet.hidden = true;
+      }
       this.body.scrollTop = 0;
     });
     this.drawing = mine.catch(() => undefined);
@@ -396,11 +401,29 @@ export class ScanView {
     this.paintText();
     // C4: the next page is warmed after the one on screen is drawn, never
     // before it — one page at a time, in the background.
-    void this.prefetchPage(forPage + 1).catch(() => {});
+    void this.prefetchPage(forPage + (this.spread ? 2 : 1)).catch(() => {});
     // Where the reader is, so the scan reopens on the page they left it on and
     // so a pane following this one is told. The id is the page's permanent id,
     // which is what every other pane in this window reports.
     if (!this.quiet && said.id) this.onMove(this.id, said.id);
+  }
+
+  private async renderInto(canvas: HTMLCanvasElement, pageNumber: number): Promise<void> {
+    if (!this.doc) return;
+    const page = await this.doc.getPage(pageNumber);
+    const unscaled = page.getViewport({ scale: 1 });
+    const aspect = aspectRatio(unscaled.width, unscaled.height);
+    aspects.set(this.slug, aspect);
+    canvas.style.aspectRatio = String(aspect);
+    const full = this.body.clientWidth > 0 ? this.body.clientWidth - 36 : 900;
+    const cssWidth = this.spread ? Math.max(220, full / 2 - 10) : full;
+    const width = quantizedWidth(cssWidth, window.devicePixelRatio || 1);
+    const viewport = page.getViewport({ scale: width / unscaled.width });
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    await page.render({ canvas, canvasContext: context, viewport }).promise;
   }
 
   /** The header: what is printed on this page, or that nothing is. */
@@ -794,6 +817,19 @@ export class ScanView {
     }
     this.reading.textContent = fill("scanPagesRead", { read: where.read, pages: where.pages });
     this.reading.classList.add("is-empty");
+  }
+
+  /** C7: two pages side by side for a printed sefer. */
+  private spreadButton(): HTMLElement {
+    const btn = button(say("scanSpread"), say("scanSpreadWhy"), () => {
+      this.spread = !this.spread;
+      this.body.classList.toggle("is-spread", this.spread);
+      btn.classList.toggle("is-active", this.spread);
+      btn.setAttribute("aria-pressed", String(this.spread));
+      void this.draw();
+    });
+    btn.setAttribute("aria-pressed", "false");
+    return btn;
   }
 
   /** C5: read the page as text beside its photograph. */

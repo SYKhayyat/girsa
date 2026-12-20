@@ -24,3 +24,9 @@ export function aspectRatio(width: number, height: number): number {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return 1;
   return width / height;
 }
+
+/** The pages a spread shows: the current one, and the next where there is one. */
+export function spreadPair(page: number, pages: number, spread: boolean): number[] {
+  if (!spread) return [page];
+  return page + 1 <= pages ? [page, page + 1] : [page];
+}
