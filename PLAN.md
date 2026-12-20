@@ -159,10 +159,18 @@ are kept as history, not as work to pick up.
   final letters opening words instead of closing them and **is turned round**
   (`turn_visual`, keeping letter points and Latin/digit runs forwards), with
   the work's edition saying it was turned. ISO-8859-8 is told from windows-1255
-  by its own punctuation and decoded with it. **Left**: items 1–4, 6 and 7 are
-  untouched. **Not verified**: the turning met synthetic lines only; mirrored
-  brackets in a visual line are not handled, and it has not run on a real
-  shelf.
+  by its own punctuation and decoded with it. **Item 4 landed 19 December**
+  (`girsa_app::measure`, MCP `shiurim`): length and volume convert across the
+  traditional ratios under both R. Chaim Naeh and the Chazon Ish, each answer
+  names its opinion and source, both are shown when no opinion is given, and a
+  length is refused as a volume rather than silently divided. Held by
+  `shiurim_are_told_with_their_source.rs` (5 tests) and
+  `shiurim_are_told_with_whose_opinion.rs` (1 over the wire), with two
+  mutation-table rows. **Left**: items 1–3, 6 and 7 are untouched; the kezayit
+  is deliberately not in the table because its published values are not one
+  ratio of the anchors. **Not verified**: the turning met synthetic lines only;
+  mirrored brackets in a visual line are not handled, and it has not run on a
+  real shelf.
 
 - [~] #47 two places somebody called parallel, side by side. **The relation
   was in the tree and nothing produces it**: `parallel-to` is an edge kind with

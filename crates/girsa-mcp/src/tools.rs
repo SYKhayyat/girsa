@@ -332,6 +332,35 @@ pub fn catalogue(writable: bool) -> Value {
             }
         },
         {
+            "name": "shiurim",
+            "title": "Convert a measure — שיעורים",
+            "description": "\
+    The measures of the Mishnah and Shulchan Arukh, converted between their \
+    units under the published readings this library carries. `value` is how \
+    many of `unit`; `to` narrows the answer to one target unit and leaving it \
+    out lists every unit of the same kind. The two readings are R. Chaim Naeh \
+    (`naeh`) and the Chazon Ish (`chazon-ish`); when `opinion` is left out both \
+    are shown side by side, each with its `source`, and neither is chosen. \
+    Length covers etzba, tefach, amah, mil, parsa and modern cm/m; volume covers \
+    beitza, reviit, log, kav, hin, seah, ephah, bat, omer and ml/l. A length \
+    will not convert into a volume. The answer is arithmetic, not a pesak; the \
+    `caveat` says so.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "value": {"type": "number", "minimum": 0, "description": "How many of the unit."},
+                    "unit": {"type": "string", "description": "A unit key, Hebrew name or alias, e.g. amah, אמה, reviit, ml."},
+                    "to": {"type": "string", "description": "Optional target unit of the same kind; leave out to list them all."},
+                    "opinion": {
+                        "type": "string",
+                        "enum": ["naeh", "chazon-ish"],
+                        "description": "Which published reading. Omit to get both, side by side."
+                    }
+                },
+                "required": ["value", "unit"]
+            }
+        },
+        {
             "name": "on_line",
             "title": "Who is written on this line",
             "description": "\
@@ -836,6 +865,7 @@ pub fn call(server: &mut Server, params: &Value) -> Response {
         "biography" => biography(server, &args),
         "commentators" => commentators(server, &args),
         "mitzvot" => mitzvot(server, &args),
+        "shiurim" => shiurim(&args),
         "on_line" => on_line(server, &args),
         "links" => links(server, &args),
         "parallels" => parallels(server, &args),
@@ -1459,6 +1489,38 @@ fn mitzvot(server: &Server, args: &Value) -> Result<Value, String> {
         serde_json::to_value(girsa_corpus::mitzvot::registry_answer(server.root()))
             .unwrap_or_else(|_| json!({"refused": "cannot write the answer"})),
     )
+}
+
+fn shiurim(args: &Value) -> Result<Value, String> {
+    let value = args
+        .get("value")
+        .and_then(Value::as_f64)
+        .ok_or_else(|| "`value` is required and must be a number".to_string())?;
+    let unit = text_arg(args, "unit")?;
+    let to = args
+        .get("to")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let asked = args
+        .get("opinion")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let conversions = match asked {
+        Some(name) => {
+            let opinion = girsa_app::measure::Opinion::named(name).ok_or_else(|| {
+                format!("`{name}` is not an opinion — use `naeh` or `chazon-ish`")
+            })?;
+            vec![girsa_app::measure::convert(value, &unit, to, opinion)
+                .map_err(|e| e.to_string())?]
+        }
+        None => girsa_app::measure::convert_both(value, &unit, to).map_err(|e| e.to_string())?,
+    };
+    Ok(json!({
+        "opinions": conversions,
+        "caveat": girsa_app::measure::CAVEAT,
+    }))
 }
 
 fn on_line(server: &Server, args: &Value) -> Result<Value, String> {

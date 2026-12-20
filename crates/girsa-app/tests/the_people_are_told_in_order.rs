@@ -94,5 +94,5 @@ fn the_register_is_one_row_per_person_and_dated_people_come_first() {
     }
     // The catalogue has people with no date at all, and they are counted into
     // the view rather than given an invented year.
-    assert!(view.anonymous > 0 || view.unplaced > 0 || undated_seen || view.people.len() > 0);
+    assert!(view.anonymous > 0 || view.unplaced > 0 || undated_seen || !view.people.is_empty());
 }

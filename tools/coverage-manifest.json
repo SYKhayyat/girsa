@@ -1452,6 +1452,32 @@
       },
       "crate": "girsa-mcp",
       "why": "#49: a program cannot look in the shelf folder. Over the wire the tool is the only place a mitzvah registry is answered from, and the one place a missing file, a silent verse and a told verse must be distinguishable."
+    },
+    {
+      "name": "A measure is shown under both readings and neither is chosen",
+      "source": "crates/girsa-app/src/measure.rs",
+      "find": "        out.push(convert(value, from, to, opinion)?);",
+      "replace": "        out.push(convert(value, from, to, Opinion::Naeh)?);",
+      "test": {
+        "file": "crates/girsa-app/tests/shiurim_are_told_with_their_source.rs",
+        "fn": "both_opinions_are_shown_when_nobody_says_which",
+        "keyword": "convert_both"
+      },
+      "crate": "girsa-app",
+      "why": "#22 item 4: a measure is a dispute between published readings, not a single number. Leaving the opinion out must show both side by side with each one's source; choosing one silently is the answer a reader cannot tell was chosen."
+    },
+    {
+      "name": "A length does not convert into a volume",
+      "source": "crates/girsa-app/src/measure.rs",
+      "find": "            if target.kind != unit.kind {",
+      "replace": "            if false {",
+      "test": {
+        "file": "crates/girsa-app/tests/shiurim_are_told_with_their_source.rs",
+        "fn": "a_unit_that_is_not_known_or_crosses_kinds_is_refused",
+        "keyword": "DifferentKinds"
+      },
+      "crate": "girsa-app",
+      "why": "#22 item 4: a length and a volume are different kinds of measure; silently dividing millimetres by microlitres would give a number that looks converted and is meaningless. The guard is the kind comparison, and the pinning test asks for amot in millilitres."
     }
   ],
   "uncovered": [
@@ -1492,8 +1518,8 @@
     },
     {
       "surface": "the Tauri command surface's behaviour",
-      "what": "what each of the 145 commands does when it is called",
-      "status": "87 of the 145 are named in no test at all (#82). The three lists are agreed on every run, and the debt register in tools/commands-manifest.json cannot grow and cannot rot (node tools/commands.mjs); a fence behind a command is a test per command, which is work rather than instrumentation"
+      "what": "what each of the 146 commands does when it is called",
+      "status": "85 of the 146 are named in no test at all (#82). The three lists are agreed on every run, and the debt register in tools/commands-manifest.json cannot grow and cannot rot (node tools/commands.mjs); a fence behind a command is a test per command, which is work rather than instrumentation"
     }
   ],
   "platform_gated": [

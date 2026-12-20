@@ -67,11 +67,11 @@ runs.
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
 | girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |
 | girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate, plus **1**<!--=integration-girsa-lane--> integration file |
-| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **40**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
+| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **41**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
 | girsa-export | fixed seforim out to text and word files | **2**<!--=integration-girsa-export--> integration files |
 | girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate, plus **1**<!--=integration-girsa-desk--> integration file |
-| girsa-mcp | the MCP server and its tool surface | **7**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
+| girsa-mcp | the MCP server and its tool surface | **8**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
 | girsa-fixture | the test shelf every other crate stands on | unit tests in the crate |
 | app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | no test files; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
 | app/src (the window) | **40**<!--=window-modules--> TypeScript modules | **31**<!--=window-tests--> window test files; how many checks they make is the last line `npm test` prints |
@@ -186,6 +186,8 @@ that is known by running it and not by reading the tree.
 | Two numberings that disagree are both shown and neither is chosen | `crates/girsa-corpus/src/mitzvot.rs` — `numberings_for_verse` | `both_numberings_that_disagree_are_shown_and_neither_is_chosen` |
 | Both registry directions survive a corpus re-segmentation | `crates/girsa-corpus/src/mitzvot.rs` — `for_verse_after` | `both_directions_survive_a_corpus_resegmentation` |
 | The mitzvot tool answers a verse under every numbering and names each row's source | `crates/girsa-mcp/src/tools.rs` — `mitzvot` | `a_verse_answers_under_both_numberings_and_the_file_says_when_it_does_not_hold_one` |
+| A measure is shown under both readings and neither is chosen | `crates/girsa-app/src/measure.rs` — `out.push(convert(value, from, to, opinion)?);` | `both_opinions_are_shown_when_nobody_says_which` |
+| A length does not convert into a volume | `crates/girsa-app/src/measure.rs` — `if target.kind != unit.kind {` | `a_unit_that_is_not_known_or_crosses_kinds_is_refused` |
 
 `node tools/mutation.mjs --list` prints the exact break each mutation applies,
 and `node tools/mutation.mjs` applies them, one at a time, and demands the
@@ -217,11 +219,11 @@ first ones written that way rather than the last.
   `node tools/commands.mjs`, in three registers that are each checked in both
   directions:
 
-  - **87 of the 145** commands are named in no test at all;
-  - **94** of the 145 bodies forward to a `girsa_*` crate and between them name
+  - **85 of the 146** commands are named in no test at all;
+  - **94** of the 146 bodies forward to a `girsa_*` crate and between them name
     **182** functions, **every one of which a test names** — which is `lib.rs`'s
     *"nothing is decided in this crate"* measured rather than believed;
-  - **51** forward to nothing, because they are the clipboard, the print sheet,
+  - **52** forward to nothing, because they are the clipboard, the print sheet,
     window events and dialogs, and are declared as such.
 
   So what the 87 lack is the **adapter** half: argument wiring and error shape.

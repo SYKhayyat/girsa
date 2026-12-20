@@ -43,6 +43,7 @@ pub mod links;
 pub mod luach;
 pub mod markup;
 pub mod meant;
+pub mod measure;
 pub mod mefarshim;
 pub mod nav;
 pub mod notes;
