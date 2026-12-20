@@ -3701,6 +3701,9 @@ body {
 .scan-canvas {
   max-width: 100%;
   height: auto;
+  /* C4: reserved by the cached aspect ratio before the render lands, in paper's
+   * own colour so the space is the page rather than a black hole. */
+  background: var(--page-raised);
   /* A scan is a photograph of paper. On a dark background it wants a border,
      or the white page bleeds into the window. */
   border: 1px solid var(--rule);

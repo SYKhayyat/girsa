@@ -37,6 +37,7 @@ import { sayTrouble } from "./trouble.ts";
 import { area, button, choice, field, tap, toolStrip } from "./controls.ts";
 import { fill, say } from "./say.ts";
 import { pageText } from "./scantext.ts";
+import { aspectRatio, quantizedWidth } from "./scanpage.ts";
 
 /**
  * pdf.js, loaded the first time a scan is opened and not before.
@@ -57,8 +58,9 @@ function pdf(): Promise<typeof import("pdfjs-dist")> {
   return renderer;
 }
 
-/** How wide a page is drawn, in device pixels, before the browser scales it. */
-const RENDER_WIDTH = 1400;
+/** The aspect ratio last seen for a sefer, so a new page of it can reserve its
+ * box before the render arrives (C4). */
+const aspects = new Map<string, number>();
 
 /** Under this, the engine says so itself, and the box is drawn as a doubt.
  * `girsa-scan` reports Tesseract's per-word confidence as a fraction; 0.8 is
@@ -258,6 +260,22 @@ export class ScanView {
     return this.page;
   }
 
+  /**
+   * Warm one page's layout without drawing it. Called for the next page after
+   * a turn and by the window for the other open tabs, one at a time.
+   */
+  async prefetchPage(page: number): Promise<void> {
+    if (!this.doc || !this.open || page < 1 || page > this.open.pages) return;
+    const started = await this.doc.getPage(page);
+    const view = started.getViewport({ scale: 1 });
+    if (!aspects.has(this.slug)) aspects.set(this.slug, aspectRatio(view.width, view.height));
+  }
+
+  /** Warm the page this pane is showing, for the other tabs' prefetch pass. */
+  async prefetchCurrent(): Promise<void> {
+    await this.prefetchPage(this.page);
+  }
+
   /** The permanent id of the page on the screen, or null when it has none. */
   currentId(): string | null {
     return this.said?.id ?? null;
@@ -331,11 +349,18 @@ export class ScanView {
   }
 
   private async draw(): Promise<void> {
+    const known = aspects.get(this.slug);
+    if (known !== undefined) this.canvas.style.aspectRatio = String(known);
     const mine = this.drawing.then(async () => {
       if (!this.doc) return;
       const page = await this.doc.getPage(this.page);
       const unscaled = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: RENDER_WIDTH / unscaled.width });
+      const aspect = aspectRatio(unscaled.width, unscaled.height);
+      aspects.set(this.slug, aspect);
+      this.canvas.style.aspectRatio = String(aspect);
+      const cssWidth = this.body.clientWidth > 0 ? this.body.clientWidth - 36 : 900;
+      const width = quantizedWidth(cssWidth, window.devicePixelRatio || 1);
+      const viewport = page.getViewport({ scale: width / unscaled.width });
       this.canvas.width = Math.floor(viewport.width);
       this.canvas.height = Math.floor(viewport.height);
       const context = this.canvas.getContext("2d");
@@ -369,6 +394,9 @@ export class ScanView {
     this.paint();
     this.drawMarks();
     this.paintText();
+    // C4: the next page is warmed after the one on screen is drawn, never
+    // before it — one page at a time, in the background.
+    void this.prefetchPage(forPage + 1).catch(() => {});
     // Where the reader is, so the scan reopens on the page they left it on and
     // so a pane following this one is told. The id is the page's permanent id,
     // which is what every other pane in this window reports.

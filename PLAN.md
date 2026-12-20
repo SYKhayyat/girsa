@@ -884,6 +884,14 @@ are kept as history, not as work to pick up.
   label checks. **Not verified**: the Tauri window was not driven; `gh` was
   signed out and the box on the issue is not ticked.
 
+- [x] #67 C4 page images on demand: a scan page's render width is DPR-aware
+  and quantised to steps so a resize does not re-render for every pixel, its
+  aspect ratio is remembered per sefer so the canvas reserves its shape before
+  the render lands, and the next page (plus the current page of other open tabs,
+  one at a time) is warmed in the background. Held by `quantizedWidth` and
+  `aspectRatio` in the browser tests. **Not verified**: the Tauri window was
+  not driven; `gh` was signed out and the box on the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

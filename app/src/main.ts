@@ -824,6 +824,29 @@ async function draw(): Promise<void> {
     const form = concordance.form;
     if (form !== null) tap(lightUp(view, form));
   }
+  prefetchOtherScans();
+}
+
+/** C4: warm the current page of every other open scan, one at a time. */
+let prefetchRun: number | null = null;
+function prefetchOtherScans(): void {
+  if (prefetchRun !== null || scans.size === 0) return;
+  const queue = [...scans.values()];
+  const step = (): void => {
+    const next = queue.shift();
+    if (!next) {
+      prefetchRun = null;
+      return;
+    }
+    void next
+      .prefetchCurrent()
+      .catch(() => {})
+      .finally(() => {
+        if (queue.length > 0) prefetchRun = window.setTimeout(step, 80);
+        else prefetchRun = null;
+      });
+  };
+  prefetchRun = window.setTimeout(step, 250);
 }
 
 /**
