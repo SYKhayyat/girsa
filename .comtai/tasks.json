@@ -35,7 +35,7 @@
       "id": 3,
       "title": "UAT #94: opening a sefer is slow",
       "note": "GitHub #94. UAT report: opening a sefer feels slow. Evidence: readPane awaits openSefer + marksIn + mefarshim, open_sefer builds 400 lines + first-open nikud scan, PaneView builds/paints 400 line elements synchronously. Need measurement and budget test. Not to fix now per owner.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/main.ts",
         "line": 1041
@@ -44,13 +44,13 @@
         "kind": "manual"
       },
       "created": "2026-12-20T16:51:48.781082402Z",
-      "updated": "2026-12-20T16:51:48.781082402Z"
+      "updated": "2026-12-20T22:57:52.739994645Z"
     },
     {
       "id": 4,
       "title": "UAT #95: scrolling through a sefer is very slow",
       "note": "GitHub #95. UAT report: continuous scrolling is very slow. Evidence: scroll rAF -> extend builds 300 rows, holdingPlace forces scrollHeight layout, up to KEEP=1000 lines, paint/markMefarshim plus whenMoved IPC/TOC/links. Need scroll measurement/regression test. Not to fix now per owner.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/pane.ts",
         "line": 938
@@ -59,7 +59,7 @@
         "kind": "manual"
       },
       "created": "2026-12-20T16:51:48.805959875Z",
-      "updated": "2026-12-20T16:51:48.805959875Z"
+      "updated": "2026-12-20T22:57:52.739994645Z"
     },
     {
       "id": 5,
@@ -175,7 +175,7 @@
       "id": 12,
       "title": "UAT #103: keep everything that can be in Rust in Rust",
       "note": "GitHub #103. UAT request: move logic/heavy work out of TS/webview into Rust for snappiness; audit hot TS paths and measure.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/pane.ts"
       },
@@ -183,12 +183,12 @@
         "kind": "manual"
       },
       "created": "2026-12-20T16:59:31.600849448Z",
-      "updated": "2026-12-20T16:59:31.600849448Z"
+      "updated": "2026-12-20T22:57:52.739994645Z"
     },
     {
       "id": 13,
       "title": "UAT #104: collapse headings in a sefer (like org mode)",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/pane.ts"
       },
@@ -196,12 +196,12 @@
         "kind": "manual"
       },
       "created": "2026-12-20T17:15:40.631880685Z",
-      "updated": "2026-12-20T17:15:40.631880685Z"
+      "updated": "2026-12-20T22:57:52.739994645Z"
     },
     {
       "id": 14,
       "title": "UAT #105: glila meshutefes — point to one column, or none",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/main.ts"
       },
@@ -209,12 +209,12 @@
         "kind": "manual"
       },
       "created": "2026-12-20T17:15:40.665907470Z",
-      "updated": "2026-12-20T17:15:40.665907470Z"
+      "updated": "2026-12-20T22:57:52.739994645Z"
     },
     {
       "id": 15,
       "title": "UAT #106: click to reach corresponding part even when scroll does not follow",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/main.ts"
       },
@@ -222,7 +222,7 @@
         "kind": "manual"
       },
       "created": "2026-12-20T17:15:40.703529367Z",
-      "updated": "2026-12-20T17:15:40.703529367Z"
+      "updated": "2026-12-20T22:57:52.739994645Z"
     }
   ],
   "last_commit": "8d30736617b8b53599bf8e8aa779481f757531b7"
