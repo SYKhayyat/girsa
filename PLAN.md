@@ -89,6 +89,17 @@ Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28
   companion to #99. Resolving test: multi-pane tab test landing a match in a
   non-focused pane without affecting other tabs, with the same scope selector.
 
+- [ ] #101 UAT: search does not give results in order. Reported by the reader;
+  check the ranking/query order returned for results and add a fixture-order
+  test; existing *Best form first* sort is separate.
+- [ ] #102 UAT: searching with no results keeps the old results. A zero-hit or
+  error answer must replace the previous list and show the empty state; add a
+  browser test for non-empty → zero-result transition.
+- [ ] #103 UAT: keep everything that can be in Rust in Rust for snappiness.
+  Audit TS logic (pane rendering/window, search/find shaping, view
+  calculations), move non-presentational hot work into Rust crates/commands,
+  and measure the effect on open/scroll/search.
+
 #87, #89, #90, #91, #80, #83, #84, #85, #86 and #93 all landed in `95681f30` on
 18 December, with F19–F22 and #88/#92 beside them; the entries are under Done
 below. The ordered plan's items 6–10, 23, 25, 27 and 28 are kept as history,

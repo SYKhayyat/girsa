@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "next_id": 10,
+  "next_id": 13,
   "tasks": [
     {
       "id": 1,
@@ -135,6 +135,48 @@
       },
       "created": "2026-12-20T16:51:48.967898380Z",
       "updated": "2026-12-20T16:51:48.967898380Z"
+    },
+    {
+      "id": 10,
+      "title": "UAT #101: search does not give results in order",
+      "note": "GitHub #101. UAT symptom. Default search result order wrong; best-form toggle separate. Fix ordering + test.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/search.ts"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:59:31.557098675Z",
+      "updated": "2026-12-20T16:59:31.557098675Z"
+    },
+    {
+      "id": 11,
+      "title": "UAT #102: searching with no results keeps old results",
+      "note": "GitHub #102. UAT bug: non-empty results then zero-result query leaves old rows on screen; clear/replace for empty/error answers and test.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/search.ts"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:59:31.580629528Z",
+      "updated": "2026-12-20T16:59:31.580629528Z"
+    },
+    {
+      "id": 12,
+      "title": "UAT #103: keep everything that can be in Rust in Rust",
+      "note": "GitHub #103. UAT request: move logic/heavy work out of TS/webview into Rust for snappiness; audit hot TS paths and measure.",
+      "state": "todo",
+      "location": {
+        "file": "app/src/pane.ts"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-20T16:59:31.600849448Z",
+      "updated": "2026-12-20T16:59:31.600849448Z"
     }
   ]
 }
