@@ -19,6 +19,8 @@ import {
   classSaid,
   drawnOpen,
   grouped,
+  openAllOf,
+  peekLines,
   placeSaid,
   provenance,
   whoCitesSaid,
@@ -208,4 +210,33 @@ export function run() {
     trouble(named.unread, "read_links").said,
     trouble("/layer/ksav/x.ksav: permission denied", "read_links").said,
   );
+
+  // --- D3: open all, capped and deduplicated --------------------------------
+  const cls = byClass([
+    link("rashi", "רש״י", "א'"),
+    link("rashi", "רש״י", "ב'"),
+    link("tosafot", "תוספות", "א'"),
+  ])[0];
+  const opened = openAllOf(cls, 2);
+  check("open all names each sefer once, at its first place", opened.places, [
+    ["rashi", "rashi#1"],
+    ["tosafot", "tosafot#1"],
+  ]);
+  check("open all says how many it did not open", opened.skipped, 0);
+  const big = byClass(
+    Array.from({ length: 11 }, (_, n) => link(`sefer-${n}`, `ספר ${n}`, "א'")),
+  )[0];
+  const capped = openAllOf(big);
+  check("open all has a cap", capped.places.length, 8);
+  check("and the skipped count is real", capped.skipped, 3);
+
+  // --- D5: peek lines, at most six ------------------------------------------
+  check("peek takes the first non-empty lines", peekLines("\n one \n\n two\nthree"), ["one", "two", "three"]);
+  check(
+    "peek is at most six lines",
+    peekLines(Array.from({ length: 10 }, (_, n) => String(n + 1)).join("\n")).length,
+    6,
+  );
+  check("peek of nothing is nothing", peekLines("  \n ").length, 0);
+
 }

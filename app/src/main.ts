@@ -224,6 +224,20 @@ async function main(): Promise<void> {
   concordance.onOpen((place, where) => tap(openSaid(place, where)));
   concordance.onClose(unlight);
   linksview.onOpen(openFound);
+  // D3: *open all* in a class opens panes, not tabs, and lands each at its
+  // linked place. Already-open seforim are not opened twice.
+  linksview.onOpenAll(async (places) => {
+    const open = tab();
+    const focused = open?.panes.find((pane) => pane.id === open.focused)?.id ?? null;
+    if (!open || focused === null) return;
+    const have = new Set(open.panes.map((pane) => pane.slug));
+    const fresh = places.filter(([slug]) => !have.has(slug));
+    if (fresh.length === 0) {
+      announce(say("linksOpenAllAlready"), false);
+      return;
+    }
+    await openBesidePlaces(focused, fresh);
+  });
   chainview.onOpen(openFound);
   timeline.onOpen((slug) => void openFound(slug, null));
   // The one box (#63, Ctrl+G) asks the same question a citation in a document
@@ -940,6 +954,23 @@ async function openBeside(id: PaneId, seforim: string[]): Promise<void> {
     from = opened;
   }
   await reload();
+}
+
+/** Open several seforim as panes beside one, each at a given place (D3). */
+async function openBesidePlaces(id: PaneId, places: [string, string][]): Promise<void> {
+  let from = id;
+  const landed: [PaneId, string][] = [];
+  for (const [slug, at] of places) {
+    const opened = await api.split(from, "vertical", slug, true);
+    if (opened === null) break;
+    if (from !== id) await api.setFollows(opened, id);
+    landed.push([opened, at]);
+    from = opened;
+  }
+  await reload();
+  for (const [pane, at] of landed) {
+    views.get(pane)?.goTo({ kind: "at", ids: [at] }, "linked");
+  }
 }
 
 /**

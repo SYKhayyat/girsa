@@ -827,6 +827,18 @@ are kept as history, not as work to pick up.
   not watched on a real scan; `gh` was signed out and the box on the issue is
   not ticked.
 
+- [x] #67 D3, D5 open a class in panes and peek before opening: each corpus-class
+  header has *Open all*, which asks once and names the count, caps the gesture
+  at eight seforim, opens them as panes (not tabs) beside the focused pane, and
+  lands each at its first linked place; seforim already open are skipped and
+  the window says when there are none left. Hovering a sefer group or a row's
+  place shows a fixed peek card with its title, reference and up to six lines,
+  fetched on demand and cached per place; the card can be clicked to open, and
+  nothing opens on hover. Held by the browser helpers' tests (`openAllOf`,
+  `peekLines`) and the wire/type checks. **Not verified**: the Tauri window was
+  not driven and the peek card's placement was not watched; `gh` was signed out
+  and the box on the issue is not ticked.
+
 - [x] #73 the ≥95% resolution promise rested on a number nobody ran. Measured: **99.98%
   exact, 0.01% ambiguous, 0 unresolved** over 20,000 real Sefaria citations.
   `tools/resolver.mjs` holds it as a gate step (`--record` to move it) and says out loud

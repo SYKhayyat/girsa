@@ -1803,6 +1803,45 @@ body {
   color: var(--mark);
 }
 
+.link-class-open {
+  margin-inline-start: auto;
+  padding: 1px 7px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-quiet);
+  font-family: var(--plain);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.link-class-open:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--mark);
+}
+
+.link-class-open:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.link-class-ask {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 65%, transparent);
+  background: var(--page);
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
+.link-class-ask > span {
+  flex: 1 1 100%;
+}
+
 /* One sefer's links, behind one line.
  *
  * 280 rows from 61 seforim, and 78 of them said `כף החיים` and differed by one
@@ -1872,6 +1911,59 @@ body {
 
 .link-sefer-rows {
   border-top: 1px solid color-mix(in srgb, var(--rule) 50%, transparent);
+}
+
+/* D5: hovering a sefer (or its place) shows the first lines without leaving
+ * the page. Fixed so the panel's scroll does not clip it; the pointer can move
+ * into it and click to open. */
+.link-peek {
+  position: fixed;
+  z-index: 1200;
+  max-width: min(44ch, calc(100vw - 24px));
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--page-raised);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
+  cursor: pointer;
+}
+
+.link-peek[hidden] {
+  display: none;
+}
+
+.link-peek-title {
+  font-family: var(--hebrew);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.link-peek-ref {
+  margin-top: 2px;
+  font-family: var(--plain);
+  font-size: 11px;
+  color: var(--mark);
+}
+
+.link-peek-said {
+  margin-top: 8px;
+  max-height: 14.5em;
+  overflow: hidden;
+  font-family: var(--hebrew);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.link-peek-said p {
+  margin: 0 0 2px;
+}
+
+.link-peek-hint {
+  margin-top: 8px;
+  font-family: var(--plain);
+  font-size: 10px;
+  color: var(--ink-quiet);
 }
 
 /* The whole line, one click under the row. */

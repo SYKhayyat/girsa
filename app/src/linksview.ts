@@ -10,7 +10,7 @@
 // about the texts (`curated`) is answered in Rust, because it is a rule about
 // evidence and not about a stylesheet.
 
-import { api, type Cited, type Citing, type LensRow, type LinkKind, type LinkRow, type Links, type Yours } from "./api.ts";
+import { api, type Cited, type Citing, type LensRow, type LinkKind, type LinkRow, type Links, type Words, type Yours } from "./api.ts";
 
 import { sayTrouble } from "./trouble.ts";
 import { about, button, choice, glyph, shut } from "./controls.ts";
@@ -117,6 +117,36 @@ export function classSaid(key: string): string {
 
 /** How many rows a sefer may have and still be drawn open. */
 const FEW = 4;
+
+/** At most this many seforim one *open all* gesture may open (D3). */
+export const OPEN_ALL_CAP = 8;
+
+/** At most this many lines in a peek card (D5). */
+export const PEEK_LINES = 6;
+
+/** The first lines of a passage, for the peek card (D5). */
+export function peekLines(text: string, max = PEEK_LINES): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .slice(0, max);
+}
+
+/**
+ * What a class's *open all* opens: each sefer once, at the first place the
+ * class links to, capped so one gesture cannot tile the window with panes (D3).
+ */
+export function openAllOf(cls: ClassGroup, cap = OPEN_ALL_CAP): { places: [string, string][]; skipped: number } {
+  const seen = new Set<string>();
+  const all: [string, string][] = [];
+  for (const group of cls.groups) {
+    if (seen.has(group.work) || group.links.length === 0) continue;
+    seen.add(group.work);
+    all.push([group.work, group.links[0].at]);
+  }
+  return { places: all.slice(0, cap), skipped: Math.max(0, all.length - cap) };
+}
 
 /** One sefer's rows on the page, to put its words on. */
 interface Drawn {
@@ -254,6 +284,15 @@ export class LinksView {
   /** The highlight the panel was opened on, when it was opened on one. */
   private span: [number, number] | null = null;
   private goTo: ((work: string, at: string) => Promise<void>) | null = null;
+  /** D3: open a class's seforim beside the pane the reader is in. */
+  private openAll: ((places: [string, string][]) => Promise<void>) | null = null;
+  /** D5: the floating peek card, made once and reused. */
+  private peek: HTMLElement | null = null;
+  private peekToken = 0;
+  private peekAt: [number, number] = [0, 0];
+  private peekLink: LinkRow | null = null;
+  private peekTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly peekCache = new Map<string, Words>();
   /** Where the reader is standing, for *reanchor to here* and *draw from here*. */
   private here: (() => string | null) | null = null;
   /** The *stay on this line* control, and whether it is on. */
@@ -294,6 +333,10 @@ export class LinksView {
 
   onOpen(goTo: (work: string, at: string) => Promise<void>): void {
     this.goTo = goTo;
+  }
+
+  onOpenAll(open: (places: [string, string][]) => Promise<void>): void {
+    this.openAll = open;
   }
 
   /**
@@ -406,6 +449,7 @@ export class LinksView {
 
   private drawFound(found: Links, yours: Yours | null): void {
     this.firstFor = found.pinned;
+    this.hidePeek();
     this.list.replaceChildren();
     if (yours && yours.folders.length > 0) {
       const strip = document.createElement("p");
@@ -464,7 +508,40 @@ export class LinksView {
       const total = document.createElement("span");
       total.className = "link-class-count";
       total.textContent = String(cls.links);
-      head.append(total, label);
+      const asked = openAllOf(cls);
+      const all = document.createElement("button");
+      all.type = "button";
+      all.className = "link-class-open";
+      all.textContent = say("linksOpenAll");
+      all.title = say("linksOpenAllWhy");
+      all.disabled = asked.places.length === 0;
+      let ask: HTMLElement | null = null;
+      all.addEventListener("click", () => {
+        if (ask) {
+          ask.remove();
+          ask = null;
+          return;
+        }
+        ask = document.createElement("div");
+        ask.className = "link-class-ask";
+        const line = document.createElement("span");
+        line.textContent =
+          asked.skipped > 0
+            ? fill("linksOpenAllCapped", { count: asked.places.length, all: asked.places.length + asked.skipped })
+            : fill("linksOpenAllAsk", { count: asked.places.length });
+        const go = button(fill("linksOpenAllGo", { count: asked.places.length }), "", () => {
+          ask?.remove();
+          ask = null;
+          void this.openAll?.(asked.places);
+        });
+        const cancel = button(say("linksOpenAllCancel"), "", () => {
+          ask?.remove();
+          ask = null;
+        });
+        ask.append(line, go, cancel);
+        head.after(ask);
+      });
+      head.append(total, label, all);
       this.list.append(head);
       for (const group of cls.groups) {
         this.list.append(this.sefer(group, found.types, open));
@@ -592,6 +669,7 @@ export class LinksView {
     star.setAttribute("aria-pressed", String(first));
     if (first) star.classList.add("is-on");
     summary.append(count, title, span, star);
+    this.peekOn(summary, group.title, group.links[0] ?? null);
     box.append(summary);
 
     const rows = document.createElement("div");
@@ -640,6 +718,120 @@ export class LinksView {
    * the place. A panel that replaced sixty readable rows with an error because
    * one sefer would not open would be worse than the panel before this.
    */
+  /** Attach the D5 hover peek: the first lines and ref, never an auto-open. */
+  private peekOn(target: HTMLElement, title: string, link: LinkRow | null): void {
+    if (!link || link.gone) return;
+    target.addEventListener("pointerenter", (event) => {
+      this.peekAt = [event.clientX, event.clientY];
+      this.cancelPeekLeave();
+      this.showPeek(title, link);
+    });
+    target.addEventListener("pointermove", (event) => {
+      this.peekAt = [event.clientX, event.clientY];
+      if (this.peek && !this.peek.hidden) this.movePeek();
+    });
+    target.addEventListener("pointerleave", () => this.leavePeek());
+  }
+
+  private peekCard(): HTMLElement {
+    if (this.peek) return this.peek;
+    const card = document.createElement("div");
+    card.className = "link-peek";
+    card.setAttribute("role", "tooltip");
+    card.hidden = true;
+    card.addEventListener("pointerenter", () => this.cancelPeekLeave());
+    card.addEventListener("pointerleave", () => this.leavePeek());
+    card.addEventListener("click", () => {
+      const link = this.peekLink;
+      this.hidePeek();
+      if (link) void this.goTo?.(link.work, link.at);
+    });
+    document.body.append(card);
+    this.peek = card;
+    return card;
+  }
+
+  private cancelPeekLeave(): void {
+    if (this.peekTimer !== null) {
+      clearTimeout(this.peekTimer);
+      this.peekTimer = null;
+    }
+  }
+
+  private leavePeek(): void {
+    this.cancelPeekLeave();
+    this.peekTimer = setTimeout(() => {
+      this.peekTimer = null;
+      this.hidePeek();
+    }, 160);
+  }
+
+  private showPeek(title: string, link: LinkRow): void {
+    const token = ++this.peekToken;
+    this.peekLink = link;
+    const cached = this.peekCache.get(link.at);
+    if (cached) {
+      this.fillPeek(title, link, cached);
+      return;
+    }
+    this.hideCard();
+    void api
+      .linkWords([[link.work, [link.at]]])
+      .then((rows) => {
+        if (token !== this.peekToken) return;
+        const words = rows[0];
+        if (!words) return;
+        this.peekCache.set(link.at, words);
+        this.fillPeek(title, link, words);
+      })
+      .catch(() => {});
+  }
+
+  private hideCard(): void {
+    if (this.peek) this.peek.hidden = true;
+  }
+
+  private hidePeek(): void {
+    this.peekToken++;
+    this.hideCard();
+  }
+
+  private fillPeek(title: string, link: LinkRow, words: Words): void {
+    const card = this.peekCard();
+    const name = document.createElement("div");
+    name.className = "link-peek-title";
+    name.textContent = title;
+    const ref = document.createElement("div");
+    ref.className = "link-peek-ref";
+    ref.textContent = placeSaid(link);
+    const said = document.createElement("div");
+    said.className = "link-peek-said";
+    const lines = peekLines(words.said || words.opening);
+    if (lines.length === 0) lines.push(words.opening);
+    for (const line of lines) {
+      const row = document.createElement("p");
+      row.textContent = line;
+      said.append(row);
+    }
+    const hint = document.createElement("div");
+    hint.className = "link-peek-hint";
+    hint.textContent = say("linksPeekOpen");
+    card.replaceChildren(name, ref, said, hint);
+    card.hidden = false;
+    this.movePeek();
+  }
+
+  private movePeek(): void {
+    if (!this.peek || this.peek.hidden) return;
+    const pad = 12;
+    const width = this.peek.offsetWidth;
+    const height = this.peek.offsetHeight;
+    const left = Math.max(pad, Math.min(this.peekAt[0] + 16, window.innerWidth - width - pad));
+    const top = Math.max(pad, Math.min(this.peekAt[1] + 16, window.innerHeight - height - pad));
+    this.peek.style.left = `${left}px`;
+    this.peek.style.top = `${top}px`;
+  }
+
   private async words(drawn: Drawn[]): Promise<void> {
     if (drawn.length === 0) return;
     let said: Awaited<ReturnType<typeof api.linkWords>>;
@@ -790,6 +982,7 @@ export class LinksView {
     } else {
       where.title = say("linksOpen");
       where.addEventListener("click", () => void this.goTo?.(link.work, link.at));
+      this.peekOn(where, link.title, link);
     }
 
     // W37. *"kishuri i cant tell what is going on. it is hard to read."*

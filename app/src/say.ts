@@ -1029,6 +1029,26 @@ const WORDS = {
   linksPin: ["על מילים אלו", "On these words"] as Both,
   linksPinWhy: ["קבע שהקישור מדבר על מה שסימנת", "say the link is about the words you highlighted"] as Both,
   linksPinFirst: ["סמן קודם את המילים", "highlight the words first"] as Both,
+  linksOpenAll: ["פתח את כולם", "Open all"] as Both,
+  linksOpenAllWhy: [
+    "פתח את ספרי הקבוצה לצד העמוד שאתה קורא",
+    "open this class's seforim beside the pane you are reading",
+  ] as Both,
+  linksOpenAllAsk: [
+    "לפתוח {count} ספרים לצד העמוד הזה?",
+    "open {count} seforim beside this pane?",
+  ] as Both,
+  linksOpenAllCapped: [
+    "רק {count} מתוך {all} ספרים ייפתחו — יש גבול למספר החלונות",
+    "only {count} of {all} seforim will open — there is a limit on panes",
+  ] as Both,
+  linksOpenAllGo: ["פתח {count}", "Open {count}"] as Both,
+  linksOpenAllCancel: ["בטל", "Cancel"] as Both,
+  linksOpenAllAlready: [
+    "כל הספרים האלה כבר פתוחים",
+    "all of those seforim are already open",
+  ] as Both,
+  linksPeekOpen: ["לחץ לפתיחת המקום", "click to open the place"] as Both,
   settingsPaper: ["גוון הנייר", "Paper tint"] as Both,
   paperTheme: ["כמו התצוגה", "Follow the theme"] as Both,
   paperLight: ["בהיר", "Light"] as Both,
