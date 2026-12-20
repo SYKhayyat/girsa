@@ -110,7 +110,7 @@
       "id": 8,
       "title": "UAT #99: find within current pane/window in a tab",
       "note": "GitHub #99. Request: easy find scoped to current pane/window in a tab, distinct from whole-sefer find. FindHere currently only calls seferFind on focused pane's whole sefer. Not to fix now per owner.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/findhere.ts",
         "line": 264
@@ -118,14 +118,15 @@
       "origin": {
         "kind": "manual"
       },
+      "closed_by": "ed26d57a53d4055a00220ef4ca616abbc534a06f",
       "created": "2026-12-20T16:51:48.924123501Z",
-      "updated": "2026-12-20T16:51:48.924123501Z"
+      "updated": "2026-12-20T17:11:28.735938096Z"
     },
     {
       "id": 9,
       "title": "UAT #100: find within the whole tab",
       "note": "GitHub #100. Request: easy find scoped to whole tab (all panes/seforim in it), landing match in right pane. No tab-scoped find command or scope selector exists; companion to #99. Not to fix now per owner.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/findhere.ts",
         "line": 264
@@ -133,36 +134,39 @@
       "origin": {
         "kind": "manual"
       },
+      "closed_by": "ed26d57a53d4055a00220ef4ca616abbc534a06f",
       "created": "2026-12-20T16:51:48.967898380Z",
-      "updated": "2026-12-20T16:51:48.967898380Z"
+      "updated": "2026-12-20T17:11:28.735938096Z"
     },
     {
       "id": 10,
       "title": "UAT #101: search does not give results in order",
       "note": "GitHub #101. UAT symptom. Default search result order wrong; best-form toggle separate. Fix ordering + test.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/search.ts"
       },
       "origin": {
         "kind": "manual"
       },
+      "closed_by": "ed26d57a53d4055a00220ef4ca616abbc534a06f",
       "created": "2026-12-20T16:59:31.557098675Z",
-      "updated": "2026-12-20T16:59:31.557098675Z"
+      "updated": "2026-12-20T17:11:28.735938096Z"
     },
     {
       "id": 11,
       "title": "UAT #102: searching with no results keeps old results",
       "note": "GitHub #102. UAT bug: non-empty results then zero-result query leaves old rows on screen; clear/replace for empty/error answers and test.",
-      "state": "todo",
+      "state": "done",
       "location": {
         "file": "app/src/search.ts"
       },
       "origin": {
         "kind": "manual"
       },
+      "closed_by": "ed26d57a53d4055a00220ef4ca616abbc534a06f",
       "created": "2026-12-20T16:59:31.580629528Z",
-      "updated": "2026-12-20T16:59:31.580629528Z"
+      "updated": "2026-12-20T17:11:28.735938096Z"
     },
     {
       "id": 12,
@@ -178,5 +182,6 @@
       "created": "2026-12-20T16:59:31.600849448Z",
       "updated": "2026-12-20T16:59:31.600849448Z"
     }
-  ]
+  ],
+  "last_commit": "ed26d57a53d4055a00220ef4ca616abbc534a06f"
 }

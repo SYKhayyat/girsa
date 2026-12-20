@@ -1334,6 +1334,8 @@ pub struct SettingsView {
     pub column_ch: u16,
     /// Whether the reading ruler is on (C8).
     pub ruler: bool,
+    /// Whether the margin prints line addresses. Off by default.
+    pub show_addresses: bool,
     /// The narrowest and widest a pane may be, in tenths of a per cent.
     ///
     /// Sent because the window has to draw a drag inside them, **and it used to

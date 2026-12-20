@@ -459,6 +459,11 @@ pub struct Look {
     /// the sefer: remembered per reader, and off until asked for.
     #[serde(default)]
     pub ruler: bool,
+    /// Whether the margin prints each segment's address. Off by default: the
+    /// numbers are useful for citations but in the way of reading. One setting
+    /// for the window, like the leading.
+    #[serde(default)]
+    pub show_addresses: bool,
 }
 
 /// The families a reader can choose between, in the order the panel offers
@@ -511,6 +516,7 @@ impl Default for Look {
             line_height: leading(),
             column_ch: measure(),
             ruler: false,
+            show_addresses: false,
         }
     }
 }
@@ -1098,5 +1104,21 @@ mod tests {
         let body = serde_json::to_string(&chosen).expect("a look serializes");
         let back: Look = serde_json::from_str(&body).expect("a look reads back");
         assert_eq!(back.paper, Paper::Sepia);
+    }
+
+    #[test]
+    fn line_addresses_are_hidden_by_default_and_can_be_shown() {
+        assert!(!Look::default().show_addresses);
+        let shown = Look {
+            show_addresses: true,
+            ..Look::default()
+        };
+        let body = serde_json::to_string(&shown).expect("a look serializes");
+        let back: Look = serde_json::from_str(&body).expect("a look reads back");
+        assert!(back.show_addresses);
+        // A session written before this setting existed opens with the margin
+        // quiet, not with a deserialization failure.
+        let old = serde_json::from_str::<Look>("{}").expect("an old look reads back");
+        assert!(!old.show_addresses);
     }
 }

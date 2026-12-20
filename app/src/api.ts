@@ -707,6 +707,8 @@ export interface Settings {
   column_ch: number;
   /** Whether the reading ruler is drawn (C8). */
   ruler: boolean;
+  /** Whether the margin prints line addresses. Off by default. */
+  show_addresses: boolean;
   /**
    * The narrowest and widest a pane may be, in tenths of a per cent.
    *
@@ -1173,6 +1175,7 @@ export interface AppState {
     line_height: number;
     column_ch: number;
     ruler: boolean;
+    show_addresses: boolean;
   };
   /** Per-sefer Hebrew fonts (C3), slug → family. */
   book_fonts: Record<string, string>;
@@ -1804,6 +1807,7 @@ export const api = {
     line_height: number;
     column_ch: number;
     ruler: boolean;
+    show_addresses: boolean;
   }) => call<void>("set_look", { look }),
   bindKey: (action: string, to: string) => call<Shortcut[]>("bind_key", { action, to }),
   setTextSize: (percent: number) => call<void>("set_text_size", { percent }),
@@ -2508,7 +2512,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       language: "hebrew",
       interface: "hebrew",
       keys: {},
-      look: { theme: "system", paper: "theme", hebrew_font: "", latin_font: "", line_height: 195, column_ch: 0, ruler: false },
+      look: { theme: "system", paper: "theme", hebrew_font: "", latin_font: "", line_height: 195, column_ch: 0, ruler: false, show_addresses: false },
       book_fonts: {},
       book_looks: {},
       works: 0,
@@ -2889,6 +2893,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         line_height: fixtureState.look.line_height,
         column_ch: fixtureState.look.column_ch,
         ruler: fixtureState.look.ruler,
+        show_addresses: fixtureState.look.show_addresses ?? false,
         shortcuts: [],
         fonts: [],
         share_bounds: fixtureState.share_bounds,

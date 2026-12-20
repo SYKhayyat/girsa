@@ -22,7 +22,7 @@
 // bounded one whatever the bound.
 
 import { check, ok } from "./harness.mjs";
-import { added, byLine, cutRuns, framedAt, grown, nextPlace } from "../.tmp-test/pane.mjs";
+import { Navigation, added, byLine, cutRuns, framedAt, grown, nextPlace } from "../.tmp-test/pane.mjs";
 
 /** Mishnah Berurah, which is the sefer the audit sat with. */
 const MISHNAH_BERURAH = 17_418;
@@ -52,6 +52,22 @@ export function run() {
   // And once there, asking again changes nothing — `extend` leans on this to
   // stop, so a reader parked on the last line is not re-rendering every frame.
   check("at the end it asks for the same page", grown(at, "down", MISHNAH_BERURAH), at);
+
+  // ------------------------------------------ the newest destination wins (#98)
+  //
+  // Opening a sefer starts a lookup for the remembered place; clicking the
+  // table of contents starts another before the first answer arrives. The pane
+  // used to draw whichever answer landed last, which put the old place back
+  // over the click. A ticket makes every older answer drop.
+  {
+    const nav = new Navigation();
+    const open = nav.begin();
+    const click = nav.begin();
+    check("a table-of-contents click supersedes the remembered-place lookup", nav.current(click), true);
+    check("and the older lookup is dropped when it answers", nav.current(open), false);
+    check("a second click supersedes the first", nav.current(nav.begin()), true);
+    check("and the first click is then dropped", nav.current(click), false);
+  }
 
   // ---------------------------------------------- it never eats what it drew
   //

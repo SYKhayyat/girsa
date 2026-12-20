@@ -31,6 +31,7 @@ pub(crate) fn settings(shared: tauri::State<'_, Shared>) -> Result<SettingsView,
         line_height: session.look.line_height,
         column_ch: session.look.column_ch,
         ruler: session.look.ruler,
+        show_addresses: session.look.show_addresses,
         share_bounds: [
             girsa_app::workspace::SMALLEST_SHARE,
             girsa_app::workspace::LARGEST_SHARE,

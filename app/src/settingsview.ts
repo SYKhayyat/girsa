@@ -275,6 +275,26 @@ export class SettingsView {
         void this.look({ line_height: value }),
       ),
     );
+    const compact = button(say("compactLines"), say("compactLinesWhy"), () =>
+      void this.look({ line_height: 135 }),
+    );
+    compact.classList.add("settings-compact");
+    if (s.line_height <= 155) compact.classList.add("is-on");
+    const compactRow = document.createElement("div");
+    compactRow.className = "settings-row";
+    compactRow.append(compact);
+    this.body.append(compactRow);
+    this.body.append(
+      this.choice(
+        say("settingsAddresses"),
+        [
+          { value: "on", label: say("addressesOn") },
+          { value: "off", label: say("addressesOff") },
+        ],
+        s.show_addresses ? "on" : "off",
+        (value) => void this.look({ show_addresses: value === "on" }),
+      ),
+    );
     // Zero is *no limit*, which is a real answer and why the row says so rather
     // than showing a 0 somebody would read as a bug.
     this.body.append(
@@ -647,6 +667,7 @@ export class SettingsView {
       line_height: next.line_height,
       column_ch: next.column_ch,
       ruler: next.ruler,
+      show_addresses: next.show_addresses,
     });
     // Redrawn from what Rust actually stored, because `Look::sane` clamps and a
     // panel showing 400 where the session holds 320 is a panel that lies.
@@ -669,6 +690,7 @@ export function applyLook(look: {
   line_height: number;
   column_ch: number;
   ruler: boolean;
+  show_addresses: boolean;
 }): void {
   const root = document.documentElement;
   // `color-scheme` used to be pinned to dark in the stylesheet with a
@@ -682,5 +704,6 @@ export function applyLook(look: {
   root.style.setProperty("--plain-chosen", look.latin_font || "");
   root.style.setProperty("--leading", String(look.line_height / 100));
   root.style.setProperty("--measure", look.column_ch > 0 ? `${look.column_ch}ch` : "none");
+  root.classList.toggle("hide-addresses", look.show_addresses === false);
   applyRuler(look.ruler);
 }

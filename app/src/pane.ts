@@ -31,6 +31,30 @@ const STEP = 300;
  */
 const KEEP = WINDOW + 2 * STEP;
 
+/**
+ * Which navigation request is newest.
+ *
+ * A pane opens at a remembered place and a table of contents click asks for
+ * another before the first lookup has answered. Without a ticket the slower
+ * answer drew the old place last, so the click looked dead. Each request takes
+ * a ticket and drops its answer if a newer one has begun; `pane.test.mjs`
+ * pins the rule without a browser.
+ */
+export class Navigation {
+  private ticket = 0;
+
+  /** Take a ticket for a new destination. */
+  begin(): number {
+    this.ticket += 1;
+    return this.ticket;
+  }
+
+  /** Whether this request is still the newest one. */
+  current(ticket: number): boolean {
+    return ticket === this.ticket;
+  }
+}
+
 /** A stretch of the sefer, as indices into `lines`. */
 export interface Drawn {
   from: number;
@@ -412,6 +436,8 @@ export class PaneView {
    * Emptied by `setMarks`, which is the one thing that changes the questions.
    */
   private placeOf = new Map<string, number | null>();
+  /** The newest destination asked for — see [`Navigation`]. */
+  private readonly navigation = new Navigation();
   /** A fetch already in flight, so a burst of scroll events asks once. */
   private fetching: Promise<void> | null = null;
   /** Whether an extend is already waiting on that fetch.
@@ -1173,6 +1199,7 @@ export class PaneView {
   goToFraction(through: number): void {
     const total = this.text?.total ?? 0;
     if (total === 0) return;
+    const ticket = this.navigation.begin();
     const at = Math.min(total - 1, Math.max(0, Math.round(through * (total - 1))));
     const line = this.lines[at];
     if (line) {
@@ -1187,6 +1214,7 @@ export class PaneView {
     // for — which repaints and sets the address line in the same step.
     this.render(at);
     void this.load(Math.max(0, at - WINDOW / 2), WINDOW).then(() => {
+      if (!this.navigation.current(ticket)) return;
       const line = this.lines[at];
       if (line) this.scrollTo([line.id], false);
     });
@@ -1243,15 +1271,22 @@ export class PaneView {
    * every other question about the corpus goes.
    */
   private async goToId(id: string, mark: boolean): Promise<void> {
+    const ticket = this.navigation.begin();
     if (this.byId.has(id)) {
       this.scrollTo([id], mark);
       return;
     }
     const at = await api.seferIndexOf(this.slug, id);
+    if (!this.navigation.current(ticket)) return;
     // Not in this sefer at all. Nothing to scroll to, and nothing to say here:
     // the panel that offered the link is where a bad link is reported.
     if (at === null) return;
-    await this.load(Math.max(0, at - WINDOW / 2), WINDOW);
+    // An extend fetch may already be in flight for a different edge; wait for
+    // it, then ask for the destination's own window if it did not carry it.
+    for (let tries = 0; tries < 3 && !this.byId.has(id); tries += 1) {
+      await this.load(Math.max(0, at - WINDOW / 2), WINDOW);
+      if (!this.navigation.current(ticket)) return;
+    }
     if (!this.byId.has(id)) return;
     this.render(at);
     this.scrollTo([id], mark);
@@ -1573,10 +1608,14 @@ export class PaneView {
    * marked.
    */
   async goToWords(id: string, fromChar: number, toChar: number): Promise<boolean> {
+    const ticket = this.navigation.begin();
     if (!this.byId.has(id)) {
       const at = await api.seferIndexOf(this.slug, id);
-      if (at === null) return false;
-      await this.load(Math.max(0, at - WINDOW / 2), WINDOW);
+      if (!this.navigation.current(ticket) || at === null) return false;
+      for (let tries = 0; tries < 3 && !this.byId.has(id); tries += 1) {
+        await this.load(Math.max(0, at - WINDOW / 2), WINDOW);
+        if (!this.navigation.current(ticket)) return false;
+      }
       if (!this.byId.has(id)) return false;
     }
     return this.markWord(id, fromChar, toChar) !== null;

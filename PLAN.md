@@ -67,20 +67,20 @@ Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28
   `holdingPlace` forces synchronous layout via `scrollHeight`; each new
   position also runs TOC/links/`api.moved` work. Resolving test: repeatable
   large-sefer scroll frame/time measurement that fails on a regression.
-- [ ] #96 UAT: compact line spacing option for wrapped and labelled lines.
-  Current `--leading` default 195 with fixed `.line` margin 0.55em and
-  `.line-address` line-height 2.2; only one global 100–320% control. Resolving
-  test: setting/CSS test for a compact density and separate wrapped/labelled
-  spacing, plus a no-overlap check with nikud/te'amim.
-- [ ] #97 UAT: hide line numbers/addresses by default. `lineElement` always
-  emits `.line-address` and CSS always reserves the 5.5em gutter; no session
-  look option. Resolving test: default/toggle state test + DOM/CSS check for no
-  empty gutter and restored labels.
-- [ ] #98 UAT: clicking a table-of-contents entry does not navigate. The click
-  path is `buildRow` → `TocView` `goTo` → `openFound` (`openTab` + `reload` +
-  `views.get(pane.id)?.goTo`); existing `toc.test.mjs` covers callbacks but not
-  real pane landing. Resolving test: browser/integration test clicking a row
-  and asserting the target segment (including outside the loaded window) moves.
+- [x] #96 UAT: compact line spacing option for wrapped and labelled lines.
+  The leading control now drives `.line` block margin, address line-height,
+  heading margins and `.line-opens`/heading line-height, so one compact setting
+  tightens both wrapped and labelled lines; the settings panel has a one-click
+  Compact lines button (135%). CSS keeps default 195% proportions.
+- [x] #97 UAT: hide line numbers/addresses by default. `Look.show_addresses`
+  defaults false and round-trips (`session.rs` test); the settings panel has a
+  Line numbers Shown/Hidden choice; `:root.hide-addresses .line-address` removes
+  the gutter, while printing keeps its own hide rule.
+- [x] #98 UAT: clicking a table-of-contents entry does not navigate. A
+  `Navigation` ticket makes every older pane destination drop when a newer one
+  begins; `show()`'s remembered-place lookup no longer overwrites a TOC target
+  or find jump, and missing destinations wait out an in-flight fetch before
+  retrying. `pane.test.mjs` pins the newest-request-wins rule.
 - [x] #99 UAT: find within the current pane/window in a tab. `FindHere` now has
   a scope selector (this window / this tab); this-window asks only the focused
   pane, and `findhere.test.mjs` pins the pane selection.
