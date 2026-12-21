@@ -3512,6 +3512,13 @@ async function clipHere(): Promise<void> {
     announce(say("highlightElsewhere"), true);
     return;
   }
+  // A passage running across lines is not one note here, and clipping the line
+  // the pane happens to stand on would be a different passage than the one
+  // highlighted — the same wrongness `selection()` distinguishes itself from.
+  if (typeof where !== "string" && where.from !== where.to) {
+    announce(say("clipOneLine"), true);
+    return;
+  }
   const chosen = view.fixSelection();
   const at = chosen?.at ?? view.here();
   if (!at) {

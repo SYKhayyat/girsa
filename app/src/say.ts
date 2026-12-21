@@ -89,6 +89,10 @@ const WORDS = {
     "clip the words you highlighted straight into your notes",
   ] as Both,
   clipped: ["נגזר למחברת", "clipped to the notebook"] as Both,
+  clipOneLine: [
+    "גזור שורה אחת בכל פעם",
+    "clip within one line at a time",
+  ] as Both,
   menuMark: ["סמן את המילים", "Mark these words"] as Both,
   menuMarkWhy: ["סמן את מה שסימנת בשורה", "mark the words you highlighted on the line"] as Both,
   menuBookmark: ["קבע סימנייה", "Bookmark this place"] as Both,
