@@ -9,7 +9,6 @@ use crate::state::State;
 use crate::Shared;
 use girsa_app::view::ProofPage;
 
-
 /// One page's proof level and the book's aggregate.
 #[tauri::command(async)]
 pub(crate) fn proof_page(

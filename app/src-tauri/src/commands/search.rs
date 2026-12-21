@@ -11,16 +11,16 @@ use std::sync::Arc;
 use girsa_app::display;
 use girsa_app::shelf::Shelf;
 use girsa_app::trouble::{refuse, Code};
-use girsa_note::Member;
-use girsa_search::scope::Asked;
 use girsa_app::view::{
     AtRow, ConcordanceRow, HitRow, LandingRow, NearMissRow, OfferRow, PlaceRow, SaidRow,
     UnpricedRow,
 };
+use girsa_note::Member;
 use girsa_search::bar::{Answer, Bar};
 use girsa_search::chips::{Chip, Chips};
 use girsa_search::facets::{self, Dimension, Facets, Row};
 use girsa_search::index::{Paging, SearchIndex};
+use girsa_search::scope::Asked;
 use serde::Serialize;
 
 use crate::{Shared, State};

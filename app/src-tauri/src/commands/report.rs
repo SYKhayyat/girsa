@@ -22,8 +22,9 @@ pub(crate) fn save_report(
         state.personal.clone()
     };
     let version = env!("CARGO_PKG_VERSION").to_string();
-    let path = girsa_app::report::save(&personal, &version, &content)
-        .map_err(|e| girsa_app::trouble::refuse(girsa_app::trouble::Code::ReadOnly, e.to_string()))?;
+    let path = girsa_app::report::save(&personal, &version, &content).map_err(|e| {
+        girsa_app::trouble::refuse(girsa_app::trouble::Code::ReadOnly, e.to_string())
+    })?;
     Ok(SavedReport {
         path: path.display().to_string(),
         version,

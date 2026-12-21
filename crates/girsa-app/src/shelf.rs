@@ -2232,7 +2232,9 @@ mod duplicate_tests {
         incoming.he_title = "  בְּרָכוֹת! ".to_string();
         incoming.en_title = "Berakhot".to_string();
         assert_eq!(
-            shelf.looks_like_duplicate(&incoming).map(|w| w.slug.as_str()),
+            shelf
+                .looks_like_duplicate(&incoming)
+                .map(|w| w.slug.as_str()),
             Some("bavli/berakhot")
         );
         let mut distinct = tests::work("mine/other");

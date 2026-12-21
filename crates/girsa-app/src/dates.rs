@@ -9,8 +9,8 @@
 use serde::Serialize;
 
 use crate::luach::{
-    Civil, Hebrew, civil_from_fixed, day_of_week, fixed_from_civil, fixed_from_hebrew,
-    hebrew_from_fixed, is_leap_year, last_day_of_month, last_month_of_year, weekday_name,
+    civil_from_fixed, day_of_week, fixed_from_civil, fixed_from_hebrew, hebrew_from_fixed,
+    is_leap_year, last_day_of_month, last_month_of_year, weekday_name, Civil, Hebrew,
 };
 
 /// One date on both calendars, with the words for each (H3).
@@ -85,7 +85,11 @@ pub fn from_hebrew(date: Hebrew) -> Result<DateAnswer, String> {
             date.year,
             date.month,
             date.day,
-            if is_leap_year(date.year) { " (leap)" } else { "" }
+            if is_leap_year(date.year) {
+                " (leap)"
+            } else {
+                ""
+            }
         ));
     }
     let rd = fixed_from_hebrew(date);
@@ -105,27 +109,93 @@ mod tests {
 
     #[test]
     fn both_calendars_convert_and_round_trip() {
-        let rosh = from_hebrew(Hebrew { year: 5785, month: 7, day: 1 }).unwrap();
-        assert_eq!(rosh.civil, Civil { year: 2024, month: 10, day: 3 });
+        let rosh = from_hebrew(Hebrew {
+            year: 5785,
+            month: 7,
+            day: 1,
+        })
+        .unwrap();
+        assert_eq!(
+            rosh.civil,
+            Civil {
+                year: 2024,
+                month: 10,
+                day: 3
+            }
+        );
         assert_eq!(rosh.weekday, "יום חמישי");
         assert!(rosh.hebrew_said.contains("תשרי"), "{}", rosh.hebrew_said);
 
-        let back = from_civil(Civil { year: 2024, month: 10, day: 3 }).unwrap();
-        assert_eq!(back.hebrew, Hebrew { year: 5785, month: 7, day: 1 });
+        let back = from_civil(Civil {
+            year: 2024,
+            month: 10,
+            day: 3,
+        })
+        .unwrap();
+        assert_eq!(
+            back.hebrew,
+            Hebrew {
+                year: 5785,
+                month: 7,
+                day: 1
+            }
+        );
         assert_eq!(back.civil_said, "2024-10-03");
 
-        let tu = from_civil(Civil { year: 2020, month: 1, day: 5 }).unwrap();
-        assert_eq!(tu.hebrew, Hebrew { year: 5780, month: 10, day: 8 });
+        let tu = from_civil(Civil {
+            year: 2020,
+            month: 1,
+            day: 5,
+        })
+        .unwrap();
+        assert_eq!(
+            tu.hebrew,
+            Hebrew {
+                year: 5780,
+                month: 10,
+                day: 8
+            }
+        );
         assert_eq!(tu.hebrew_said, "ח' טבת תש\"פ");
     }
 
     #[test]
     fn a_date_that_does_not_exist_is_refused_not_nudged() {
-        assert!(from_civil(Civil { year: 2023, month: 2, day: 29 }).is_err());
-        assert!(from_civil(Civil { year: 2024, month: 2, day: 30 }).is_err());
-        assert!(from_hebrew(Hebrew { year: 5785, month: 13, day: 1 }).is_err());
-        assert!(from_hebrew(Hebrew { year: 5784, month: 13, day: 1 }).is_ok());
-        assert!(from_hebrew(Hebrew { year: 5785, month: 1, day: 31 }).is_err());
-        assert!(from_hebrew(Hebrew { year: 5785, month: 1, day: 30 }).is_ok());
+        assert!(from_civil(Civil {
+            year: 2023,
+            month: 2,
+            day: 29
+        })
+        .is_err());
+        assert!(from_civil(Civil {
+            year: 2024,
+            month: 2,
+            day: 30
+        })
+        .is_err());
+        assert!(from_hebrew(Hebrew {
+            year: 5785,
+            month: 13,
+            day: 1
+        })
+        .is_err());
+        assert!(from_hebrew(Hebrew {
+            year: 5784,
+            month: 13,
+            day: 1
+        })
+        .is_ok());
+        assert!(from_hebrew(Hebrew {
+            year: 5785,
+            month: 1,
+            day: 31
+        })
+        .is_err());
+        assert!(from_hebrew(Hebrew {
+            year: 5785,
+            month: 1,
+            day: 30
+        })
+        .is_ok());
     }
 }

@@ -181,9 +181,16 @@ mod tests {
         let slug = "bavli/berakhot";
         let mut looks = BookLooks::default();
         assert_eq!(looks.at(slug), None);
-        let kept = set_look(&shelf, &mut looks, &personal, slug, Some(" Sepia "), Some(44))
-            .expect("the look is kept")
-            .expect("it is not empty");
+        let kept = set_look(
+            &shelf,
+            &mut looks,
+            &personal,
+            slug,
+            Some(" Sepia "),
+            Some(44),
+        )
+        .expect("the look is kept")
+        .expect("it is not empty");
         assert_eq!(kept.paper.as_deref(), Some("sepia"));
         assert_eq!(kept.column_ch, Some(44));
         let (loaded, trouble) = BookLooks::load(&personal);
@@ -215,17 +222,38 @@ mod tests {
         let shelf =
             Shelf::open(girsa_fixture::shelf().root(), &personal).expect("the fixture shelf opens");
         let mut looks = BookLooks::default();
-        let said = set_look(&shelf, &mut looks, &personal, "no/such/sefer", Some("sepia"), None)
-            .expect_err("an unknown sefer is refused")
-            .to_string();
+        let said = set_look(
+            &shelf,
+            &mut looks,
+            &personal,
+            "no/such/sefer",
+            Some("sepia"),
+            None,
+        )
+        .expect_err("an unknown sefer is refused")
+        .to_string();
         assert_eq!(crate::trouble::named(&said), Some(Code::NoSefer));
-        let said = set_look(&shelf, &mut looks, &personal, "bavli/berakhot", Some("paper"), None)
-            .expect_err("an unknown paper is refused")
-            .to_string();
+        let said = set_look(
+            &shelf,
+            &mut looks,
+            &personal,
+            "bavli/berakhot",
+            Some("paper"),
+            None,
+        )
+        .expect_err("an unknown paper is refused")
+        .to_string();
         assert_eq!(crate::trouble::named(&said), Some(Code::NoSuch));
-        let said = set_look(&shelf, &mut looks, &personal, "bavli/berakhot", None, Some(201))
-            .expect_err("an over-wide column is refused")
-            .to_string();
+        let said = set_look(
+            &shelf,
+            &mut looks,
+            &personal,
+            "bavli/berakhot",
+            None,
+            Some(201),
+        )
+        .expect_err("an over-wide column is refused")
+        .to_string();
         assert_eq!(crate::trouble::named(&said), Some(Code::NoSuch));
         assert!(looks.of.is_empty());
     }

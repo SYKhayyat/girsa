@@ -99,9 +99,15 @@ mod tests {
     #[test]
     fn an_empty_or_oversized_report_is_refused() {
         let personal = scratch("refuse");
-        assert!(matches!(save(&personal, "1", "  "), Err(ReportError::Empty)));
+        assert!(matches!(
+            save(&personal, "1", "  "),
+            Err(ReportError::Empty)
+        ));
         let big = "x".repeat(MAX_REPORT + 1);
-        assert!(matches!(save(&personal, "1", &big), Err(ReportError::TooLarge)));
+        assert!(matches!(
+            save(&personal, "1", &big),
+            Err(ReportError::TooLarge)
+        ));
         assert!(!personal.join("reports").exists());
         std::fs::remove_dir_all(&personal).ok();
     }

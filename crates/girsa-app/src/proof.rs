@@ -242,11 +242,8 @@ mod tests {
 
     #[test]
     fn a_page_outside_the_work_or_a_level_outside_the_states_is_refused() {
-        let personal = std::env::temp_dir().join(format!(
-            "girsa-proof-{}-{}",
-            std::process::id(),
-            "refusal"
-        ));
+        let personal =
+            std::env::temp_dir().join(format!("girsa-proof-{}-{}", std::process::id(), "refusal"));
         let _ = std::fs::remove_dir_all(&personal);
         let mut levels = ProofLevels::default();
         let said = set_level(&mut levels, &personal, "mine/scan", 0, 1, 3)
