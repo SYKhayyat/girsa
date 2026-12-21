@@ -135,7 +135,8 @@ Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28
   notebook. `girsa_app::clip_here` holds the rule, refused on an empty clip
   (`clip_here` unit tests) and driven through the shell command in
   `adapter_tests.rs`; `YoursView.put` was appending a row to itself instead of
-  the list, which is fixed beside it.
+  the list, which is fixed beside it. A highlight running across lines is
+  refused with a sentence, never clipped from a different line.
   **Not verified**: the Tauri window was not opened; the window half is
   type-checked and its shortcut spelling is pinned in `keys.test.mjs`.
 

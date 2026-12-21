@@ -9,7 +9,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use girsa_app::session::Pointing;
@@ -31,7 +31,7 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-fn large_shelf(root: &PathBuf) {
+fn large_shelf(root: &Path) {
     let mut raw = Vec::with_capacity(SEGMENTS);
     for n in 1..=SEGMENTS {
         let siman = (n / 26) + 1;

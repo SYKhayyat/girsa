@@ -110,11 +110,11 @@ pub fn book(levels: Option<&BTreeMap<String, u8>>, pages: usize) -> ProofBook {
             }
         }
     }
-    let percent = if pages == 0 {
-        0
-    } else {
-        u8::try_from((checked * 100 + pages / 2) / pages).unwrap_or(100)
-    };
+    let percent = checked
+        .saturating_mul(100)
+        .saturating_add(pages / 2)
+        .checked_div(pages)
+        .map_or(0, |rounded| u8::try_from(rounded).unwrap_or(100));
     ProofBook {
         pages,
         checked,
