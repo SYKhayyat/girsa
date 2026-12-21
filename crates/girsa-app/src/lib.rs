@@ -102,7 +102,7 @@ pub use girsa_personal::who;
 // two crates that build a `Names` do not otherwise depend on `girsa-cite`.
 pub use girsa_cite::CiteStyle;
 pub use naming::{Names, Naming, Stood};
-pub use notes::{collect, note_here, yours, Marked, Wrote, Yours};
+pub use notes::{clip_here, collect, note_here, yours, Marked, Wrote, Yours};
 pub use reading::{gap, gap_over, readings, Gap, Scanned};
 pub use scanning::{is_scan, mareh_makom, scan_of};
 // Re-exported rather than left to callers to reach for: which characters of a

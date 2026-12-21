@@ -67,14 +67,14 @@ runs.
 | girsa-note | notes, marks, saved queries, two people's layers | **1**<!--=integration-girsa-note--> integration file and unit tests |
 | girsa-scan | OCR, paging schemes, anchors, the daf a page is | **3**<!--=integration-girsa-scan--> integration files and unit tests |
 | girsa-lane | the semantic lane: vectors, signatures, coverage | unit tests in the crate, plus **1**<!--=integration-girsa-lane--> integration file |
-| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **41**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
+| girsa-app | the library the shell calls: sending, held, workspace, gedolah, luach, arrangement, session | **42**<!--=integration-girsa-app--> integration files, including the gates that read the whole tree |
 | girsa-export | fixed seforim out to text and word files | **2**<!--=integration-girsa-export--> integration files |
 | girsa-nearby | adjacency and what you have not seen | **1**<!--=integration-girsa-nearby--> integration file and unit tests |
 | girsa-desk | the desk: sessions, refreshing, citing, documents | unit tests in the crate, plus **1**<!--=integration-girsa-desk--> integration file |
 | girsa-mcp | the MCP server and its tool surface | **8**<!--=integration-girsa-mcp--> integration files and unit tests — one of them holds the page and the list of a concordance to each other, because this is the only crate with both |
 | girsa-fixture | the test shelf every other crate stands on | unit tests in the crate |
-| app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | `adapter_tests.rs` drives 96 commands against the fixture shelf; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
-| app/src (the window) | **49**<!--=window-modules--> TypeScript modules | **40**<!--=window-tests--> window test files; how many checks they make is the last line `npm test` prints |
+| app/src-tauri | the Tauri shell: commands, refusal codes, post, clipboard | `adapter_tests.rs` drives 108 commands against the fixture shelf; held by shell clippy, shell fmt, the wire tests and the **27**<!--=rules--> checks that read this repository's own source |
+| app/src (the window) | **50**<!--=window-modules--> TypeScript modules | **41**<!--=window-tests--> window test files; how many checks they make is the last line `npm test` prints |
 
 Every number in that table is marked and recounted —
 `the_numbers_in_the_readme_are_measurements` fails when one of them stops being
@@ -213,26 +213,28 @@ first ones written that way rather than the last.
   finding-12 fixes; the network half cannot be exercised without the libraries.
 * **girsa-nearby** — the smallest crate in the tree and the least swept:
   **1**<!--=integration-girsa-nearby--> integration file and the unseen unit tests.
-* **app/src-tauri** — **10,895**<!--=shell-lines--> lines of shell commands held by
+* **app/src-tauri** — **11,218**<!--=shell-lines--> lines of shell commands held by
   clippy, fmt, the wire tests, the **27**<!--=rules--> source-reading checks and
   `adapter_tests.rs`'s commands driven against the fixture shelf. Measured on
   every run by `node tools/commands.mjs`, in three registers that are each
   checked in both directions:
 
-  - **2 of the 159** commands are named in no test at all;
-  - **104** of the 157 bodies forward to a `girsa_*` crate and between them name
-    **202** functions, **every one of which a test names** — which is `lib.rs`'s
-    *"nothing is decided in this crate"* measured rather than believed;
+  - **0 of the 161** commands are named in no test at all;
+  - **108** of the 161 bodies forward to a `girsa_*` crate and between them
+    name **204** functions, every one of which a test names — which is
+    `lib.rs`'s *"nothing is decided in this crate"* measured rather than
+    believed;
   - **53** forward to nothing, because they are the clipboard, the print sheet,
     window events and dialogs, and are declared as such.
 
-  So what the **94** now driven commands have is the **adapter** half:
+  So what the **108** driven commands have is the **adapter** half:
   `adapter_tests.rs` calls the real `#[tauri::command]` functions with the
   `tauri::State` a window holds, against the fixture shelf and its index, and
   asserts their refusals and their writes. It is compiled and run in the `shell` CI job, which installs
-  `glib`/`webkit2gtk`; locally it needs `nix develop`. The two left (`lane_embed`,
-  `check_for_update`) need a thread job or the network; they stay unfenced in
-  [#82](https://github.com/SYKhayyat/girsa/issues/82).
+  `glib`/`webkit2gtk`; locally it needs `nix develop`. The last two that were
+  unfenced — `lane_embed` against a slow stub embedder that is stopped mid-job,
+  and `check_for_update` against a checked-in release response (#82) — are
+  driven there too, and `tools/commands-manifest.json`'s register is empty.
 * **The window, started, dials nothing but itself.** `tools/offline.mjs`'s rule
   O7 builds `girsa-shell`, starts it under `strace -f -e trace=connect` on a
   scratch `Xvfb` display with `GIRSA_CORPUS` and `GIRSA_PERSONAL` pointed at

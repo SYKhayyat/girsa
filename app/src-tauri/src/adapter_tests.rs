@@ -48,6 +48,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
 
@@ -597,6 +598,58 @@ fn notes_and_marks_are_written_read_edited_and_forgotten() {
 }
 
 #[test]
+fn a_clip_writes_a_note_and_a_highlight_where_the_reader_stood() {
+    use tauri::Manager;
+
+    let (app, _) = fixture_app("clip", false);
+    let shared = app.state::<Shared>().clone();
+    let at = "girsa:bavli/berakhot/2a:1#1".to_string();
+
+    let clipped = crate::commands::yours::clip_here(shared.clone(), at.clone(), Some(0), Some(9))
+        .expect("clipping the first characters of the line");
+    assert_eq!(clipped.on, vec![at.clone()]);
+    assert!(
+        !clipped.title.is_empty(),
+        "the clip is named from its words"
+    );
+    assert_eq!(clipped.paragraphs, 1);
+    let paras = crate::commands::yours::note_read(shared.clone(), clipped.name.clone())
+        .expect("the clipped note reads back");
+    assert_eq!(paras.len(), 1);
+    assert_eq!(paras[0].text, clipped.opening);
+
+    let notes = crate::commands::yours::notes(shared.clone()).expect("the notes list");
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].name, clipped.name);
+
+    let marks = crate::commands::yours::marks_in(shared.clone(), "bavli/berakhot".to_string())
+        .expect("marks in the sefer come back placed");
+    assert_eq!(marks.len(), 1, "the clipped words stay lit");
+    assert_eq!(marks[0].kind, "highlight");
+    assert_eq!(marks[0].span, Some((0, 9)));
+    assert!(!marks[0].was.is_empty());
+
+    // With nothing highlighted the whole line is clipped, and no second mark
+    // is made for it.
+    let line = crate::commands::yours::clip_here(shared.clone(), at, None, None)
+        .expect("clipping the line");
+    assert_eq!(line.paragraphs, 1);
+    assert_ne!(line.opening, clipped.opening);
+    assert_eq!(
+        crate::commands::yours::notes(shared.clone())
+            .expect("the notes list")
+            .len(),
+        2
+    );
+    assert_eq!(
+        crate::commands::yours::marks_in(shared, "bavli/berakhot".to_string())
+            .expect("marks in the sefer")
+            .len(),
+        1
+    );
+}
+
+#[test]
 fn the_arrangement_commands_change_the_tree_and_reset_puts_it_back() {
     use tauri::Manager;
 
@@ -964,12 +1017,9 @@ fn the_search_chips_scope_and_rungs_edit_the_chips_the_engine_reads() {
         "work:bavli/berakhot".to_string(),
     )
     .expect("a folder holding one sefer");
-    let in_folder = crate::commands::search::find_scope_folder(
-        shared.clone(),
-        "study".to_string(),
-        true,
-    )
-    .expect("the folder narrows the scope");
+    let in_folder =
+        crate::commands::search::find_scope_folder(shared.clone(), "study".to_string(), true)
+            .expect("the folder narrows the scope");
     let json = serde_json::to_value(&in_folder).expect("scope serializes");
     assert_eq!(
         json.get("seforim").and_then(serde_json::Value::as_u64),
@@ -1176,6 +1226,159 @@ fn the_semantic_lane_reports_its_off_state_answers_and_keeps_its_own_settings() 
     assert!(json.get("coverage").is_some(), "{json}");
     crate::commands::lane::lane_stop(shared)
         .expect("stopping a lane that is not working is not an error");
+}
+
+/// A model that takes its time, so a job can be caught in the middle of one
+/// batch and told to stop.
+struct SlowEmbedder {
+    calls: Arc<AtomicUsize>,
+    delay: std::time::Duration,
+}
+
+impl girsa_lane::Embedder for SlowEmbedder {
+    fn fingerprint(&self) -> &str {
+        "slow-stub-1"
+    }
+
+    fn dims(&self) -> usize {
+        2
+    }
+
+    fn embed(&self, texts: &[&str]) -> Result<Vec<girsa_lane::Embedded>, girsa_lane::ModelError> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        std::thread::sleep(self.delay);
+        Ok(texts
+            .iter()
+            .map(|_| girsa_lane::Embedded {
+                vector: vec![1.0, 0.0],
+                truncated: false,
+            })
+            .collect())
+    }
+}
+
+#[test]
+fn the_lane_embed_job_runs_on_its_own_thread_and_stops_when_told() {
+    use tauri::Manager;
+
+    let personal = fresh_personal("lane-embed");
+    let mut state = fixture_state(&personal, false);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let adjacency = {
+        let shelf = state.shelf().expect("a fixture shelf");
+        let lane = girsa_lane::Lane::with(
+            &personal,
+            Arc::new(SlowEmbedder {
+                calls: Arc::clone(&calls),
+                delay: std::time::Duration::from_millis(250),
+            }),
+        );
+        let root = shelf.root().to_path_buf();
+        let mut adjacency = girsa_nearby::Adjacency::with(&root, lane, &shelf);
+        adjacency
+            .choose(girsa_lane::Chosen::everything(), &shelf)
+            .expect("the selection saves");
+        adjacency
+    };
+    state.lane = Some(Arc::new(std::sync::RwLock::new(adjacency)));
+    let heard: Arc<std::sync::Mutex<Vec<(String, girsa_app::view::LaneProgress)>>> =
+        Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = Arc::clone(&heard);
+    state.lane_events = Some(Arc::new(move |event, progress| {
+        sink.lock()
+            .expect("the recorder is not poisoned")
+            .push((event.to_string(), progress));
+    }));
+
+    let app = app(state);
+    let shared = app.state::<Shared>().clone();
+    crate::commands::lane::lane_embed(shared.clone()).expect("the job starts");
+
+    // Wait until the model is actually inside its first batch.
+    let waited = std::time::Instant::now();
+    while calls.load(Ordering::SeqCst) == 0 && waited.elapsed() < std::time::Duration::from_secs(2)
+    {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(
+        calls.load(Ordering::SeqCst) > 0,
+        "the job never entered the model"
+    );
+
+    let twice = crate::commands::lane::lane_embed(shared.clone())
+        .refused("a second job while one is running is refused");
+    assert_eq!(
+        refusal(&twice),
+        Some(girsa_app::trouble::Code::AlreadyWorking)
+    );
+
+    crate::commands::lane::lane_stop(shared.clone()).expect("stop is a setting");
+    let working = {
+        let state = shared.lock().expect("the state is not poisoned");
+        Arc::clone(&state.working)
+    };
+    let waited = std::time::Instant::now();
+    while working.load(Ordering::SeqCst) && waited.elapsed() < std::time::Duration::from_secs(5) {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(
+        !working.load(Ordering::SeqCst),
+        "the job thread never let go of the claim"
+    );
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "the job embedded another batch after stop"
+    );
+    let events = heard.lock().expect("the recorder is not poisoned");
+    assert!(
+        events
+            .iter()
+            .any(|(event, progress)| event == "lane-embed" && progress.doing == "done"),
+        "the job never reported that it finished: {:?}",
+        events.iter().map(|(event, _)| event).collect::<Vec<_>>()
+    );
+    assert!(
+        events
+            .iter()
+            .any(|(event, progress)| event == "lane-embed" && progress.doing == "embed"),
+        "the job never reported a batch"
+    );
+}
+
+#[test]
+fn the_update_check_asks_the_release_endpoint_and_reports_what_it_found() {
+    use tauri::Manager;
+
+    const ANSWER: &str =
+        include_str!("../../../crates/girsa-app/tests/stand-in/github-release.response.json");
+    let personal = fresh_personal("updates");
+    let mut state = fixture_state(&personal, false);
+    state.check_release = Arc::new(|running| girsa_app::newer::release_from(ANSWER, running));
+    let app = app(state);
+    let shared = app.state::<Shared>().clone();
+
+    let found = crate::commands::updates::check_for_update(shared.clone())
+        .expect("the check answers from the response");
+    assert_eq!(found.running, env!("CARGO_PKG_VERSION"));
+    assert_eq!(found.latest.as_deref(), Some("v9.9.9"));
+    assert!(found.newer);
+    assert_eq!(
+        found.at.as_deref(),
+        Some("https://github.com/SYKhayyat/girsa/releases/tag/v9.9.9")
+    );
+
+    {
+        let mut state = shared.lock().expect("the state is not poisoned");
+        state.check_release = Arc::new(|_| {
+            Err(girsa_app::newer::CheckError::Unreachable(
+                "no network here".to_string(),
+            ))
+        });
+    }
+    let said = crate::commands::updates::check_for_update(shared)
+        .refused("an unreachable check is refused, never answered as up to date");
+    assert_eq!(refusal(&said), Some(girsa_app::trouble::Code::Offline));
 }
 
 #[test]
@@ -1579,7 +1782,10 @@ fn a_report_is_saved_with_its_version_and_a_print_range_comes_back() {
         .expect("the report names its path");
     assert!(path.starts_with(&personal.join("reports").display().to_string()));
     let body = std::fs::read_to_string(path).expect("the report is readable");
-    assert!(body.starts_with(&format!("Girsa {}\n", env!("CARGO_PKG_VERSION"))), "{body}");
+    assert!(
+        body.starts_with(&format!("Girsa {}\n", env!("CARGO_PKG_VERSION"))),
+        "{body}"
+    );
     assert!(body.contains("Sefer: ברכות"), "{body}");
 
     let said = crate::commands::report::save_report(shared.clone(), "   ".to_string())
@@ -1594,7 +1800,9 @@ fn a_report_is_saved_with_its_version_and_a_print_range_comes_back() {
     .expect("a range of lines comes back as a sheet");
     let json = serde_json::to_value(&sheet).expect("the range sheet serializes");
     assert!(
-        json.get("lines").and_then(serde_json::Value::as_array).is_some_and(|lines| lines.len() >= 2),
+        json.get("lines")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|lines| lines.len() >= 2),
         "the range sheet has no lines: {json}"
     );
     let said = crate::commands::reading::sefer_sheet_range(
@@ -1608,28 +1816,28 @@ fn a_report_is_saved_with_its_version_and_a_print_range_comes_back() {
 
 #[test]
 fn a_date_converts_both_ways_and_an_impossible_one_is_refused() {
-    let answer = crate::commands::luach::convert_date(
-        "hebrew".to_string(),
-        5785,
-        7,
-        1,
-    )
-    .expect("Rosh Hashanah converts");
+    let answer = crate::commands::luach::convert_date("hebrew".to_string(), 5785, 7, 1)
+        .expect("Rosh Hashanah converts");
     let json = serde_json::to_value(&answer).expect("date answer serializes");
     assert_eq!(
-        json.pointer("/civil/year").and_then(serde_json::Value::as_i64),
+        json.pointer("/civil/year")
+            .and_then(serde_json::Value::as_i64),
         Some(2024)
     );
     assert_eq!(
-        json.pointer("/civil/month").and_then(serde_json::Value::as_u64),
+        json.pointer("/civil/month")
+            .and_then(serde_json::Value::as_u64),
         Some(10)
     );
     assert_eq!(
-        json.pointer("/civil/day").and_then(serde_json::Value::as_u64),
+        json.pointer("/civil/day")
+            .and_then(serde_json::Value::as_u64),
         Some(3)
     );
     assert!(
-        json.get("hebrew_said").and_then(serde_json::Value::as_str).is_some(),
+        json.get("hebrew_said")
+            .and_then(serde_json::Value::as_str)
+            .is_some(),
         "the Hebrew date is said: {json}"
     );
 
@@ -1670,18 +1878,20 @@ fn a_book_look_is_kept_per_sefer_and_falls_back_when_cleared() {
     let again = app(fixture_state(&personal, false));
     let shared = again.state::<Shared>().clone();
     let opening = crate::state(shared.clone()).expect("the opening state");
-    assert_eq!(opening.book_looks.get(slug).and_then(|l| l.paper.as_deref()), Some("sepia"));
+    assert_eq!(
+        opening
+            .book_looks
+            .get(slug)
+            .and_then(|l| l.paper.as_deref()),
+        Some("sepia")
+    );
     let page = crate::commands::shelf::book_details(shared.clone(), slug.to_string())
         .expect("the page opens after a restart");
     assert_eq!(page.look.and_then(|l| l.column_ch), Some(42));
 
-    let cleared = crate::commands::shelf::set_book_look(
-        shared.clone(),
-        slug.to_string(),
-        None,
-        Some(0),
-    )
-    .expect("the look is cleared");
+    let cleared =
+        crate::commands::shelf::set_book_look(shared.clone(), slug.to_string(), None, Some(0))
+            .expect("the look is cleared");
     assert_eq!(cleared.look, None);
 
     let said = crate::commands::shelf::set_book_look(

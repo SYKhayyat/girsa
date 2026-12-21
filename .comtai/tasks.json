@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "next_id": 16,
+  "next_id": 18,
   "tasks": [
     {
       "id": 1,
@@ -223,6 +223,34 @@
       },
       "created": "2026-12-20T17:15:40.703529367Z",
       "updated": "2026-12-20T22:57:52.739994645Z"
+    },
+    {
+      "id": 16,
+      "title": "finish #82: fence the last two commands",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "app/src-tauri/src/adapter_tests.rs"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T16:54:00.219442431Z",
+      "updated": "2026-12-21T17:18:45.690221253Z"
+    },
+    {
+      "id": 17,
+      "title": "UAT #107: clip highlighted text into the notebook",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "app/src/main.ts"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T16:54:00.423593824Z",
+      "updated": "2026-12-21T17:18:45.728528089Z"
     }
   ],
   "last_commit": "8d30736617b8b53599bf8e8aa779481f757531b7"

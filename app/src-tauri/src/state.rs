@@ -18,6 +18,25 @@ use girsa_search::chips::Chips;
 
 use crate::Shared;
 
+/// How the window asks whether there is a newer Girsa.
+///
+/// Held as a function rather than called by name so a test can answer from a
+/// checked-in response instead of GitHub — the same seam `Adjacency::with` is
+/// for the lane. A fresh window is built with [`girsa_app::newer::check`], so
+/// the button still asks the one release endpoint and never a URL a caller
+/// handed in.
+pub(crate) type CheckRelease = Arc<
+    dyn Fn(&str) -> Result<girsa_app::newer::Newer, girsa_app::newer::CheckError> + Send + Sync,
+>;
+
+/// Where the two long lane jobs tell the window how far they have got.
+///
+/// A closure in the state rather than an `AppHandle` argument on the command,
+/// because the command half has to be callable against a mock app whose
+/// `AppHandle` is a different runtime's type. The setup closure installs one
+/// that emits on the real window's handle; a test installs one that records.
+pub(crate) type LaneEvents = Arc<dyn Fn(&'static str, girsa_app::view::LaneProgress) + Send + Sync>;
+
 pub(crate) struct State {
     /// The catalogue and your own layer.
     ///
@@ -188,6 +207,13 @@ pub(crate) struct State {
     /// the DOM, and neither is the MCP server. A `swap` is: the second caller
     /// loses the race and is told so, by name.
     pub(crate) working: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// The window's handle, kept for the job thread that refreshes the lane's
+    /// coverage after embedding. `None` in a test built on the mock runtime.
+    pub(crate) app: Option<tauri::AppHandle>,
+    /// Where the lane's job thread reports progress — see [`LaneEvents`].
+    pub(crate) lane_events: Option<LaneEvents>,
+    /// How the update check asks the releases — see [`CheckRelease`].
+    pub(crate) check_release: CheckRelease,
     /// Slug → the sefer, read once. Cleared oldest-first.
     /// The seforim in memory, most recently read last (`girsa_app::held`).
     pub(crate) open: girsa_app::held::Held<Arc<Open>>,
@@ -321,6 +347,9 @@ impl State {
             lane: lane.map(|lane| Arc::new(std::sync::RwLock::new(lane))),
             stop_embedding: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             working: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            app: None,
+            lane_events: None,
+            check_release: Arc::new(girsa_app::newer::check),
             open: girsa_app::held::Held::default(),
             marks: HashMap::new(),
             pointed: HashMap::new(),

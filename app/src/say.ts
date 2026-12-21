@@ -78,6 +78,17 @@ const WORDS = {
   menuCopyWhy: ["העתק את הקטע עם מראה המקום", "copy the passage with its citation"] as Both,
   menuNote: ["הוסף הערה", "Add a note"] as Both,
   menuNoteWhy: ["כתוב הערה על המקום שאתה עומד בו", "write a note on the place you are standing on"] as Both,
+  clip: ["גזור", "Clip"] as Both,
+  clipWhy: [
+    "גזור את מה שסימנת אל ההערות (Ctrl+Shift+N)",
+    "clip what you highlighted into your notes (Ctrl+Shift+N)",
+  ] as Both,
+  menuClip: ["גזור למחברת", "Clip to the notebook"] as Both,
+  menuClipWhy: [
+    "גזור את מה שסימנת ישר אל ההערות",
+    "clip the words you highlighted straight into your notes",
+  ] as Both,
+  clipped: ["נגזר למחברת", "clipped to the notebook"] as Both,
   menuMark: ["סמן את המילים", "Mark these words"] as Both,
   menuMarkWhy: ["סמן את מה שסימנת בשורה", "mark the words you highlighted on the line"] as Both,
   menuBookmark: ["קבע סימנייה", "Bookmark this place"] as Both,

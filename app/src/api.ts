@@ -2107,6 +2107,15 @@ export const api = {
   notes: () => call<NoteRow[]>("notes"),
   noteWrite: (at: string, text: string, title?: string) =>
     call<NoteRow>("note_write", { at, text, title: title ?? null }),
+  /** Clip the words you highlighted — or the line you are standing on — into
+   * the notebook (#107). The offsets are the line's drawn characters, the same
+   * ones `markHere` takes; the note that was written comes back. */
+  clipHere: (at: string, span?: [number, number]) =>
+    call<NoteRow>("clip_here", {
+      at,
+      fromChar: span ? span[0] : null,
+      toChar: span ? span[1] : null,
+    }),
   noteRead: (note: string) => call<ParaRow[]>("note_read", { note }),
   /** Where a citation in your own writing goes — the same landing a `girsa://`
    * link takes, resolved in Rust because which segments an address names is a
@@ -2829,6 +2838,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     case "tags":
       return [] as T;
     case "note_write":
+    case "clip_here":
     case "note_edit":
     case "note_forget":
     case "mark_here":

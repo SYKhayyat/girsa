@@ -162,6 +162,62 @@ pub fn note_here(
     shelf.write_note(note)
 }
 
+/// Clip words from the line the reader is standing on into the notebook — the
+/// one-gesture note (#107).
+///
+/// `drawn` is the line **as the pane drew it** — corrected, and with the nikud
+/// and shemos the reader has on — so `span` is in the same characters a
+/// highlight is made in. With words highlighted, those words become the note's
+/// body and are also marked, so what was clipped stays lit on the page; with
+/// nothing highlighted the whole line is clipped and no mark is made.
+///
+/// Nothing is asked: no title box, no which-notebook — the note is named from
+/// its first words and anchored to the line, exactly as [`note_here`] does it.
+/// A clip of nothing (an empty line, or a blank selection) is refused rather
+/// than written as an empty note.
+///
+/// # Errors
+///
+/// If the clip holds no words, the span is outside `drawn`, or your layer will
+/// not write.
+pub fn clip_here(
+    shelf: &mut Shelf,
+    at: &SegmentId,
+    drawn: &str,
+    span: Option<(usize, usize)>,
+    who: &str,
+) -> Result<Note, ShelfError> {
+    let letters: Vec<char> = drawn.chars().collect();
+    let (body, marked) = match span {
+        Some((from, to)) if from < to => {
+            let words: String = letters
+                .get(from..to)
+                .ok_or_else(|| ShelfError::Refused(NoteError::Empty.to_string()))?
+                .iter()
+                .collect();
+            (words, Some((from, to)))
+        }
+        _ => (drawn.to_string(), None),
+    };
+    let body = body.trim().to_string();
+    if body.is_empty() {
+        return Err(ShelfError::Refused(NoteError::Empty.to_string()));
+    }
+    if let Some((from, to)) = marked {
+        let was: String = letters[from..to].iter().collect();
+        let mark = Mark::highlight(at.clone(), from..to, was, who);
+        shelf
+            .marks_mut()
+            .add(mark)
+            .map_err(|e| ShelfError::Refused(e.to_string()))?;
+    }
+    let title = first_words(&body, 6);
+    let mut note = shelf.notes().start(&title, who);
+    note.append(&body);
+    note.anchor(at.clone());
+    shelf.write_note(note)
+}
+
 /// Put a line in a chaburah folder, making the folder if it is not there yet.
 ///
 /// # Errors
@@ -292,5 +348,57 @@ mod tests {
             shelf.collections().get("thursday").map(|f| f.members.len()),
             Some(1)
         );
+    }
+
+    #[test]
+    fn clipping_highlighted_words_notes_the_words_and_keeps_them_lit() {
+        let mut shelf = shelf("girsa-notes-clip-words");
+        // LINE: יתגבר כארי לעמוד בבוקר לעבודת בוראו — `כארי` is chars 6..10.
+        let note = clip_here(&mut shelf, &at(), LINE, Some((6, 10)), "me").expect("clips");
+        assert_eq!(note.on, vec![at()]);
+        assert_eq!(note.title, "כארי");
+        assert_eq!(note.paras().len(), 1);
+        assert_eq!(note.paras()[0].text, "כארי");
+
+        let yours = yours(&shelf, &Standing::just(at()), LINE);
+        assert_eq!(yours.notes.len(), 1);
+        assert_eq!(yours.notes[0].slug, note.slug);
+        assert_eq!(yours.marks.len(), 1);
+        assert_eq!(
+            yours.marks[0].placed,
+            Placed::At {
+                span: 6..10,
+                moved: false
+            }
+        );
+
+        // A second clip of the same words is the same mark, not a second one.
+        clip_here(&mut shelf, &at(), LINE, Some((6, 10)), "me").expect("clips again");
+        assert_eq!(shelf.marks().on(&Standing::just(at())).len(), 1);
+    }
+
+    #[test]
+    fn clipping_with_nothing_highlighted_clips_the_whole_line() {
+        let mut shelf = shelf("girsa-notes-clip-line");
+        let note = clip_here(&mut shelf, &at(), LINE, None, "me").expect("clips the line");
+        assert_eq!(note.on, vec![at()]);
+        assert!(note.title.starts_with("יתגבר כארי"));
+        assert_eq!(note.paras()[0].text, LINE);
+        assert_eq!(shelf.marks().on(&Standing::just(at())).len(), 0);
+    }
+
+    #[test]
+    fn a_clip_with_no_words_is_refused_and_writes_nothing() {
+        let mut shelf = shelf("girsa-notes-clip-empty");
+        // A blank selection and a blank line both hold no words.
+        assert!(clip_here(&mut shelf, &at(), LINE, Some((5, 6)), "me").is_err());
+        assert!(clip_here(&mut shelf, &at(), "   ", None, "me").is_err());
+        // A span past the end of the line is refused rather than clipped short.
+        assert!(clip_here(&mut shelf, &at(), LINE, Some((0, 900)), "me").is_err());
+        // An empty span is the whole-line case, which is not an error.
+        assert!(clip_here(&mut shelf, &at(), LINE, Some((6, 6)), "me").is_ok());
+        assert!(clip_here(&mut shelf, &at(), "   ", None, "me").is_err());
+        assert_eq!(shelf.notes().all().count(), 1);
+        assert_eq!(shelf.marks().on(&Standing::just(at())).len(), 0);
     }
 }

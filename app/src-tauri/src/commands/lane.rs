@@ -398,12 +398,8 @@ pub(crate) fn lane_choose(
 /// only long enough to take that clone, so nothing about reading a sefer waits
 /// on this.
 #[tauri::command(async)]
-pub(crate) fn lane_embed(
-    app: tauri::AppHandle,
-    shared: tauri::State<'_, Shared>,
-) -> Result<(), String> {
-    use tauri::Emitter;
-    let (lane, root, slugs, titles, stop) = {
+pub(crate) fn lane_embed(shared: tauri::State<'_, Shared>) -> Result<(), String> {
+    let (lane, root, slugs, titles, stop, events, app) = {
         let state = shared.lock().map_err(|_| State::poisoned())?;
         let shelf = state.shelf()?;
         let held = state
@@ -436,6 +432,8 @@ pub(crate) fn lane_embed(
             slugs,
             titles,
             state.stop_embedding.clone(),
+            state.lane_events.clone(),
+            state.app.clone(),
         )
     };
     // **One job at a time, claimed here.** See `State::working` for what a
@@ -474,16 +472,18 @@ pub(crate) fn lane_embed(
                 match run.step() {
                     Ok(0) => break,
                     Ok(_) => {
-                        let _ = app.emit(
-                            EMBED_EVENT,
-                            LaneProgress {
-                                doing: "embed",
-                                what: title.clone(),
-                                done: run.job().done() as u64,
-                                of: run.job().wanted() as u64,
-                                trouble: None,
-                            },
-                        );
+                        if let Some(tell) = &events {
+                            tell(
+                                EMBED_EVENT,
+                                LaneProgress {
+                                    doing: "embed",
+                                    what: title.clone(),
+                                    done: run.job().done() as u64,
+                                    of: run.job().wanted() as u64,
+                                    trouble: None,
+                                },
+                            );
+                        }
                     }
                     Err(e) => {
                         trouble.push(format!("{title}: {e}"));
@@ -493,26 +493,32 @@ pub(crate) fn lane_embed(
             }
         }
         // The coverage sentence is recomputed once, at the end, off the disk —
-        // never cached and never guessed at from the counters above.
-        if let Ok(mut state) = tauri::Manager::state::<Shared>(&app).lock() {
-            let State { shelf, lane, .. } = &mut *state;
-            // Shelf, then lane. The one order — see `State::lane`.
-            let shelf = shelf.as_ref().and_then(|s| s.read().ok());
-            let held = lane.as_ref().and_then(|l| l.write().ok());
-            if let (Some(shelf), Some(mut held)) = (shelf, held) {
-                held.refresh(&shelf);
+        // never cached and never guessed at from the counters above. A window
+        // built on the mock runtime has no handle to reach its state through;
+        // the test that drives this job reads the job through `events`.
+        if let Some(app) = app {
+            if let Ok(mut state) = tauri::Manager::state::<Shared>(&app).lock() {
+                let State { shelf, lane, .. } = &mut *state;
+                // Shelf, then lane. The one order — see `State::lane`.
+                let shelf = shelf.as_ref().and_then(|s| s.read().ok());
+                let held = lane.as_ref().and_then(|l| l.write().ok());
+                if let (Some(shelf), Some(mut held)) = (shelf, held) {
+                    held.refresh(&shelf);
+                }
             }
         }
-        let _ = app.emit(
-            EMBED_EVENT,
-            LaneProgress {
-                doing: "done",
-                what: String::new(),
-                done: 0,
-                of: 0,
-                trouble: (!trouble.is_empty()).then(|| trouble.join("\n")),
-            },
-        );
+        if let Some(tell) = &events {
+            tell(
+                EMBED_EVENT,
+                LaneProgress {
+                    doing: "done",
+                    what: String::new(),
+                    done: 0,
+                    of: 0,
+                    trouble: (!trouble.is_empty()).then(|| trouble.join("\n")),
+                },
+            );
+        }
     });
     Ok(())
 }

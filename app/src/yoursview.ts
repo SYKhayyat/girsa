@@ -144,7 +144,16 @@ export class YoursView {
       this.close();
       return;
     }
-    if (panel) this.panel = panel;
+    await this.open(panel);
+  }
+
+  /** Open the drawer — on a named tab when one is given — without closing it
+   * if it is already open. `clip` uses this so a clip lands where it is seen. */
+  async open(panel?: Panel): Promise<void> {
+    if (panel) {
+      this.panel = panel;
+      this.tag = null;
+    }
   // Docked, not laid over the reading. The reading is made **narrower** and this
   // stands beside it — the same answer the bookcase and the search already give,
   // and the reader's complaint that produced it was about a panel exactly like
@@ -164,7 +173,7 @@ export class YoursView {
 
   /** Append a row, unless a newer draw has taken the drawer over. */
   private put(row: HTMLElement): void {
-    if (this.live?.current()) this.put(row);
+    if (this.live?.current()) this.list.append(row);
   }
 
   /** Say the count line, under the same rule as [`YoursView.put`]. */

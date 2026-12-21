@@ -131,6 +131,17 @@ A highlight and a bookmark are one record with one difference: whether there is
 a span. Two tables would have meant two files, two panels and two answers to
 *what have I marked in this sefer*, for a distinction that is an `Option`.
 
+### A clip is that note, taken in one gesture
+
+#107: the reader drags over words and asks to clip — `Ctrl+Shift+N`, the
+toolbar's **Clip**, or the page menu. Nothing is asked: no title box, no
+which-notebook. `girsa_app::clip_here` takes the line **as the pane drew it**
+and the highlighted range, writes a note anchored to that place whose body is
+the clipped words (or the whole line when nothing was highlighted), and marks
+the same span so what was clipped stays lit; the mine drawer opens on its Notes
+tab so the clip is seen where it went. An empty clip is refused rather than
+written as an empty note.
+
 ### Everything of yours survives the corpus moving under it
 
 Notes, marks and folders all anchor to permanent ids and all use `covers`, so a

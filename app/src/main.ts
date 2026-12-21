@@ -1843,6 +1843,8 @@ function tabBar(): HTMLElement {
   bar.append(button(say("search"), say("searchWhy"), search));
   bar.append(button(say("timelineTitle"), say("timelineWhy"), () => void timeline.toggle()));
   bar.append(button(say("write"), say("writeWhy"), () => void writing.toggle()));
+  // #107: clip what you highlighted into the notebook in one gesture.
+  bar.append(button(say("clip"), say("clipWhy"), () => void clipHere()));
   // The semantic lane (spec.md §9.9, W30). Always here, whether or not it is
   // on: it is a setting rather than a queue, and a reader who has never met it
   // needs somewhere to meet it. Standing beside it is the sefer in the focused
@@ -3236,6 +3238,10 @@ function shortcut(event: KeyboardEvent): void {
       event.preventDefault();
       void noteHere();
       return;
+    case "clip":
+      event.preventDefault();
+      void clipHere();
+      return;
     case "mark":
       event.preventDefault();
       void markHere(false);
@@ -3487,6 +3493,43 @@ async function noteHere(): Promise<void> {
   }
 }
 
+/**
+ * Clip what is highlighted — or the line you are standing on — into the
+ * notebook (#107): one gesture, no dialog, the note lands in the Notes tab of
+ * the mine drawer with the clipped words as its body and the words lit on the
+ * page.
+ */
+async function clipHere(): Promise<void> {
+  const open = tab();
+  if (!open) return;
+  const view = views.get(open.focused);
+  if (!view) {
+    announce(say("noLineHere"), true);
+    return;
+  }
+  const where = view.selection();
+  if (where === "elsewhere") {
+    announce(say("highlightElsewhere"), true);
+    return;
+  }
+  const chosen = view.fixSelection();
+  const at = chosen?.at ?? view.here();
+  if (!at) {
+    announce(say("noLineHere"), true);
+    return;
+  }
+  try {
+    const note = await api.clipHere(at, chosen ? [chosen.fromChar, chosen.toChar] : undefined);
+    announce(`${say("clipped")}: ${note.title}`, false);
+    await repaintMarks();
+    if (linksview.isOpen) await linksview.show(at);
+    await yoursview.open("notes");
+  } catch (e) {
+    const t = trouble(e, "write_note");
+    announce(t.said, true, t.detail);
+  }
+}
+
 /** Highlight the words that are selected, or mark the line you are on. */
 async function markHere(bookmark: boolean): Promise<void> {
   const open = tab();
@@ -3563,6 +3606,7 @@ function openPageMenu(x: number, y: number, paneId: PaneId): void {
   if (view) {
     item(say("menuCopy"), say("menuCopyWhy"), () => tap(copySource()));
     item(say("menuNote"), say("menuNoteWhy"), () => tap(noteHere()));
+    item(say("menuClip"), say("menuClipWhy"), () => tap(clipHere()));
     item(say("menuMark"), say("menuMarkWhy"), () => tap(markHere(false)));
     item(say("menuBookmark"), say("menuBookmarkWhy"), () => tap(markHere(true)));
     item(say("bookStart"), say("bookStartWhy"), () => tap(toggleStartPage(paneId)));

@@ -29,6 +29,7 @@ there rebinds by pressing the keys you want. `↺` puts one back.
 | `Ctrl+Shift+C` | Send a source to Ksav | שלח מקור לכתב |
 | `Ctrl+C` | Copy with its citation | העתק עם מקור |
 | `Ctrl+N` | Write a note on this line | כתוב על השורה |
+| `Ctrl+Shift+N` | Clip to the notebook | גזור למחברת |
 | `Ctrl+D` | Highlight these words | סמן את המילים |
 | `Ctrl+Shift+H` | Mark without a colour | סמן בלי צבע |
 | `Ctrl+M` | What I have written | מה שכתבתי |

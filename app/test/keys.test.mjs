@@ -90,6 +90,7 @@ export function run() {
     ["Ctrl+Shift+C", press("c", { ctrlKey: true, shiftKey: true })],
     ["Ctrl+C", press("c", { ctrlKey: true })],
     ["Ctrl+N", press("n", { ctrlKey: true })],
+    ["Ctrl+Shift+N", press("n", { ctrlKey: true, shiftKey: true })],
     ["Ctrl+D", press("d", { ctrlKey: true })],
     ["Ctrl+Shift+H", press("h", { ctrlKey: true, shiftKey: true })],
     ["Ctrl+M", press("m", { ctrlKey: true })],

@@ -330,6 +330,12 @@ jobs:
         working-directory: Girsa/app/src-tauri
       - run: cargo fmt -- --check
         working-directory: Girsa/app/src-tauri
+      # The adapter tests (#82): `clippy --all-targets` compiles them but does
+      # not run them, so until now nothing executed the commands this job
+      # checks against the fixture shelf. They need WebKitGTK installed above
+      # and `app/dist` built above.
+      - run: cargo test --lib
+        working-directory: Girsa/app/src-tauri
 
   # The other operating system, which nothing had ever run on.
   #

@@ -93,6 +93,9 @@ pub const ACTIONS: &[Action] = &[
     Action { id: "send", he: "שלח מקור לכתב", en: "Send a source to Ksav", default: "Ctrl+Shift+C" },
     Action { id: "copy", he: "העתק עם מקור", en: "Copy with its citation", default: "Ctrl+C" },
     Action { id: "note", he: "כתוב על השורה", en: "Write a note on this line", default: "Ctrl+N" },
+    // #107: clip what you highlighted into the notebook in one gesture — no
+    // dialog, the way `note` asks you to write something first.
+    Action { id: "clip", he: "גזור למחברת", en: "Clip to the notebook", default: "Ctrl+Shift+N" },
     Action { id: "highlight", he: "סמן את המילים", en: "Highlight these words", default: "Ctrl+D" },
     Action { id: "mark", he: "סמן בלי צבע", en: "Mark without a colour", default: "Ctrl+Shift+H" },
     Action { id: "mine", he: "מה שכתבתי", en: "What I have written", default: "Ctrl+M" },

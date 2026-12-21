@@ -66,13 +66,12 @@ pub(crate) type Shared = Mutex<State>;
 #[cfg(test)]
 mod adapter_tests;
 
-use commands::search::open_corpus;
 use commands::proof::{proof_page, set_proof_level};
+use commands::search::open_corpus;
 use commands::shelf::{
     add_mine, book_details, book_note, companions, recent, search, set_book_font, set_book_look,
-    shelf_make,
-    shelf_pin, shelf_put_shelf, shelf_put_work, shelf_rename, shelf_reset, shelf_tree, shelf_works,
-    titles,
+    shelf_make, shelf_pin, shelf_put_shelf, shelf_put_work, shelf_rename, shelf_reset, shelf_tree,
+    shelf_works, titles,
 };
 
 #[tauri::command(async)]
@@ -371,9 +370,21 @@ pub fn run() {
                 Ok(desk) => (Some(desk), None),
                 Err(e) => (None, Some(e.to_string())),
             };
-            if let Ok(mut state) = tauri::Manager::state::<Shared>(app).lock() {
-                state.desk = desk;
-                state.no_post = no_post;
+            {
+                use tauri::Emitter;
+                let emits = handle.clone();
+                if let Ok(mut state) = tauri::Manager::state::<Shared>(app).lock() {
+                    state.desk = desk;
+                    state.no_post = no_post;
+                    // The lane's job thread reports through these two rather
+                    // than through an `AppHandle` argument on `lane_embed`: a
+                    // command parameter typed on the real runtime cannot be
+                    // called from a test on the mock one.
+                    state.app = Some(handle.clone());
+                    state.lane_events = Some(std::sync::Arc::new(move |event, progress| {
+                        let _ = emits.emit(event, progress);
+                    }));
+                }
             }
 
             // A citation clicked anywhere on the machine. On Windows and Linux
@@ -539,6 +550,7 @@ pub fn run() {
             commands::yours::yours,
             commands::yours::notes,
             commands::yours::note_write,
+            commands::yours::clip_here,
             commands::yours::note_read,
             commands::yours::note_edit,
             commands::yours::note_forget,

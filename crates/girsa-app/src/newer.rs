@@ -84,8 +84,22 @@ pub fn check(running: &str) -> Result<Newer, CheckError> {
         .body_mut()
         .read_to_string()
         .map_err(|e| CheckError::Unreachable(e.to_string()))?;
-    let json: serde_json::Value =
-        serde_json::from_str(&body).map_err(|_| CheckError::Unreadable)?;
+    release_from(&body, running)
+}
+
+/// Read a release answer, as GitHub's release endpoint writes one.
+///
+/// The other half of [`check`], and the half a test can drive without a
+/// network: the shell's `check_for_update` test answers with a checked-in
+/// response through [`crate::newer::release_from`] instead of asking GitHub.
+///
+/// # Errors
+///
+/// If the body is not JSON, or is JSON without a `tag_name` — a dict that is
+/// not a release. `html_url` is optional: the version is what the answer is
+/// about, and a release without its page still names the version.
+pub fn release_from(body: &str, running: &str) -> Result<Newer, CheckError> {
+    let json: serde_json::Value = serde_json::from_str(body).map_err(|_| CheckError::Unreadable)?;
     let tag = json
         .get("tag_name")
         .and_then(|v| v.as_str())
@@ -221,5 +235,43 @@ mod tests {
         // does not answer and says so by answering no.
         assert!(is_newer("1.0.0-rc1", "0.9.0"));
         assert!(!is_newer("1.0.0-rc1", "1.0.0"));
+    }
+
+    #[test]
+    fn a_release_answer_names_the_version_and_its_page_when_there_is_one() {
+        let found = release_from(
+            r#"{"tag_name":"v0.2.0","html_url":"https://example.invalid/releases/v0.2.0"}"#,
+            "0.1.1",
+        )
+        .expect("a release answer reads");
+        assert_eq!(found.running, "0.1.1");
+        assert_eq!(found.latest.as_deref(), Some("v0.2.0"));
+        assert_eq!(
+            found.at.as_deref(),
+            Some("https://example.invalid/releases/v0.2.0")
+        );
+        assert!(found.newer);
+
+        // A release without its page still answers the question the button
+        // asks — is there a newer one — and says no address.
+        let bare = release_from(r#"{"tag_name":"v0.1.1"}"#, "0.1.1").expect("reads");
+        assert!(!bare.newer);
+        assert!(bare.at.is_none());
+    }
+
+    #[test]
+    fn a_body_that_is_not_a_release_is_refused_rather_than_read_as_one() {
+        assert!(matches!(
+            release_from("not json", "0.1.1"),
+            Err(CheckError::Unreadable)
+        ));
+        assert!(matches!(
+            release_from(r#"{"message":"Not Found"}"#, "0.1.1"),
+            Err(CheckError::Unreadable)
+        ));
+        assert!(matches!(
+            release_from(r#"{"tag_name":7}"#, "0.1.1"),
+            Err(CheckError::Unreadable)
+        ));
     }
 }

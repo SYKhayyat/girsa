@@ -93,6 +93,49 @@ pub(crate) fn note_write(
     Ok(NoteRow::of(&note))
 }
 
+/// Clip the highlighted words — or the line you are standing on — into the
+/// notebook (#107).
+///
+/// The offsets are into the line **as the pane drew it**, the same coordinates
+/// `mark_here` takes. The clip becomes a note anchored here, its body the words
+/// clipped; when words were highlighted they are also marked, so what was
+/// clipped stays lit in the sefer.
+#[tauri::command(async)]
+pub(crate) fn clip_here(
+    shared: tauri::State<'_, Shared>,
+    at: String,
+    from_char: Option<usize>,
+    to_char: Option<usize>,
+) -> Result<NoteRow, String> {
+    let at: SegmentId = at.parse().map_err(|e| format!("{e}"))?;
+    let note = {
+        let mut state = shared.lock().map_err(|_| State::poisoned())?;
+        let pointing = state.session.pointing;
+        let shemos = state.session.shemos;
+        let base = {
+            let sefer = state.sefer(at.work())?;
+            sefer
+                .position_of(&at)
+                .and_then(|nth| sefer.segments.get(nth))
+                .map(|segment| segment.text.clone())
+                .unwrap_or_default()
+        };
+        let drawn = display::Shown::of(&girsa_app::shemos::written(&base, shemos), pointing)
+            .text()
+            .to_string();
+        let who = girsa_app::who();
+        let span = match (from_char, to_char) {
+            (Some(from), Some(to)) if from < to => Some((from, to)),
+            _ => None,
+        };
+        let mut shelf = state.shelf_mut()?;
+        girsa_app::clip_here(&mut shelf, &at, &drawn, span, &who).map_err(|e| e.to_string())?
+    };
+    // The guard is down; the note is a sefer now, so it goes into the index.
+    searchable(&shared, &note.slug);
+    Ok(NoteRow::of(&note))
+}
+
 /// One note, paragraph by paragraph, for editing it.
 #[tauri::command(async)]
 pub(crate) fn note_read(

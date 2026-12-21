@@ -1,9 +1,6 @@
 {
   "$why": "Three registers, kept in step with the tree by `node tools/commands.mjs`. `unfenced`: commands no test names (#82). `plumbing`: commands that forward to no girsa_* function because they are window work — clipboard, a print sheet, an event. `unwatched`: girsa_* functions the shell forwards to that no test names. Every one of the three is checked in both directions, so a row leaves when its debt is paid.",
-  "unfenced": [
-    "lane_embed",
-    "check_for_update"
-  ],
+  "unfenced": [],
   "plumbing": [
     "buffer_to_ksav",
     "choose_mefaresh",

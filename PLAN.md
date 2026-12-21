@@ -125,6 +125,20 @@ Done (closed): #1–#11 (except #9 DUP), #13, #80, #83–#93, #23, #24, #25, #28
   without changing `follows`; clicking a line moves linked panes while own
   scroll remains off. `workspace::others_in_tab` and the pick test pin it.
 
+- [x] #107 UAT: clipping — highlight text and clip it into the notebook.
+  One gesture, no dialog: the `clip` action (`Ctrl+Shift+N`), a **Clip**
+  toolbar button and a page-menu row call the new `clip_here` command, which
+  reads the line as the pane drew it, writes a note anchored there whose body is
+  the highlighted words (or the whole line with nothing highlighted), and marks
+  the highlighted span so what was clipped stays lit. The mine drawer opens on
+  its Notes tab and the links panel refreshes, so the clip is seen in the
+  notebook. `girsa_app::clip_here` holds the rule, refused on an empty clip
+  (`clip_here` unit tests) and driven through the shell command in
+  `adapter_tests.rs`; `YoursView.put` was appending a row to itself instead of
+  the list, which is fixed beside it.
+  **Not verified**: the Tauri window was not opened; the window half is
+  type-checked and its shortcut spelling is pinned in `keys.test.mjs`.
+
 #87, #89, #90, #91, #80, #83, #84, #85, #86 and #93 all landed in `95681f30` on
 18 December, with F19–F22 and #88/#92 beside them; the entries are under Done
 below. The ordered plan's items 6–10, 23, 25, 27 and 28 are kept as history,
@@ -447,22 +461,31 @@ not as work to pick up.
 
 ## The gate, the ledger and the documentation
 
-- [~] #82 the command surface is named in tests and the adapter half is driven.
-  Landed 19 December: `app/src-tauri/src/adapter_tests.rs` now calls 83 of the
-  146 real `#[tauri::command]` functions with the `tauri::State` a window holds,
-  against `girsa-fixture` (`index` feature) on a fresh personal layer per test:
-  settings and keys, buffers, desks, saved queries and folders, notes and
-  marks, arrangement, source sheet, citations, links, chain walks, mefarshim,
-  reading, search chips and scope, rungs, kept mefarshim, corpus choice, the
-  OCR queue, the semantic lane, scans and their refusals. Each asserts the
-  returned shape or the refusal code the window matches on, and
-  `tools/commands-manifest.json`'s `unfenced` register shrinks from 85 to 2:
-  `lane_embed` (thread job) and `check_for_update` (network). The two seeded
-  tests for the no-shelf state stay. `node tools/commands.mjs` reports 146/146
-  declared-registered-called, 2 unfenced, 52 plumbing, 182 forwards and 18/18
-  self-test cases caught. README and `docs/coverage.md` re-measured
-  (`shell-lines` 9,924). The adapter tests need `glib`/`webkit2gtk` and run in
-  CI's `shell` job; the remaining two commands stay in the issue.
+- [x] #82 the command surface is named in tests and the adapter half is driven.
+  Landed 19 December: `app/src-tauri/src/adapter_tests.rs` calls the real
+  `#[tauri::command]` functions with the `tauri::State` a window holds, against
+  `girsa-fixture` (`index` feature) on a fresh personal layer per test: settings
+  and keys, buffers, desks, saved queries and folders, notes and marks,
+  arrangement, source sheet, citations, links, chain walks, mefarshim, reading,
+  search chips and scope, rungs, kept mefarshim, corpus choice, the OCR queue,
+  the semantic lane, scans and their refusals. Each asserts the returned shape
+  or the refusal code the window matches on.
+  **The last two closed 21 December.** `lane_embed` takes no `AppHandle`
+  parameter now — the lane's job thread reports through `State::lane_events` and
+  refreshes coverage through `State::app`, both installed by the setup closure
+  — so the command is callable on the mock runtime. The test runs it over a slow
+  stub embedder, watches one batch enter the model, asserts a second job is
+  refused `AlreadyWorking`, stops it, and pins that exactly one batch ran, the
+  claim was released and the `done` event was reported. `check_for_update` asks
+  through `State::check_release`, which defaults to `girsa_app::newer::check`;
+  the test answers it from `crates/girsa-app/tests/stand-in/github-release.response.json`
+  through `newer::release_from` and checks the `Newer` shape, then asserts an
+  unreachable answer is refused as `Offline`. `tools/commands-manifest.json`'s
+  `unfenced` register is now empty; `node tools/commands.mjs` reports 161/161
+  declared-registered-called, 0 unfenced and 53 plumbing.
+  **Not run here**: the shell adapter tests need `glib`/`webkit2gtk` and the
+  `nix develop` devShell; they were type-checked and run in that shell, and the
+  Tauri window was not opened.
 
 - [x] #28 Rust↔TS command boundary generator/cross-check (unblocks safe renames). (Medium)
   Landed 2026-11-08: `tools/commands.mjs` reads the four lists of the same surface
@@ -712,7 +735,7 @@ not as work to pick up.
   patterns and how much they drown are unmeasured — and the Tauri window was
   not opened; the window half is held by a browser against a pretend shell.
   Otzaria's *slop of two* in its fuzzy mode is not taken: how the words stand
-  is a chip here. The issue is still open on GitHub; `gh` was signed out.
+  is a chip here. Closed on GitHub 21 December 2026.
 
 - [x] #2 search recall/pagination/identity bundle, #3 stale races/blocking, #7
   validation consistency — all three closed 2026-08-27; the audit's successors
