@@ -1324,6 +1324,9 @@ export interface BookView {
  * fractions, never pixels, because pixels are a fact about the zoom. */
 export interface WordBox {
   text: string;
+  /** The word in the index's normal form, for comparing with a search's marked
+   * words — worked out in Rust so the window has no second copy of the rules. */
+  normalized: string;
   left: number;
   top: number;
   right: number;
@@ -1695,7 +1698,8 @@ export const api = {
     call<(number | null)[]>("sefer_indices_of", { slug, ats }),
   /** The sefer's table of contents, built from its addresses (A3). One call per
    * sefer: the filter box filters the list it already has. */
-  seferContents: (slug: string) => call<TocEntry[]>("sefer_contents", { slug }),
+  seferContents: (slug: string, typed?: string) =>
+    call<TocEntry[]>("sefer_contents", { slug, typed: typed ?? null }),
   /** Open a sefer — **or go to it**, where it is already open. */
   /** Open a sefer — going to it where it already is, unless `again`, which is
    * a second view of it in a tab of its own. See `Workspace::open_again`. */
@@ -2291,6 +2295,9 @@ export interface Hit extends At {
   /** The words of this hit that answered the query, as the search itself
    * worked them out — what a scan's page is highlighted by. */
   marked: string[];
+  /** The same words in the index's normal form, for comparing with what a
+   * page's OCR words say (worked out in Rust). */
+  marked_normalized: string[];
 }
 
 /** A rung of the relaxation ladder, priced before the click (spec.md §9.6). */
@@ -2375,10 +2382,46 @@ export type Note =
   /** One rung, applied by a click on its offer. */
   | { what: "rung"; rung: string };
 
+/** One sefer's rows in a grouping, as indices into `Found.hits`. */
+export interface HitGroup {
+  work: string;
+  title: string;
+  hits: number[];
+}
+
+/** One sefer in a result set, for saving the set as a folder (F5). */
+export interface WorkRef {
+  work: string;
+  title: string;
+}
+
+/** The arrangements of one page of hits — `girsa_app::results::Arranged`.
+ *
+ * Worked out in Rust, once per answer; the window applies the order it is
+ * given instead of re-answering *which surface is best* and *what groups
+ * with what* in a second place. */
+export interface FormRow {
+  text: string;
+  count: number;
+}
+
+export interface Arranged {
+  best_form: number[];
+  groups: HitGroup[];
+  best_groups: HitGroup[];
+  works: WorkRef[];
+  /** The forms that actually answered, most frequent first (F7). */
+  forms: FormRow[];
+  /** Distinct forms beyond the named ones. */
+  forms_more: number;
+}
+
 export interface Found {
   header: string;
   note: Note | null;
   hits: Hit[];
+  /** How those hits are ordered and grouped. */
+  arranged: Arranged;
   total: number;
   page: number;
   pages: number;
@@ -2475,10 +2518,28 @@ export async function whenFilesDropped(handler: (paths: string[]) => void): Prom
 let fixtureState: AppState | null = null;
 const texts = new Map<string, Text>();
 
+const fixtures = new Map<string, Promise<unknown>>();
+
+/**
+ * Read one of the browser preview's static JSON files, once.
+ *
+ * These files never change under a running page (`state.json` is read into
+ * `fixtureState`, the rest are fixed), and parsing is the expensive half: a
+ * scroll asks for `moves.json` on every line, and re-fetching and re-parsing
+ * 500 KB of moves per line made the browser preview's scrolling a slideshow.
+ * A failed read is dropped so the next ask can try again.
+ */
 async function json<T>(path: string): Promise<T> {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  return (await response.json()) as T;
+  let one = fixtures.get(path);
+  if (!one) {
+    one = fetch(path).then(async (response) => {
+      if (!response.ok) throw new Error(`${path}: ${response.status}`);
+      return (await response.json()) as unknown;
+    });
+    one.catch(() => fixtures.delete(path));
+    fixtures.set(path, one);
+  }
+  return (await one) as T;
 }
 
 /** Where the browser build keeps what the shell keeps in `session.json`.
@@ -2571,6 +2632,23 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     }
     case "recent":
       return json<Card[]>("/dev/recent.json").catch(() => [] as Card[]) as Promise<T>;
+    // The catalogue's names for a set of slugs, so a restored tab or a pane's
+    // sibling is called by its name in the preview too — the shell answers
+    // this out of the shelf, and the fixtures know every card they wrote.
+    case "titles": {
+      const slugs = (args?.slugs as string[]) ?? [];
+      const recent = await json<Card[]>("/dev/recent.json").catch(() => [] as Card[]);
+      const shelves = await json<Record<string, Card[]>>("/dev/shelf.json").catch(
+        () => ({}) as Record<string, Card[]>,
+      );
+      const all = [...recent, ...Object.values(shelves).flat()];
+      const out: Card[] = [];
+      for (const slug of slugs) {
+        const card = all.find((row) => row.slug === slug);
+        if (card) out.push(card);
+      }
+      return out as T;
+    }
     case "search": {
       const all = await json<Card[]>("/dev/recent.json").catch(() => [] as Card[]);
       const q = String(args?.query ?? "");
@@ -2623,6 +2701,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     // empty one.
     case "sefer_contents": {
       const whole = await loadFixtureText(flatten(slug!));
+      const typed = String(args?.typed ?? "").trim();
       const out: TocEntry[] = [];
       let open: string[] = [];
       whole.lines.forEach((line, index) => {
@@ -2643,7 +2722,13 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
           last.title = line.runs.slice(0, line.opens).map((r) => r.text).join("").trim();
         }
       });
-      return out as T;
+      // A preview only: the shell folds the typed filter through the real
+      // normalizer. Here a plain substring is enough to look at the panel.
+      return (typed
+        ? out.filter(
+            (entry) => entry.address.includes(typed) || (entry.title ?? "").includes(typed),
+          )
+        : out) as T;
     }
     case "open_sefer": {
       const whole = pointed(await loadFixtureText(flatten(slug!)));
@@ -3069,6 +3154,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         header: "",
         note: null,
         hits: [],
+        arranged: { best_form: [], groups: [], best_groups: [], works: [], forms: [], forms_more: 0 },
         total: 0,
         page: 1,
         pages: 0,

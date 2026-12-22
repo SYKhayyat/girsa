@@ -73,15 +73,6 @@ const DOUBTFUL = 0.8;
  * what `girsa-scan/src/engine.rs` measured tesseract at. */
 const OCR_SCALE = 300 / 72;
 
-/** A word without its nikud, for comparing with what a search asked for.
- *
- * The one piece of Hebrew handling in this file, and it is here only because a
- * mark is drawn thirty times a page — the normalizer that matters is
- * `girsa-hebrew`, compiled into both halves of this application. */
-function bare(word: string): string {
-  return word.replace(/[\u0591-\u05C7]/gu, "");
-}
-
 export class ScanView {
   readonly id: PaneId;
   readonly slug: string;
@@ -587,7 +578,7 @@ export class ScanView {
     const wanted = this.correcting || this.marking ? null : new Set(this.marked);
     if (wanted && wanted.size === 0) return;
     this.words.words.forEach((word, index) => {
-      if (wanted && !wanted.has(bare(word.text))) return;
+      if (wanted && !wanted.has(word.normalized)) return;
       const box = el("div", "scan-mark");
       // Which word this box is, named rather than implied. The highlight boxes
       // above share this overlay, so "the nth child" was never the nth word the

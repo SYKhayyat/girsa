@@ -69,6 +69,7 @@ pub mod quoted;
 pub mod reading;
 // A reader's report about a page, written to a file they can send.
 pub mod report;
+pub mod results;
 pub mod scanning;
 pub mod sending;
 pub mod session;

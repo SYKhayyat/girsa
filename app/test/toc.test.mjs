@@ -17,7 +17,6 @@ import {
   dafGrid,
   firstRow,
   inside,
-  matching,
   nearestScroll,
   rowTop,
   windowed,
@@ -49,32 +48,6 @@ export function run() {
     -1,
   );
   check("and a sefer with no contents has nothing to be inside", inside([], 9), -1);
-
-  // --- what a typed filter keeps ---------------------------------------------
-  //
-  // Otzaria filters on the heading text alone, which works because its corpus
-  // is headings. Half of this one names nothing — Berakhos has 125 dapim and
-  // not one title — so filtering by title only would answer *no such place* to
-  // a reader typing a daf, on the seforim where a table of contents is most of
-  // what there is to navigate by.
-  const mixed = [
-    entry(0, "סימן א'", "מי הם הכשרים לשחוט"),
-    entry(9, "סימן ב'", "אם שחיטת עובד כוכבים כשרה"),
-    entry(20, "דף ל."),
-  ];
-  check("nothing typed keeps everything", matching(mixed, "").length, 3);
-  check("and so does whitespace", matching(mixed, "   ").length, 3);
-  check(
-    "a word matches the title",
-    matching(mixed, "שחיטת").map((e) => e.address),
-    ["סימן ב'"],
-  );
-  check(
-    "and an address matches the address, on the seforim that name nothing",
-    matching(mixed, "דף ל").map((e) => e.address),
-    ["דף ל."],
-  );
-  check("and something in neither keeps nothing", matching(mixed, "זזזז"), []);
 
   // --- the amud grid (C6) ----------------------------------------------------
   const dafim = [
@@ -185,19 +158,6 @@ export function run() {
     true,
   );
 
-  // The filter itself was never the cost — the DOM construction was — and the
-  // issue says as much. Measured, so the claim has a number: scanning 17,418
-  // short titles and addresses is milliseconds, which is why the fix left the
-  // filter in TypeScript at all.
-  {
-    const big = berakhotSized();
-    const t0 = performance.now();
-    const all = matching(big, "");
-    const some = matching(big, "5").length;
-    const dt = performance.now() - t0;
-    check("the filter still answers correctly at 17,418 entries", [all.length, some > 0], [17418, true]);
-    console.log(`      (toc: matching() over 17,418 entries took ${dt.toFixed(1)}ms — the scan was never the freeze)`);
-  }
 }
 
 /** A document that counts what a browser would have to do for real. */

@@ -940,6 +940,10 @@ pub struct CreditRow {
 #[derive(Serialize)]
 pub struct WordRow {
     pub text: String,
+    /// The word in the index's normal form — marks off, final letters folded —
+    /// for comparing with what a search marked. Normalised here so the window
+    /// has no second copy of the Hebrew rules.
+    pub normalized: String,
     pub left: f32,
     pub top: f32,
     pub right: f32,
@@ -954,6 +958,7 @@ impl WordRow {
     pub fn box_of(at: girsa_scan::reading::Area) -> Self {
         Self {
             text: String::new(),
+            normalized: String::new(),
             left: at.left,
             top: at.top,
             right: at.right,
@@ -965,6 +970,7 @@ impl WordRow {
     pub fn of(word: &girsa_scan::Word) -> Self {
         Self {
             text: word.text.clone(),
+            normalized: girsa_hebrew::normalize(&word.text),
             left: word.at.left,
             top: word.at.top,
             right: word.at.right,
@@ -1676,6 +1682,10 @@ pub struct HitRow {
     /// for what the reader typed finds nothing on a menukad page, which is most
     /// of them (spec.md §9.7 — *only the highlight differs*).
     pub marked: Vec<String>,
+    /// The same words in the index's normal form — marks off, final letters
+    /// folded — for comparing with a page's OCR words. Normalised here so the
+    /// window has no second copy of the Hebrew rules.
+    pub marked_normalized: Vec<String>,
 }
 
 /// One shelf above the sefer a gedolah is built round — somewhere its columns

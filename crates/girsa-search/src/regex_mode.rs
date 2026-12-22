@@ -335,10 +335,19 @@ mod tests {
 
     #[test]
     fn a_query_of_more_patterns_than_the_mode_runs_is_refused_at_the_ceiling() {
-        let inside = vec!["ק.*"; MOST_PATTERNS].join(" ");
+        // Distinct patterns: #84 folds a word typed twice into one ask, so a
+        // list of the same pattern seventeen times is a list of one and never
+        // reaches the ceiling this test is about.
+        let many = |count: usize| {
+            (0..count)
+                .map(|n| format!("ק.{n}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let inside = many(MOST_PATTERNS);
         assert!(Query::parse(&inside, Together::Phrase).is_ok());
 
-        let outside = vec!["ק.*"; MOST_PATTERNS + 1].join(" ");
+        let outside = many(MOST_PATTERNS + 1);
         let error = Query::parse(&outside, Together::Phrase).expect_err("refused");
         let RegexError::TooManyPatterns { count, allowed } = error else {
             panic!("{error:?}");

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "next_id": 18,
+  "next_id": 33,
   "tasks": [
     {
       "id": 1,
@@ -251,6 +251,230 @@
       },
       "created": "2026-12-21T16:54:00.423593824Z",
       "updated": "2026-12-21T17:18:45.728528089Z"
+    },
+    {
+      "id": 18,
+      "title": "UAT: offline gate runs binaries in repo root and writes into corpus",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "tools/offline.mjs"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T22:32:02.033206340Z",
+      "updated": "2026-12-21T23:57:46.443738054Z"
+    },
+    {
+      "id": 19,
+      "title": "UAT: commentary margin leaf address keeps a leading comma (, א')",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "crates/girsa-app/src/sending.rs",
+        "line": 310
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T22:32:02.060762423Z",
+      "updated": "2026-12-21T23:57:46.449960629Z"
+    },
+    {
+      "id": 20,
+      "title": "UAT: search tooltip names Ctrl+F while search is Ctrl+Shift+F",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "app/src/say.ts",
+        "line": 54
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T22:32:02.083597913Z",
+      "updated": "2026-12-21T23:57:46.456999187Z"
+    },
+    {
+      "id": 21,
+      "title": "UAT: scrolling still slow — forced layout every frame and fixture JSON re-read per line",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "app/src/pane.ts",
+        "line": 1242
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T22:32:02.111117909Z",
+      "updated": "2026-12-21T23:57:46.463581284Z"
+    },
+    {
+      "id": 22,
+      "title": "UAT: links panel re-reads on every scrolled line while open",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "app/src/linksview.ts",
+        "line": 368
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T22:32:02.127701660Z",
+      "updated": "2026-12-21T23:57:46.471031764Z"
+    },
+    {
+      "id": 23,
+      "title": "Rust-first: move search result shaping (best-form sort, group by sefer, hit works) into Rust",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "app/src/search.ts",
+        "line": 128
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T22:32:02.143191699Z",
+      "updated": "2026-12-22T00:37:38.937157919Z"
+    },
+    {
+      "id": 24,
+      "title": "test red at HEAD: turn_visual leaves unmirrored bracket at the right edge",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "crates/girsa-corpus/src/import/mine.rs",
+        "line": 690
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T22:54:15.930381594Z",
+      "updated": "2026-12-21T23:57:46.477737794Z"
+    },
+    {
+      "id": 25,
+      "title": "test red at HEAD: regex ceiling test uses repeated patterns that #84 dedupes to one",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "crates/girsa-search/src/regex_mode.rs",
+        "line": 333
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T23:20:08.569871192Z",
+      "updated": "2026-12-21T23:57:46.484624273Z"
+    },
+    {
+      "id": 26,
+      "title": "test red at HEAD: biography test asks about a missing file while a refused one is still there",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "crates/girsa-mcp/tests/a_biography_is_told_with_its_source.rs",
+        "line": 154
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T23:20:08.585835841Z",
+      "updated": "2026-12-21T23:57:46.491786316Z"
+    },
+    {
+      "id": 27,
+      "title": "test red at HEAD: proximity oracle returns true for a missing one-word query",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "crates/girsa-search/tests/every_mode_agrees_with_a_scan_of_the_same_words.rs",
+        "line": 279
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T23:28:05.878605371Z",
+      "updated": "2026-12-21T23:57:46.498780436Z"
+    },
+    {
+      "id": 28,
+      "title": "test red at HEAD: two regex-ceiling tests repeat one pattern, which #84 dedupes",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "crates/girsa-search/tests/the_other_three_modes.rs",
+        "line": 232
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T23:29:45.952480709Z",
+      "updated": "2026-12-21T23:57:46.507086955Z"
+    },
+    {
+      "id": 29,
+      "title": "flake: sweep doubling test measures sub-ms best-of-3 and fails under load",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "crates/girsa-corpus/tests/a_sweep_down_a_sefer_is_not_quadratic.rs",
+        "line": 73
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T23:33:38.855757440Z",
+      "updated": "2026-12-21T23:57:46.514248759Z"
+    },
+    {
+      "id": 30,
+      "title": "UAT: print dialog ignored Escape, and print/date dialogs could stack",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "app/src/main.ts",
+        "line": 371
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-21T23:53:50.224260127Z",
+      "updated": "2026-12-21T23:57:51.544646250Z"
+    },
+    {
+      "id": 31,
+      "title": "Rust-first + UAT: contents filter folds Hebrew in Rust, not TypeScript",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "crates/girsa-app/src/contents.rs",
+        "line": 133
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-22T00:37:38.902691848Z",
+      "updated": "2026-12-22T00:37:41.719029635Z"
+    },
+    {
+      "id": 32,
+      "title": "Rust-first + UAT: search result shaping (best-form, grouping, works, matched forms) in Rust",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "crates/girsa-app/src/results.rs",
+        "line": 1
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-22T00:37:38.980201293Z",
+      "updated": "2026-12-22T00:37:41.719029635Z"
     }
   ],
   "last_commit": "8d30736617b8b53599bf8e8aa779481f757531b7"

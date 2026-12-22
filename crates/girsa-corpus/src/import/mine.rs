@@ -746,14 +746,27 @@ fn turn_visual(text: &str) -> String {
                 continue;
             }
             // Leading or trailing punctuation stays on the outside of a
-            // word. A closing bracket mirrors when it opens one.
+            // word. A bracket at either edge is put on its proper side: the
+            // left edge of the reading line opens and the right edge closes,
+            // whichever way the visual line happened to spell the glyph.
             if i == 0 {
                 if !run.is_empty() {
                     run.reverse();
                     out.append(&mut run);
                 }
                 for cluster in punct {
-                    out.push(mirror(&cluster));
+                    out.push(opening(&cluster));
+                }
+                i = j;
+                continue;
+            }
+            if j == clusters.len() {
+                if !run.is_empty() {
+                    run.reverse();
+                    out.append(&mut run);
+                }
+                for cluster in punct {
+                    out.push(closing(&cluster));
                 }
                 i = j;
                 continue;
@@ -774,15 +787,23 @@ fn turn_visual(text: &str) -> String {
     out.concat()
 }
 
-/// Mirror a bracket when a visual line is turned into reading order.
-fn mirror(cluster: &str) -> String {
+/// The opening form of a bracket at the reading line's left edge.
+fn opening(cluster: &str) -> String {
+    match cluster {
+        ")" => "(",
+        "]" => "[",
+        "}" => "{",
+        other => other,
+    }
+    .to_string()
+}
+
+/// The closing form of a bracket at the reading line's right edge.
+fn closing(cluster: &str) -> String {
     match cluster {
         "(" => ")",
-        ")" => "(",
         "[" => "]",
-        "]" => "[",
         "{" => "}",
-        "}" => "{",
         other => other,
     }
     .to_string()

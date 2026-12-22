@@ -282,6 +282,15 @@ fn says_within(line: &str, words: &[&str], others: u32) -> bool {
         let mut reach: Vec<usize> = (0..terms.len())
             .filter(|here| terms[*here] == order[0])
             .collect();
+        // One word is a legal query, and its answer is whether the line says
+        // it at all. The loop below checks the reach after each *further* word;
+        // with no further word it never runs, so a missing first word left an
+        // empty reach standing as a match and the oracle said every line held
+        // it. Found by `שמע שמע` under proximity: #84 folds it to one word, the
+        // engine answered 35 lines, and the scan insisted on all 60.
+        if reach.is_empty() {
+            return false;
+        }
         for word in &order[1..] {
             reach = (0..terms.len())
                 .filter(|here| terms[*here] == *word)

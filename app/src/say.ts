@@ -51,7 +51,10 @@ const WORDS = {
   browseShelf: ["מדף", "Shelf"] as Both,
   browseShelfWhy: ["עיין במדף (Ctrl+B)", "browse the bookcase (Ctrl+B)"] as Both,
   search: ["חפש", "Search"] as Both,
-  searchWhy: ["חפש בכל המדף (Ctrl+F)", "search the whole shelf (Ctrl+F)"] as Both,
+  searchWhy: [
+    "חפש בכל המדף (Ctrl+Shift+F)",
+    "search the whole shelf (Ctrl+Shift+F)",
+  ] as Both,
   write: ["כתוב", "Write"] as Both,
   writeWhy: ["פתח את הכתיבה (Ctrl+E)", "open the writing drawer (Ctrl+E)"] as Both,
   lane: ["לשון סמוכה", "Adjacent"] as Both,
@@ -937,6 +940,10 @@ const WORDS = {
   ] as Both,
   /** spec.md §9.4's *[exact form only]*: the words as typed, one click. */
   exactOnly: ["רק כלשונן", "exact form only"] as Both,
+  /** F7: the forms that actually answered a part-of-word search. */
+  matchedForms: ["הצורות שנתפסו", "forms matched"] as Both,
+  matchedFormWhy: ["חפש את הצורה הזאת בדיוק", "search this form exactly"] as Both,
+  formsMore: ["ועוד {n}", "{n} more"] as Both,
 
   /** Before anything has been typed: not a refusal, and not a zero. */
   recentSearches: ["חיפושים אחרונים", "Recent searches"] as Both,
@@ -1574,8 +1581,8 @@ const WORDS = {
   homeStepKsav: ["שלחו קטע לכתיבת לימוד", "Send a passage to your writing"] as Both,
   homeNotHere: ["הספר הזה לא על המדף", "that sefer is not on this shelf"] as Both,
   emptyHint: [
-    "Ctrl+O — פתח ספר · Ctrl+B — עיין במדף · Ctrl+F — חפש · Ctrl+K — תקן",
-    "Ctrl+O — open a sefer · Ctrl+B — browse · Ctrl+F — search · Ctrl+K — correct",
+    "Ctrl+O — פתח ספר · Ctrl+B — עיין במדף · Ctrl+F — חפש בספר · Ctrl+Shift+F — חפש בכל המדף · Ctrl+K — תקן",
+    "Ctrl+O — open a sefer · Ctrl+B — browse · Ctrl+F — find in the sefer · Ctrl+Shift+F — search the shelf · Ctrl+K — correct",
   ] as Both,
   /** The first screen when there is no corpus at all — finding 19. */
   noCorpusHint: [

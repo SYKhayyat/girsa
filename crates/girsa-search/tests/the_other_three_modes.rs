@@ -229,8 +229,11 @@ fn every_refusal_the_bar_writes_has_a_name() {
     assert_eq!(why(ask(&bar, "קָדַשׁ", &regex)), Why::PatternHasMarks);
     assert_eq!(why(ask(&bar, "מלך", &regex)), Why::PatternHasFinal);
     assert_eq!(why(ask(&bar, "^קדש$", &regex)), Why::PatternAnchored);
-    let many = "ק.* ".repeat(girsa_search::regex_mode::MOST_PATTERNS + 1);
-    assert_eq!(why(ask(&bar, many.trim(), &regex)), Why::TooManyPatterns);
+    let many = (0..=girsa_search::regex_mode::MOST_PATTERNS)
+        .map(|n| format!("ק.{n}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert_eq!(why(ask(&bar, &many, &regex)), Why::TooManyPatterns);
     let long = "ק".repeat(girsa_search::regex_mode::MOST_PATTERN_CHARS + 1);
     assert_eq!(why(ask(&bar, &long, &regex)), Why::PatternTooLong);
     // Not one of this engine's sentences — the regex compiler's — and still
@@ -387,8 +390,11 @@ fn a_pattern_query_bigger_than_the_mode_runs_is_refused_rather_than_trimmed() {
         ..Chips::default()
     };
 
-    let many = "ק.* ".repeat(girsa_search::regex_mode::MOST_PATTERNS + 1);
-    let said = refusal(ask(&bar, many.trim(), &chips));
+    let many = (0..=girsa_search::regex_mode::MOST_PATTERNS)
+        .map(|n| format!("ק.{n}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let said = refusal(ask(&bar, &many, &chips));
     assert!(said.contains("more than this mode runs"), "{said}");
 
     let long = "ק".repeat(girsa_search::regex_mode::MOST_PATTERN_CHARS + 1);

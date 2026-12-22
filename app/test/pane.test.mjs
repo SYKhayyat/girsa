@@ -21,8 +21,21 @@
 // which is false for any window that only ever grows and true for every
 // bounded one whatever the bound.
 
+import { readFileSync } from "node:fs";
+
 import { check, ok } from "./harness.mjs";
-import { Navigation, added, byLine, cutRuns, foldedRows, framedAt, grown, headingKey, nextPlace } from "../.tmp-test/pane.mjs";
+import {
+  Navigation,
+  added,
+  byLine,
+  cutRuns,
+  foldedRows,
+  framedAt,
+  grown,
+  headingKey,
+  nextPlace,
+  topRowAt,
+} from "../.tmp-test/pane.mjs";
 
 /** Mishnah Berurah, which is the sefer the audit sat with. */
 const MISHNAH_BERURAH = 17_418;
@@ -30,6 +43,42 @@ const MISHNAH_BERURAH = 17_418;
 const span = (w) => w.to - w.from;
 
 export function run() {
+  // ----------------------------------------- the scroll frame reads no layout
+  //
+  // The bug the arithmetic above exists for: `scrolled()` called
+  // `getBoundingClientRect()` on a probe per binary-search step after the
+  // address label had been rewritten, forcing a layout of hundreds of lines of
+  // Hebrew on every frame a trackpad moved. A guard reads the method itself, so
+  // a later edit that reaches for layout mid-scroll is red before it ships.
+  const pane = readFileSync(new URL("../src/pane.ts", import.meta.url), "utf8");
+  const from = pane.indexOf("private scrolled(): void {");
+  const to = pane.indexOf("  /** Put one line's address in the header", from);
+  const scrolled = from >= 0 && to > from ? pane.slice(from, to) : "";
+  ok("scrolled() is still the method this guard reads", scrolled.length > 0);
+  check(
+    "the scroll frame reads no layout",
+    ["getBoundingClientRect", "scrollHeight", "clientHeight"].filter((word) => scrolled.includes(word)),
+    [],
+  );
+
+  // ----------------------------------------- which line the reader is on
+  //
+  // The scroll frame used to read `getBoundingClientRect()` on a probe per
+  // binary-search step, so every scroll frame forced a layout of the whole
+  // pane. The positions are measured when the DOM changes and the frame asks
+  // this pure question of them.
+  const rowSpans = [
+    { bottom: 40 },
+    { bottom: 90 },
+    { bottom: 140 },
+    { bottom: 190 },
+  ];
+  check("the first line whose bottom is in view is the answer", topRowAt(rowSpans, 0), 0);
+  check("a target inside the second line finds the second", topRowAt(rowSpans, 60), 1);
+  check("a target on a boundary belongs to the line below it", topRowAt(rowSpans, 90), 2);
+  check("past the end there is no answer", topRowAt(rowSpans, 200), -1);
+  check("no rows is no answer", topRowAt([], 0), -1);
+
   // ------------------------------------------------ folding headings (#104)
   const page = [
     { id: "1", address: "א", kind: "heading" },

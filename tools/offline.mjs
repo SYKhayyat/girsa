@@ -598,7 +598,50 @@ function ruleShell() {
   );
 }
 
-function ruleRuntime(straced) {
+/**
+ * Start one binary under strace in its own room and stop it if it will not
+ * stop itself.
+ *
+ * `execFileSync(..., { timeout })` kills the process it spawned — strace — and
+ * leaves the traced child running. On the run that found this, `strace` had
+ * been dead for minutes while `girsa-link-orient` kept writing into the
+ * repository. A detached process group and a signal to the group is what stops
+ * both together.
+ */
+function startInRoom(at, log, room, corpus, personal) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("strace", ["-f", "-e", "trace=connect", "-o", log, at], {
+      cwd: room,
+      detached: true,
+      stdio: "ignore",
+      env: { ...process.env, GIRSA_CORPUS: corpus, GIRSA_PERSONAL: personal },
+    });
+    let settled = false;
+    const finish = (failure) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (failure) reject(failure);
+      else resolve();
+    };
+    const timer = setTimeout(() => {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // Already gone.
+        }
+      }
+      finish();
+    }, 20_000);
+    child.on("exit", () => finish());
+    child.on("error", (error) => finish(error));
+  });
+}
+
+async function ruleRuntime(straced) {
   let strace = "";
   try {
     execFileSync("strace", ["-V"], { stdio: ["ignore", "pipe", "ignore"] });
@@ -635,13 +678,23 @@ function ruleRuntime(straced) {
       skipped.push(one.name);
       continue;
     }
+    // **Its own empty room, never the checkout.** This ran with `cwd: ROOT`,
+    // and on a machine that has a real `corpus/` beside it — which is every
+    // machine a reader builds a shelf on — starting the binaries with no
+    // arguments let a tool's default root be the repository's own shelf.
+    // `girsa-link-orient` defaults to `corpus`, treats even its report mode as a
+    // write, and spent minutes building `corpus/.oriented` (633 MB) inside the
+    // checkout while the gate waited. A check must not touch the reader's shelf,
+    // and a binary started to see whether it dials must not read one either:
+    // the point is the start, not the corpus.
+    const room = path.join(scratch, one.name);
+    const corpus = path.join(room, "corpus");
+    const personal = path.join(room, "personal");
+    mkdirSync(corpus, { recursive: true });
+    mkdirSync(personal, { recursive: true });
     const log = path.join(scratch, `${one.name}.log`);
     try {
-      execFileSync("strace", ["-f", "-e", "trace=connect", "-o", log, at], {
-        cwd: ROOT,
-        timeout: 20_000,
-        stdio: ["ignore", "ignore", "ignore"],
-      });
+      await startInRoom(at, log, room, corpus, personal);
     } catch {
       // A binary that exits non-zero having printed its usage line is the
       // normal case here, and its transcript is still evidence.
@@ -708,7 +761,7 @@ function measure() {
   return { sightings, windowSightings, crates, scanned };
 }
 
-function main(argv) {
+async function main(argv) {
   const manifest = JSON.parse(readFileSync(path.join(HERE, "offline-manifest.json"), "utf8"));
   const declared = manifest.sites;
   const conf = readFileSync(path.join(ROOT, "app/src-tauri/tauri.conf.json"), "utf8");
@@ -727,7 +780,7 @@ function main(argv) {
   ruleWindow(measured.windowSightings, declared, measured.scanned.window);
   ruleCsp(/csp["']?\s*:\s*"([^"]+)"/.exec(conf)?.[1]);
   rulePlugins(shell, conf);
-  ruleRuntime();
+  await ruleRuntime();
   ruleShell();
 
   const red = findings.filter((one) => !one.ok);
@@ -820,4 +873,4 @@ function selfTest(manifest, conf, shell) {
   return 0;
 }
 
-process.exit(main(process.argv.slice(2)));
+process.exit(await main(process.argv.slice(2)));

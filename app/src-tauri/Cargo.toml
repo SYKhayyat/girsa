@@ -54,6 +54,7 @@ girsa-desk = { workspace = true }
 # nothing about it.
 girsa-nearby = { workspace = true }
 girsa-corpus = { workspace = true }
+girsa-hebrew = { workspace = true }
 # Corrections: an overlay of patches on permanent ids, never an edit to the
 # shipped text (spec.md §7). The window shows what it says and decides nothing.
 girsa-fix = { workspace = true }

@@ -3671,6 +3671,21 @@ body {
   color: var(--ink-quiet);
 }
 
+/* F7: the forms a part-of-word search actually matched, each a shortcut to
+ * that form itself. One row that wraps, so a long list stays in the header. */
+.find-forms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+}
+.find-forms-label {
+  font-family: var(--plain);
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
 /* A rung, priced before the click. Nothing has been applied yet. */
 .find-offer {
   background: none;

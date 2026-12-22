@@ -132,6 +132,10 @@ fn who_is_this_mefaresh_says_what_is_written_of_him_and_who_wrote_it() {
         "{unread}"
     );
     assert!(unread["biography"].get("text").is_none(), "{unread}");
+    // The refused file is put away before the next question: *no file* and
+    // *a file that would not be read* are two different answers, and the
+    // sentence below is about the first.
+    std::fs::remove_file(&file).expect("the refused file this test wrote");
 
     // The author of a base text is not in the register — nobody lists him as a
     // commentator — and `commentator` refuses his name before reaching this

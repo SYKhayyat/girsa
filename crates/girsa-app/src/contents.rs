@@ -158,6 +158,30 @@ fn titled(segment: &girsa_corpus::import::Segment) -> Option<String> {
     (!said.is_empty()).then_some(said)
 }
 
+/// The entries a typed filter keeps, matched the way the index matches.
+///
+/// Against the title **and** the address: half this corpus names nothing, so
+/// filtering a commentary by title would match no daf at all, and a reader
+/// typing `ל.` is naming a place. Folded through `girsa_hebrew::normalize` so
+/// nikud, geresh/gershayim and final letters do not have to be typed exactly —
+/// the same folding every other search uses, and not a second rule in the
+/// window.
+#[must_use]
+pub fn matching(entries: Vec<Entry>, typed: &str) -> Vec<Entry> {
+    let needle = girsa_hebrew::normalize(typed);
+    if needle.trim().is_empty() {
+        return entries;
+    }
+    entries
+        .into_iter()
+        .filter(|entry| {
+            let title = entry.title.as_deref().unwrap_or("");
+            girsa_hebrew::normalize(title).contains(&needle)
+                || girsa_hebrew::normalize(&entry.address).contains(&needle)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -287,6 +311,37 @@ mod tests {
             ],
         );
         assert_eq!(of(&sefer, CiteStyle::HebrewFull), Vec::new());
+    }
+
+    #[test]
+    fn a_typed_filter_matches_a_title_or_an_address_as_the_reader_writes_it() {
+        let entries = vec![
+            Entry {
+                at: "girsa:x/1:1#1".into(),
+                address: "סימן א׳".into(),
+                title: Some("מי הם הכשרים".into()),
+                depth: 0,
+                from: 0,
+            },
+            Entry {
+                at: "girsa:x/2:1#2".into(),
+                address: "סימן ב׳".into(),
+                title: None,
+                depth: 0,
+                from: 3,
+            },
+        ];
+        // Nothing typed keeps everything.
+        assert_eq!(matching(entries.clone(), "  ").len(), 2);
+        // A title word, with or without nikud.
+        let by_title = matching(entries.clone(), "הכשרים");
+        assert_eq!(by_title.len(), 1);
+        assert_eq!(by_title[0].address, "סימן א׳");
+        assert_eq!(matching(entries.clone(), "כְּשֵׁרִים").len(), 1);
+        // An address typed without its geresh, and with a final letter folded.
+        assert_eq!(matching(entries.clone(), "סימן א").len(), 1);
+        // Something in neither is nothing, not everything.
+        assert!(matching(entries, "זזזז").is_empty());
     }
 
     #[test]

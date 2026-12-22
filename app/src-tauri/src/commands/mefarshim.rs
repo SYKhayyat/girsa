@@ -339,12 +339,20 @@ pub(crate) fn sefer_lines(
 pub(crate) fn sefer_contents(
     shared: tauri::State<'_, Shared>,
     slug: String,
+    typed: Option<String>,
 ) -> Result<Vec<girsa_app::contents::Entry>, String> {
     hold(&shared, &slug)?;
     let mut state = shared.lock().map_err(|_| State::poisoned())?;
     let style = state.session.cite;
     let (sefer, _) = state.reading(&slug)?;
-    Ok(girsa_app::contents::of(sefer, style))
+    let entries = girsa_app::contents::of(sefer, style);
+    Ok(match typed {
+        // The typed filter is folded in Rust, by the same normalizer every
+        // other search uses — no second Hebrew rule in the window, and nikud,
+        // quote marks and final letters do not have to be typed exactly.
+        Some(typed) if !typed.trim().is_empty() => girsa_app::contents::matching(entries, &typed),
+        _ => entries,
+    })
 }
 
 /// Where a segment sits in its sefer, counted from the start.

@@ -1957,6 +1957,7 @@ async function main() {
       ];
       const page = (mode, total, note) => ({
         header: 'ENGLISH FROM THE ENGINE', note, hits: [], total, page: 1, pages: 1,
+        arranged: { best_form: [], groups: [], best_groups: [], works: [], forms: [], forms_more: 0 },
         facets: null, chips: chips(mode), offers: [], mistyped: null, refused: null, landing: null,
       });
       let mode = 'Smart';

@@ -31,6 +31,11 @@ const STEP = 300;
  */
 const KEEP = WINDOW + 2 * STEP;
 
+/** How often a scroll updates the address label and moves the followers. */
+const REPORT_EVERY = 80;
+/** …and how long after the last line to report the one they stopped on. */
+const REPORT_SETTLE = 120;
+
 /**
  * Which navigation request is newest.
  *
@@ -198,6 +203,42 @@ export function foldedRows(
     out.push({ index: i, above: false, row: true, key: "", folded: false });
   }
   return out;
+}
+
+/** One drawn line's place in the scroll content, measured once per DOM change. */
+export interface RowSpan {
+  id: string;
+  address: string;
+  /** From the top of the scroll content, in pixels. */
+  top: number;
+  /** Its bottom edge; sorted ascending across the drawn rows. */
+  bottom: number;
+}
+
+/**
+ * The first drawn row whose bottom edge is below `target`.
+ *
+ * A binary search over measured bottoms rather than a walk of the children:
+ * *which line am I standing on* is asked on every scroll frame, and the old
+ * version read `getBoundingClientRect()` on a probe per step, which with a
+ * header mutation in the same frame forced a synchronous layout of the whole
+ * page on every frame the reader moved. The positions are measured when the
+ * DOM changes instead; this is the only rule applied during a scroll.
+ */
+export function topRowAt(rows: readonly { bottom: number }[], target: number): number {
+  let low = 0;
+  let high = rows.length;
+  let answer = -1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (rows[middle]!.bottom > target) {
+      answer = middle;
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return answer;
 }
 
 /**
@@ -569,6 +610,17 @@ export class PaneView {
   /** The last top line reported, so a scroll frame on the same line does not
    * rewrite the address or call the shell again. */
   private topAt = "";
+  /** Where each drawn line sits in the scroll content, and how tall the content
+   * and the viewport are. Filled once after a DOM change so a scroll frame
+   * reads no layout except its own `scrollTop`. */
+  private rows: RowSpan[] = [];
+  private contentHeight = 0;
+  private viewportHeight = 0;
+  private measured = false;
+  /** When the header address and the follower move were last reported. */
+  private reportedAt = 0;
+  /** A trailing report while the reader is still moving. */
+  private reportTimer: number | null = null;
   /** How the line builder draws a heading's fold control. */
   private readonly foldUi: FoldUi = {
     folded: (key) => this.folded.has(key),
@@ -606,6 +658,14 @@ export class PaneView {
     this.body = el("div", "pane-body");
     this.body.tabIndex = 0;
     this.element.append(this.body);
+    // A width change re-wraps every line, so positions measured before it are
+    // no longer where the words are. Observed rather than measured here: the
+    // next scroll frame or jump measures once.
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => {
+        this.measured = false;
+      }).observe(this.body);
+    }
 
     // One run per frame, not one per scroll event.
     //
@@ -816,7 +876,7 @@ export class PaneView {
    * above the fold must not move the text under the reader's eye.
    */
   private toggleFold(lineId: string, key: string): void {
-    const topId = this.topLine()?.dataset.id ?? null;
+    const topId = this.topHere()?.id ?? null;
     if (this.folded.has(key)) this.folded.delete(key);
     else this.folded.add(key);
     this.renderWindow(this.from, this.to);
@@ -890,6 +950,7 @@ export class PaneView {
     const already = row.nextElementSibling;
     if (already?.classList.contains("line-said")) {
       already.remove();
+      this.measured = false;
       return;
     }
     const box = el("div", "line-said");
@@ -945,6 +1006,56 @@ export class PaneView {
     shutIt.className = "said-shut";
     box.append(shutIt);
     row.after(box);
+    this.measured = false;
+  }
+
+  /**
+   * Measure where every drawn line is, once.
+   *
+   * Reads layout: the one place this class does so for a whole window. The
+   * scroll handler used to do it — a binary search of `getBoundingClientRect`
+   * probes per frame, after the address label had been rewritten — which is a
+   * forced synchronous layout of hundreds of lines of Hebrew on every frame a
+   * trackpad moved. The layout changes only when the DOM does; measuring there
+   * leaves the scroll frame with arithmetic on numbers it already has.
+   */
+  private measure(): void {
+    const box = this.body.getBoundingClientRect();
+    const scroll = this.body.scrollTop;
+    const rows: RowSpan[] = [];
+    for (const node of this.body.children) {
+      if (!(node instanceof HTMLElement) || !node.classList.contains("line")) continue;
+      const id = node.dataset.id;
+      if (id === undefined) continue;
+      const rect = node.getBoundingClientRect();
+      rows.push({
+        id,
+        address: node.dataset.address ?? "",
+        top: rect.top - box.top + scroll,
+        bottom: rect.bottom - box.top + scroll,
+      });
+    }
+    this.rows = rows;
+    this.contentHeight = this.body.scrollHeight;
+    this.viewportHeight = this.body.clientHeight;
+    this.measured = true;
+  }
+
+  private ensureMeasured(): void {
+    if (!this.measured) this.measure();
+  }
+
+  /** One drawn row by its segment id, measured if the page has changed. */
+  private rowOf(id: string): RowSpan | undefined {
+    this.ensureMeasured();
+    return this.rows.find((row) => row.id === id);
+  }
+
+  /** The line at the top of the viewport, from the measured rows. */
+  private topHere(): RowSpan | null {
+    this.ensureMeasured();
+    const at = topRowAt(this.rows, this.body.scrollTop + 8);
+    return at < 0 ? null : (this.rows[at] ?? null);
   }
 
   /**
@@ -968,6 +1079,9 @@ export class PaneView {
     this.markMefarshim(rows, fresh);
     this.paintMarks(rows, fresh);
     this.paintHeld(rows);
+    // A mark or a bookmark can add inline content to a line; the next position
+    // question measures once rather than trusting heights from before it.
+    this.measured = false;
   }
 
   /** What the marker says about this sefer, asked once and held. */
@@ -1240,81 +1354,42 @@ export class PaneView {
   }
 
   private scrolled(): void {
-    if (this.body.scrollTop < 400) this.extend("up");
-    if (this.body.scrollHeight - this.body.scrollTop - this.body.clientHeight < 600) {
+    this.ensureMeasured();
+    const top = this.body.scrollTop;
+    if (top < 400) this.extend("up");
+    if (this.contentHeight - top - this.viewportHeight < 600) {
       this.extend("down");
     }
     if (this.quiet) return;
-    const top = this.topLine();
-    const id = top?.dataset.id ?? "";
-    if (top && id !== this.topAt) {
-      this.topAt = id;
-      this.where.textContent = addressOf(top);
-      this.onMove(this.id, id);
+    const here = this.topHere();
+    const id = here?.id ?? "";
+    if (!here || id === this.topAt) return;
+    // **Reported on a clock, not on every line.** Writing the address label
+    // dirties layout, and every following pane redraws itself from the move —
+    // on a trackpad both happen faster than the reader can read a line. The
+    // word under the reader is updated at most every REPORT_EVERY ms while
+    // moving, and once more when the scroll settles, so the header is right
+    // when they stop and the frames in between belong to the scroll.
+    const now = performance.now();
+    if (now - this.reportedAt >= REPORT_EVERY) {
+      this.reportTop(here);
+      return;
     }
+    if (this.reportTimer !== null) window.clearTimeout(this.reportTimer);
+    this.reportTimer = window.setTimeout(() => {
+      this.reportTimer = null;
+      if (this.quiet) return;
+      const top = this.topHere();
+      if (top && top.id !== this.topAt) this.reportTop(top);
+    }, REPORT_SETTLE);
   }
 
-  /**
-   * The first line whose text is actually in view.
-   *
-   * `.line` and not any child, because an open block of commentary (W43) sits
-   * between two lines and is not one. Returning it would report a position with
-   * no segment id, which is how a following pane gets told to scroll to "".
-   *
-   * **Binary search, not a walk.** Lines are in document order and stack
-   * vertically, so *is this line's bottom below the fold* is monotonic — false
-   * for every line above the answer and true for every line at or below it.
-   * This read up to 400 `getBoundingClientRect()`s per scroll event to find the
-   * one that flips; it reads about nine.
-   *
-   * **And over the live children, not a copy of them.** The binary search was
-   * the optimisation; `[...querySelectorAll(…)]` was the residue — a
-   * 400-element query plus a spread into a fresh array, per scroll event,
-   * purely to have something with an index on it. `children` already has one.
-   *
-   * A `.line-said` block (W43) sits between two lines and is not one, so the
-   * probe steps past the non-`.line` siblings rather than assuming the list is
-   * dense. It steps **forward**, which keeps the search monotonic: a probe
-   * that lands on a comment block answers for the first real line after it,
-   * and that line's answer is the one the invariant is about.
-   */
-  private topLine(): HTMLElement | null {
-    const top = this.body.getBoundingClientRect().top + 8;
-    const kids = this.body.children;
-    /**
-     * The first `.line` in `[from, until)`, and where it was.
-     *
-     * `until` is the search's own upper bound and not `kids.length`, which
-     * matters: a probe that reported a line at or past `high` would move
-     * `high` forwards and the loop would never end.
-     */
-    const lineAt = (from: number, until: number): [HTMLElement, number] | null => {
-      for (let i = Math.max(0, from); i < until; i += 1) {
-        const kid = kids[i];
-        if (kid instanceof HTMLElement && kid.classList.contains("line")) return [kid, i];
-      }
-      return null;
-    };
-    let low = 0;
-    let high = kids.length;
-    let answer: HTMLElement | null = null;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      const found = lineAt(middle, high);
-      if (!found) {
-        // Nothing but comment blocks from here down; the answer is above.
-        high = middle;
-        continue;
-      }
-      const [line, at] = found;
-      if (line.getBoundingClientRect().bottom > top) {
-        answer = line;
-        high = at;
-      } else {
-        low = at + 1;
-      }
-    }
-    return answer;
+  /** Put one line's address in the header and tell the window it moved. */
+  private reportTop(here: RowSpan): void {
+    this.topAt = here.id;
+    this.reportedAt = performance.now();
+    this.where.textContent = here.address;
+    this.onMove(this.id, here.id);
   }
 
   /**
@@ -1483,9 +1558,18 @@ export class PaneView {
     const target = this.body.querySelector<HTMLElement>(`[data-id="${cssEscape(ids[0])}"]`);
     if (!target) return;
     this.quiet = true;
-    this.body.scrollTop += target.getBoundingClientRect().top - this.body.getBoundingClientRect().top - 8;
-    this.where.textContent = addressOf(target);
+    const row = this.rowOf(ids[0] ?? "");
+    if (row) this.body.scrollTop = row.top - 8;
+    else {
+      this.body.scrollTop +=
+        target.getBoundingClientRect().top - this.body.getBoundingClientRect().top - 8;
+    }
+    this.where.textContent = row?.address ?? addressOf(target);
     this.topAt = target.dataset.id ?? "";
+    if (this.reportTimer !== null) {
+      window.clearTimeout(this.reportTimer);
+      this.reportTimer = null;
+    }
     if (mark) this.highlight(ids);
     // One frame is not enough on a long list; the scroll event lands after.
     window.setTimeout(() => {
@@ -1563,7 +1647,7 @@ export class PaneView {
 
   /** The line the reader is standing on — the whole-line case for a copy. */
   here(): string | null {
-    return this.topLine()?.dataset.id ?? null;
+    return this.topHere()?.id ?? null;
   }
 
   /**
@@ -1692,8 +1776,12 @@ export class PaneView {
     if (!line || !words) return null;
 
     this.quiet = true;
-    this.body.scrollTop +=
-      line.getBoundingClientRect().top - this.body.getBoundingClientRect().top - 8;
+    const row = this.rowOf(id);
+    if (row) this.body.scrollTop = row.top - 8;
+    else {
+      this.body.scrollTop +=
+        line.getBoundingClientRect().top - this.body.getBoundingClientRect().top - 8;
+    }
     window.setTimeout(() => {
       this.quiet = false;
     }, 120);

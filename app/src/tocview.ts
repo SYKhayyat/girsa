@@ -170,24 +170,6 @@ export function inside(entries: TocEntry[], line: number): number {
   return found;
 }
 
-/**
- * Which entries a typed filter keeps.
- *
- * Matched against the title **and** the address, because half this corpus names
- * nothing: filtering Berakhos by title would match no daf at all, and a reader
- * typing `ל.` is naming a place.
- *
- * Its own function for the same reason [`inside`] is: `app/test` has no DOM,
- * and a filter that quietly matches nothing is a panel that looks empty.
- */
-export function matching(entries: TocEntry[], typed: string): TocEntry[] {
-  const needle = typed.trim();
-  if (needle === "") return entries;
-  return entries.filter(
-    (entry) => (entry.title ?? "").includes(needle) || entry.address.includes(needle),
-  );
-}
-
 /** One daf's pair of amudim in the contents, each pointing at its entry. */
 export interface DafRow {
   daf: string;
@@ -314,7 +296,7 @@ export class TocView {
     this.element.classList.add("is-open");
     dock("toc", wideAs("--toc-wide"));
     if (!changed && this.entries.length > 0) {
-      this.drawList();
+      void this.drawList();
       return;
     }
     this.note.textContent = say("tocReading");
@@ -322,15 +304,15 @@ export class TocView {
     this.renderedAt = null;
     this.shown = [];
     this.shownIndex.clear();
-    await this.draws.attempt(
+    const drew = await this.draws.attempt(
       () => api.seferContents(slug),
       (entries) => {
         this.entries = entries;
         this.drawDaf();
-        this.drawList();
       },
       (e) => sayTrouble(this.note, e, "contents"),
     );
+    if (drew) await this.drawList();
   }
 
   /**
@@ -366,7 +348,7 @@ export class TocView {
     if (this.waiting !== null) window.clearTimeout(this.waiting);
     this.waiting = window.setTimeout(() => {
       this.waiting = null;
-      this.drawList();
+      void this.drawList();
     }, SETTLED);
   }
 
@@ -404,8 +386,28 @@ export class TocView {
     this.dafBox.append(title, cells);
   }
 
-  private drawList(): void {
-    const shown = matching(this.entries, this.filter.value);
+  /**
+   * What the filter keeps is Rust's (`girsa_app::contents::matching`), folded
+   * through the same normalizer as every other search — so nikud, geresh and
+   * final letters do not have to be typed exactly. An empty box is the list
+   * already in hand; a typed filter is one round trip after the pause.
+   */
+  private async drawList(): Promise<void> {
+    const typed = this.filter.value;
+    if (!typed.trim()) {
+      this.applyShown(this.entries);
+      return;
+    }
+    const slug = this.slug;
+    if (!slug) return;
+    await this.draws.attempt(
+      () => api.seferContents(slug, typed),
+      (shown) => this.applyShown(shown),
+      (e) => sayTrouble(this.note, e, "contents"),
+    );
+  }
+
+  private applyShown(shown: TocEntry[]): void {
     this.shown = shown;
     this.shownIndex.clear();
     for (let i = 0; i < shown.length; i += 1) this.shownIndex.set(shown[i]!.at, i);

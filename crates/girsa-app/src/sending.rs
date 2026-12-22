@@ -323,8 +323,23 @@ impl<'a> Addresser<'a> {
             return (String::new(), whole);
         }
         match whole.strip_prefix(&head) {
-            Some(leaf) if !leaf.trim().is_empty() => (head, leaf.trim().to_string()),
-            _ => (String::new(), whole),
+            // The separator that follows the containing address is not part of
+            // the leaf. `girsa_cite` joins levels with `", "` in the short form
+            // — so a commentary addressed `2a:1:1` split as `above = "ב. א'"`
+            // and `leaf = ", א'"`, and every Rashi line in the margin read
+            // `, א'` with the comma belonging to nothing on that line. A leading
+            // separator is punctuation of the *join*, not of the address.
+            Some(leaf) => {
+                let leaf = leaf
+                    .trim_start_matches(|c: char| c.is_whitespace() || c == ',' || c == ':')
+                    .trim();
+                if leaf.is_empty() {
+                    (String::new(), whole)
+                } else {
+                    (head, leaf.to_string())
+                }
+            }
+            None => (String::new(), whole),
         }
     }
 }
@@ -786,6 +801,48 @@ mod tests {
             whole,
             "and the two halves are the whole thing, with nothing invented"
         );
+    }
+
+    /// A commentary's leaf is its own level, not the comma that joins it to
+    /// the daf above.
+    ///
+    /// Found in the window: every line of Rashi on Berakhot showed `, א'` in
+    /// the margin, because `girsa_cite`'s short form joins levels with `", "`
+    /// and `split` took everything after the containing address. The daf is
+    /// hoisted as `ב. א'`; what is left for the line is `א'`.
+    #[test]
+    fn the_separator_after_the_containing_address_is_not_part_of_the_leaf() {
+        let open = sefer(
+            "bavli/commentary",
+            "פירוש",
+            &["דף", "שורה", "פירוש"],
+            &["words"],
+        );
+        let at = SegmentId::new(
+            "bavli/commentary",
+            vec!["2a".into(), "1".into(), "1".into()],
+            girsa_corpus::segment::Ordinal::root(1),
+        );
+        for style in [CiteStyle::HebrewShort, CiteStyle::HebrewFull] {
+            let whole = printed_address_in(&open.work, None, &at, style);
+            let (above, leaf) = printed_address_split_in(&open.work, None, &at, style);
+            assert!(
+                !above.is_empty(),
+                "{style:?}: the daf/amud is the above half: {whole:?}"
+            );
+            assert!(
+                !leaf.starts_with(',') && !leaf.starts_with(':'),
+                "{style:?}: the join's separator is not the leaf: {leaf:?} from {whole:?}"
+            );
+            assert!(
+                !leaf.trim().is_empty(),
+                "{style:?}: the leaf is the level itself: {leaf:?}"
+            );
+            assert!(
+                whole.ends_with(&leaf),
+                "{style:?}: the leaf is the tail of the whole address: {leaf:?} from {whole:?}"
+            );
+        }
     }
 
     /// A flat sefer has nothing above its lines, and nothing is hoisted out of

@@ -15,6 +15,7 @@
 
 import { check, ok, notOk } from "./harness.mjs";
 import { said, whatKey } from "../.tmp-test/keys.mjs";
+import { say } from "../.tmp-test/say.mjs";
 
 function press(key, mods = {}) {
   return { key, ...mods };
@@ -82,10 +83,15 @@ export function run() {
     ["Ctrl+O", press("o", { ctrlKey: true })],
     ["Ctrl+B", press("b", { ctrlKey: true })],
     ["Ctrl+F", press("f", { ctrlKey: true })],
+    ["Ctrl+Shift+F", press("f", { ctrlKey: true, shiftKey: true })],
+    ["Ctrl+Shift+A", press("a", { ctrlKey: true, shiftKey: true })],
     ["Ctrl+E", press("e", { ctrlKey: true })],
     ["Ctrl+\\", press("\\", { ctrlKey: true })],
     ["Ctrl+L", press("l", { ctrlKey: true })],
     ["Ctrl+Shift+L", press("l", { ctrlKey: true, shiftKey: true })],
+    ["Ctrl+Shift+M", press("m", { ctrlKey: true, shiftKey: true })],
+    ["Ctrl+Shift+T", press("t", { ctrlKey: true, shiftKey: true })],
+    ["Ctrl+Shift+B", press("b", { ctrlKey: true, shiftKey: true })],
     ["Ctrl+W", press("w", { ctrlKey: true })],
     ["Ctrl+Shift+C", press("c", { ctrlKey: true, shiftKey: true })],
     ["Ctrl+C", press("c", { ctrlKey: true })],
@@ -101,8 +107,11 @@ export function run() {
     ["Alt+R", press("r", { altKey: true })],
     ["Ctrl+=", press("=", { ctrlKey: true })],
     ["Ctrl+-", press("-", { ctrlKey: true })],
+    ["Ctrl+Shift+D", press("d", { ctrlKey: true, shiftKey: true })],
+    ["Ctrl+P", press("p", { ctrlKey: true })],
     ["Ctrl+G", press("g", { ctrlKey: true })],
     ["Ctrl+,", press(",", { ctrlKey: true })],
+    ["Ctrl+Shift+O", press("o", { ctrlKey: true, shiftKey: true })],
   ];
   const wrong = SHIPPED.filter(([spelled, event]) => said(event) !== spelled).map(
     ([spelled, event]) => `${spelled} != ${said(event)}`,
@@ -123,4 +132,14 @@ export function run() {
     "and it is not the links panel's",
     spellings.filter((s) => s === "Ctrl+L").length !== 1,
   );
+
+  // The shelf's own tooltip named `Ctrl+F`, which is *find in this sefer* since
+  // the two were separated — a reader following it got the wrong box, and the
+  // shortcut card and the table both disagreed with it. The hint has to name
+  // the binding the action actually has.
+  ok(
+    "the shelf search's tooltip names Ctrl+Shift+F, not Ctrl+F",
+    say("searchWhy").includes("Ctrl+Shift+F") && !/\(Ctrl\+F\)/.test(say("searchWhy")),
+  );
+  ok("the empty window's hint distinguishes find from shelf search", say("emptyHint").includes("Ctrl+Shift+F"));
 }

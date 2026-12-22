@@ -114,43 +114,6 @@ const FACETS: { dimension: Dimension; label: () => string }[] = [
 /** How many rows of one facet before the rest are counted rather than listed. */
 const ROWS = 8;
 
-/**
- * The distinct seforim in a result set, in the order they first appeared (F5).
- *
- * Saving results as a folder is about the books that answered, not every hit:
- * twelve lines from one sefer are one member of the study set.
- */
-/**
- * Where a hit's reading surface stands (F11): typeset first, then text, then
- * OCR-read text, and the raw scan last. The site's preference, kept as a sort
- * rather than a score so the engine's ranking still decides inside a kind.
- */
-export function bestFormRank(hit: Pick<Hit, "page" | "by" | "guessed">): number {
-  if (hit.page !== null) return 3;
-  if (hit.by === null) return 0;
-  return hit.guessed ? 2 : 1;
-}
-
-/** Hits ordered by [`bestFormRank`], keeping the engine's order within a kind. */
-export function bestFormFirst(hits: Hit[]): Hit[] {
-  return hits
-    .map((hit, index) => ({ hit, index, rank: bestFormRank(hit) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .map(({ hit }) => hit);
-}
-
-/**
- * The rows an answer should draw.
- *
- * Every answer replaces the previous list — including a zero. A zero that left
- * the old rows standing was read as *the search did not run*, which is worse
- * than a wrong result: the reader cannot tell which question the screen answers.
- */
-export function answerRows(found: Pick<Found, "hits" | "total">): Hit[] {
-  return found.total === 0 ? [] : found.hits;
-}
-
-/** Hits grouped by sefer, in the order each sefer first answered (F1). */
 /** How many recent searches the menu keeps (G6). */
 export const RECENT_MAX = 10;
 
@@ -179,30 +142,6 @@ export function parseRecent(raw: string | null): string[] {
   } catch {
     return [];
   }
-}
-
-export function groupByWork(hits: Hit[]): { work: string; title: string; hits: Hit[] }[] {
-  const by = new Map<string, { work: string; title: string; hits: Hit[] }>();
-  for (const hit of hits) {
-    let group = by.get(hit.work);
-    if (!group) {
-      group = { work: hit.work, title: hit.title, hits: [] };
-      by.set(hit.work, group);
-    }
-    group.hits.push(hit);
-  }
-  return [...by.values()];
-}
-
-export function hitWorks(hits: Hit[]): { work: string; title: string }[] {
-  const seen = new Set<string>();
-  const works: { work: string; title: string }[] = [];
-  for (const hit of hits) {
-    if (seen.has(hit.work)) continue;
-    seen.add(hit.work);
-    works.push({ work: hit.work, title: hit.title });
-  }
-  return works;
 }
 
 export class SearchView {
@@ -774,6 +713,7 @@ export class SearchView {
         this.head.append(exact);
       }
     }
+    this.drawForms(found);
     // One click back to the literal query (spec.md §9.6 — reversibly).
     if (this.rung) {
       const undo = document.createElement("button");
@@ -841,6 +781,69 @@ export class SearchView {
   }
 
   /**
+   * F7: a part-of-word search says which forms it matched.
+   *
+   * `*קדש*` returns rows that do not contain the letters typed, and a count
+   * alone leaves the reader guessing what answered. The forms come from Rust
+   * (`girsa_app::results`) and each is one click to the same search on that
+   * form exactly — the *add letters* half of the disclosure.
+   */
+  private drawForms(found: Found): void {
+    const forms = found.arranged.forms;
+    const matchChip = found.chips.find((chip) => chip.key === "match");
+    if (!matchChip || forms.length === 0) return;
+    const typed = this.box.value.split(/\s+/).filter(Boolean);
+    if (forms.every((form) => typed.includes(form.text))) return;
+    const line = document.createElement("div");
+    line.className = "find-forms";
+    const label = document.createElement("span");
+    label.className = "find-forms-label";
+    label.textContent = say("matchedForms");
+    line.append(label);
+    const searchExactly = async (form: string): Promise<void> => {
+      this.box.value = form;
+      this.page = 1;
+      this.rung = null;
+      await api.findChip("mode", "ToratEmet");
+      if (matchChip) await api.findChip("match", "Word");
+      await this.run();
+    };
+    for (const form of forms) {
+      const chip = button(
+        form.count > 1 ? `${form.text} · ${form.count}` : form.text,
+        say("matchedFormWhy"),
+        () => tap(searchExactly(form.text)),
+      );
+      chip.classList.add("find-offer", "find-form");
+      line.append(chip);
+    }
+    if (found.arranged.forms_more > 0) {
+      const more = document.createElement("span");
+      more.className = "find-forms-label";
+      more.textContent = fill("formsMore", { n: found.arranged.forms_more });
+      line.append(more);
+    }
+    const chosen = matchChip.choices.find((choice) => choice.chosen)?.key;
+    if (chosen !== "Word") {
+      const exact = button(
+        say("exactOnly"),
+        say("matchedFormWhy"),
+        () =>
+          tap((async () => {
+            await api.findChip("mode", "ToratEmet");
+            await api.findChip("match", "Word");
+            this.page = 1;
+            this.rung = null;
+            await this.run();
+          })()),
+      );
+      exact.classList.add("find-offer", "find-exact");
+      line.append(exact);
+    }
+    this.head.append(line);
+  }
+
+  /**
    * Save the seforim in this result set as a folder (F5).
    *
    * The button is one click; the form only asks for a name, defaulting to the
@@ -866,7 +869,7 @@ export class SearchView {
       label.append(name);
       const status = document.createElement("span");
       status.className = "find-save-status";
-      const works = hitWorks(found.hits);
+      const works = found.arranged.works;
       const go = button(say("saveResultsGo"), say("saveResultsWhy"), () => {
         tap((async () => {
           const folder = name.value.trim();
@@ -1041,32 +1044,42 @@ export class SearchView {
         this.opened(
           hit.work,
           hit.id,
-          hit.marked,
+          hit.marked_normalized,
           landingOf({ ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey }),
         );
       });
       this.list.append(row);
     };
-    const rows = answerRows(found);
-    const shown = this.bestForm ? bestFormFirst(rows) : rows;
+    // How this page is ordered and grouped was decided in Rust
+    // (`girsa_app::results::Arranged`); every number here is an index into
+    // `found.hits`, which is the page as it arrived.
     if (this.grouped) {
-      for (const group of groupByWork(shown)) {
+      const groups = this.bestForm ? found.arranged.best_groups : found.arranged.groups;
+      for (const group of groups) {
+        const first = found.hits[group.hits[0] ?? -1];
+        if (!first) continue;
         const head = document.createElement("button");
         head.type = "button";
         head.className = "find-group-head";
         head.textContent = `${group.title} · ${group.hits.length}`;
         head.title = say("groupBySeferWhy");
         head.addEventListener("click", () => {
-          const first = group.hits[0];
-          if (!first) return;
           this.dock();
-          this.opened(first.work, first.id, first.marked);
+          this.opened(first.work, first.id, first.marked_normalized);
         });
         this.list.append(head);
-        for (const hit of group.hits) drawHit(hit, true);
+        for (const index of group.hits) {
+          const hit = found.hits[index];
+          if (hit) drawHit(hit, true);
+        }
+      }
+    } else if (this.bestForm) {
+      for (const index of found.arranged.best_form) {
+        const hit = found.hits[index];
+        if (hit) drawHit(hit, false);
       }
     } else {
-      for (const hit of shown) drawHit(hit, false);
+      for (const hit of found.hits) drawHit(hit, false);
     }
     if (found.pages > found.page) {
       const more = button(say("more"), say("more"), () => {

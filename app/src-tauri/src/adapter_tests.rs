@@ -872,9 +872,27 @@ fn mefarshim_commands_tick_the_list_answer_a_line_and_say_which_are_usual() {
     let opened = serde_json::to_value(&opened).expect("text serializes");
     assert!(opened.get("lines").is_some(), "an opened sefer has lines");
 
-    let contents = crate::commands::mefarshim::sefer_contents(shared.clone(), slug.clone())
+    let contents = crate::commands::mefarshim::sefer_contents(shared.clone(), slug.clone(), None)
         .expect("the table of contents is built from addresses");
     assert!(!contents.is_empty(), "a non-empty sefer has contents");
+    let some = contents
+        .first()
+        .map(|entry| {
+            entry
+                .address
+                .split(' ')
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        })
+        .unwrap_or_default();
+    let filtered =
+        crate::commands::mefarshim::sefer_contents(shared.clone(), slug.clone(), Some(some))
+            .expect("a typed filter narrows the contents");
+    assert!(
+        !filtered.is_empty() && filtered.len() <= contents.len(),
+        "the typed filter kept nothing or more than there was"
+    );
     let indices = crate::commands::mefarshim::sefer_indices_of(
         shared,
         slug,

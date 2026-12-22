@@ -274,6 +274,11 @@ export function wordsOf(groups: Group[]): [string, string[]][] {
   return groups.map((group) => [group.work, group.links.map((link) => link.at)]);
 }
 
+/** How long a scrolled line has to stay under the reader before its links are
+ * read — long enough to collapse a drag into one ask, short enough not to feel
+ * like a lag when the reader stops. */
+const FOLLOW_SETTLED = 90;
+
 export class LinksView {
   readonly element: HTMLElement;
   private readonly list: HTMLElement;
@@ -298,6 +303,8 @@ export class LinksView {
   /** The *stay on this line* control, and whether it is on. */
   private readonly pinned: HTMLButtonElement;
   private stay = false;
+  /** A pending follow while the reader scrolls — see `follow`. */
+  private settling: ReturnType<typeof setTimeout> | null = null;
 
   get isOpen(): boolean {
     return this.element.classList.contains("is-open");
@@ -365,14 +372,26 @@ export class LinksView {
    * A no-op when nothing has changed, because a pane reports a position on
    * every scroll frame and each one of these is a read of that work's shards.
    */
-  async follow(at: string | null): Promise<void> {
+  follow(at: string | null): void {
     if (!this.isOpen || this.stay || !at || at === this.at) return;
-    this.at = at;
-    // A highlight is a narrower question about *these words on this line*, and
-    // the line under it has just changed. Keeping it would filter the new
-    // line's links by the old line's character offsets.
-    this.span = null;
-    await this.draw();
+    // **Settled, not every line.** A reader dragging the scrollbar crosses
+    // dozens of lines a second; each one used to ask Rust for that line's links
+    // and its folders and rebuild the whole panel, so the panel's own work
+    // competed with the scroll that was asking. The address and the panels that
+    // are cheap still follow immediately; this waits until the reader has been
+    // on one line for a moment before reading its links.
+    this.cancelFollow();
+    const going = at;
+    this.settling = window.setTimeout(() => {
+      this.settling = null;
+      if (!this.isOpen || this.stay || going === this.at) return;
+      this.at = going;
+      // A highlight is a narrower question about *these words on this line*, and
+      // the line under it has just changed. Keeping it would filter the new
+      // line's links by the old line's character offsets.
+      this.span = null;
+      void this.draw();
+    }, FOLLOW_SETTLED);
   }
 
   /** What the pin reads, in both of its states. */
@@ -412,6 +431,7 @@ export class LinksView {
 
   async show(at: string | null, span?: [number, number] | null): Promise<void> {
     if (!at) return;
+    this.cancelFollow();
     this.at = at;
     this.span = span ?? null;
   // Docked, not laid over the reading. The reading is made **narrower** and this
@@ -428,6 +448,12 @@ export class LinksView {
   close(): void {
     this.element.classList.remove("is-open");
     undock("links");
+    this.cancelFollow();
+  }
+
+  private cancelFollow(): void {
+    if (this.settling !== null) window.clearTimeout(this.settling);
+    this.settling = null;
   }
 
   private async draw(): Promise<void> {

@@ -370,6 +370,7 @@ async function resolvePrintPlace(typed: string, fallback: string): Promise<strin
 
 function openPrintPanel(at: string, slug: string): void {
   closePrintPanel();
+  closeDatePanel();
   const panel = document.createElement("div");
   panel.className = "print-panel";
   panel.setAttribute("role", "dialog");
@@ -383,14 +384,28 @@ function openPrintPanel(at: string, slug: string): void {
   row.append(from, to, marks);
   const actions = document.createElement("div");
   actions.className = "print-panel-actions";
-  actions.append(
-    button(say("print"), say("printWhy"), () => {
-      closePrintPanel();
-      tap(runPrint(at, slug, from.value, to.value, marks.checked));
-    }),
-    shut(() => closePrintPanel()),
-  );
+  const go = button(say("print"), say("printWhy"), () => {
+    closePrintPanel();
+    tap(runPrint(at, slug, from.value, to.value, marks.checked));
+  });
+  actions.append(go, shut(() => closePrintPanel()));
   panel.append(row, actions);
+  // Escape closes it and Enter prints, the same way the date panel beside it
+  // behaves — it was the one dialogue in the window with no key handler, so
+  // Escape did nothing on a panel that was covering the page, and the only way
+  // out was the mouse.
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closePrintPanel();
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      go.click();
+    }
+  });
   document.body.append(panel);
   printPanel = panel;
   from.focus();
@@ -431,6 +446,7 @@ function closeDatePanel(): void {
 /** H3: convert one date between the civil and Hebrew calendars. */
 function openDatePanel(): void {
   closeDatePanel();
+  closePrintPanel();
   const panel = document.createElement("div");
   panel.className = "print-panel";
   panel.setAttribute("role", "dialog");
@@ -493,8 +509,16 @@ function openDatePanel(): void {
   );
   panel.append(row, out, actions);
   panel.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") run();
-    if (event.key === "Escape") closeDatePanel();
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      run();
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeDatePanel();
+    }
   });
   document.body.append(panel);
   datePanel = panel;
@@ -1974,13 +1998,8 @@ async function openFound(
   // photograph rather than a span of text — spec.md §9.7's *only the highlight
   // differs*. The words come from the search that ran, not from what was typed.
   const scan = scans.get(pane.id);
-  if (scan && marked?.length) scan.markWords(marked.map(bareWord));
+  if (scan && marked?.length) scan.markWords(marked);
   rememberReturn(before);
-}
-
-/** A word without its marks, for comparing with what is drawn on a page. */
-function bareWord(word: string): string {
-  return word.replace(/[\u0591-\u05C7]/gu, "");
 }
 
 function toolBar(): HTMLElement {

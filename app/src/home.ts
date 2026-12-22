@@ -14,7 +14,6 @@ export function homeRecent(cards: readonly Card[], limit = 5): Card[] {
     seen.add(card.slug);
     if (out.length >= Math.max(0, limit)) break;
     out.push(card);
-    if (out.length >= limit) break;
   }
   return out;
 }

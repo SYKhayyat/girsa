@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use girsa_app::display;
+use girsa_app::results::Arranged;
 use girsa_app::shelf::Shelf;
 use girsa_app::trouble::{refuse, Code};
 use girsa_app::view::{
@@ -46,13 +47,19 @@ fn hit_row(
     shemos: girsa_app::shemos::Shemos,
 ) -> HitRow {
     let (page, by, guessed) = scanned(hit);
+    let words = marked(marker, hit);
+    let normalized = words
+        .iter()
+        .map(|word| girsa_hebrew::normalize(word))
+        .collect();
     HitRow {
         at: at_row(&hit.id, names),
         runs: shown(hit, marker, pointing, shemos),
         page,
         by,
         guessed,
-        marked: marked(marker, hit),
+        marked: words,
+        marked_normalized: normalized,
     }
 }
 
@@ -249,6 +256,10 @@ pub(crate) struct FoundPage {
     /// numbers and the names, for the window to put into its own words.
     note: Option<girsa_search::bar::Note>,
     hits: Vec<HitRow>,
+    /// How those hits are ordered and grouped — see `girsa_app::results`.
+    /// Worked out in Rust once per answer so the window does not re-decide the
+    /// order and the grouping in a second place.
+    arranged: Arranged,
     total: usize,
     page: usize,
     pages: usize,
@@ -352,14 +363,24 @@ pub(crate) fn find(
             landing,
         } => {
             let pages = results.total.div_ceil(size.max(1));
-            FoundPage {
-                header: results.header.clone(),
-                note,
-                hits: results
+            // A zero answer draws no rows (#102): the window clears its list
+            // before each ask, and a row attached to a zero would be the one
+            // way a stale row could survive the clear.
+            let hits: Vec<HitRow> = if results.total == 0 {
+                Vec::new()
+            } else {
+                results
                     .hits
                     .iter()
                     .map(|hit| hit_row(hit, &results.marker, names.as_ref(), pointing, shemos))
-                    .collect(),
+                    .collect()
+            };
+            let arranged = Arranged::of(&hits);
+            FoundPage {
+                header: results.header.clone(),
+                note,
+                hits,
+                arranged,
                 total: results.total,
                 page: page.max(1),
                 pages,
@@ -411,6 +432,7 @@ pub(crate) fn find(
             header: landing.describe(),
             note: None,
             hits: Vec::new(),
+            arranged: Arranged::default(),
             total: landing.places.len(),
             page: 1,
             pages: 1,
@@ -435,6 +457,7 @@ impl FoundPage {
             header: String::new(),
             note: None,
             hits: Vec::new(),
+            arranged: Arranged::default(),
             total: 0,
             page: 1,
             pages: 0,
@@ -456,6 +479,7 @@ impl FoundPage {
             header: String::new(),
             note: None,
             hits: Vec::new(),
+            arranged: Arranged::default(),
             total: 0,
             page: 1,
             pages: 0,
@@ -614,17 +638,24 @@ pub(crate) fn find_rung(
     );
     let shelf = state.shelf().ok();
     let names = shelf.as_ref().map(|shelf| state.names(shelf));
+    let hits: Vec<HitRow> = if found.total == 0 {
+        Vec::new()
+    } else {
+        found
+            .hits
+            .iter()
+            .map(|hit| hit_row(hit, &marker, names.as_ref(), pointing, shemos))
+            .collect()
+    };
+    let arranged = Arranged::of(&hits);
     Ok(FoundPage {
         header,
         // The rung that was applied, by name. The window has a word for it
         // and a sentence about going back, in whichever language the reader
         // is in.
         note: Some(girsa_search::bar::Note::Rung { rung: rung.name() }),
-        hits: found
-            .hits
-            .iter()
-            .map(|hit| hit_row(hit, &marker, names.as_ref(), pointing, shemos))
-            .collect(),
+        hits,
+        arranged,
         total: found.total,
         page: page.max(1),
         pages: found.total.div_ceil(girsa_app::enough::A_PAGE),
