@@ -86,8 +86,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { Readable, Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
-import { inflateRawSync } from "node:zlib";
+import { crc32 as zlibCrc32, createInflateRaw } from "node:zlib";
 
 /**
  * The library is a **release asset**, not a tree in the repository.
@@ -340,24 +342,13 @@ function tool(name) {
   return exe;
 }
 
-/** The CRC32 every zip entry records for its own bytes. */
-const CRC32_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n += 1) {
-    let c = n;
-    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(bytes) {
-  let crc = 0xffffffff;
-  for (let i = 0; i < bytes.length; i += 1) {
-    crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
+/**
+ * How much of an entry is held at once while it is checked. The library is
+ * 1.28 GB and may hold entries larger than 1 GB, so an entry is read and
+ * inflated in chunks of this size and its CRC32 is carried forward, never
+ * buffered whole.
+ */
+const ENTRY_CHUNK = 256 * 1024;
 
 /** Read exactly `length` bytes at `position`, or say the file ended early. */
 function readAt(fd, position, length) {
@@ -372,6 +363,19 @@ function readAt(fd, position, length) {
 }
 
 /**
+ * The bytes at [start, start + length) as bounded chunks, read as they are
+ * needed. Nothing here ever holds an entry whole.
+ */
+function* chunksAt(fd, start, length) {
+  let at = 0;
+  while (at < length) {
+    const want = Math.min(ENTRY_CHUNK, length - at);
+    yield readAt(fd, start + at, want);
+    at += want;
+  }
+}
+
+/**
  * Hold a zip archive to the CRC32 it records for each entry.
  *
  * The archive's sha256 says which bytes arrived whole; it does not say the
@@ -382,12 +386,15 @@ function readAt(fd, position, length) {
  * and `tar`. A corrupt archive that a lax extractor accepts is then
  * renamed into the library's place and the shelf that was there is gone.
  *
- * Entries stored or deflated are read and checked; an entry that is a
- * directory, encrypted, or uses a method this does not decode is left to the
- * extractor. A truncated archive has no central directory to check and fails
- * here too.
+ * Entries are streamed through in bounded chunks — stored bytes read a chunk
+ * at a time, deflated bytes inflated by a stream — and the CRC32 is carried
+ * from chunk to chunk, so an entry larger than 1 GB costs no more memory than
+ * one of a few kilobytes. Entries stored or deflated are read and checked; an
+ * entry that is a directory, encrypted, or uses a method this does not decode
+ * is left to the extractor. A truncated archive has no central directory to
+ * check and fails here too.
  */
-function verifyZip(archive) {
+async function verifyZip(archive) {
   const fd = openSync(archive, "r");
   try {
     const size = statSync(archive).size;
@@ -436,56 +443,99 @@ function verifyZip(archive) {
       const extraLength = directory.readUInt16LE(at + 30);
       const commentLength = directory.readUInt16LE(at + 32);
       let local = directory.readUInt32LE(at + 42);
-      const name = directory.toString("utf8", at + 46, at + 46 + nameLength);
+      const nameStart = at + 46;
+      const extraStart = nameStart + nameLength;
+      const extraEnd = extraStart + extraLength;
+      const next = extraEnd + commentLength;
+      if (next > directory.length) {
+        throw new Error(`central directory entry ${n + 1} is not all there`);
+      }
+      const name = directory.toString("utf8", nameStart, extraStart);
+      // The zip64 extended information field names only the values whose
+      // central-directory slot is the sentinel, in this fixed order:
+      // uncompressed size, compressed size, local-header offset, disk number.
+      // A field that is not a sentinel is absent from the extra field, not a
+      // zero placeholder, so what is read depends on which slots are 0xffffffff.
       if (compressed === 0xffffffff || uncompressedSize === 0xffffffff || local === 0xffffffff) {
-        let extra = at + 46 + nameLength;
-        const extraEnd = extra + extraLength;
+        let extra = extraStart;
+        let found = false;
         while (extra + 4 <= extraEnd) {
           const id = directory.readUInt16LE(extra);
           const length = directory.readUInt16LE(extra + 2);
+          const fieldStart = extra + 4;
+          const fieldEnd = fieldStart + length;
+          if (fieldEnd > extraEnd) {
+            throw new Error(`${name}: its extra field runs past the central directory`);
+          }
           if (id === 0x0001) {
-            let field = extra + 4;
+            let field = fieldStart;
             if (uncompressedSize === 0xffffffff) {
+              if (field + 8 > fieldEnd) {
+                throw new Error(`${name}: the zip64 extra field is too short`);
+              }
               uncompressedSize = Number(directory.readBigUInt64LE(field));
               field += 8;
             }
             if (compressed === 0xffffffff) {
+              if (field + 8 > fieldEnd) {
+                throw new Error(`${name}: the zip64 extra field is too short`);
+              }
               compressed = Number(directory.readBigUInt64LE(field));
               field += 8;
             }
             if (local === 0xffffffff) {
+              if (field + 8 > fieldEnd) {
+                throw new Error(`${name}: the zip64 extra field is too short`);
+              }
               local = Number(directory.readBigUInt64LE(field));
               field += 8;
             }
+            found = true;
             break;
           }
-          extra += 4 + length;
+          extra = fieldEnd;
         }
+        if (!found) throw new Error(`${name}: there is no zip64 extra field`);
       }
-      at += 46 + nameLength + extraLength + commentLength;
+      at = next;
       if (name.endsWith("/") || (flags & 1) !== 0) continue;
       if (method !== 0 && method !== 8) continue;
+      if (local + 30 > size) throw new Error(`${name}: there is no local header`);
       const header = readAt(fd, local, 30);
       if (header.readUInt32LE(0) !== 0x04034b50) {
         throw new Error(`${name}: there is no local header`);
       }
       const dataStart = local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
       if (dataStart + compressed > size) throw new Error(`${name}: ends past the end of the file`);
-      const packed = readAt(fd, dataStart, compressed);
-      let unpacked;
+      let unpackedBytes = 0;
+      let digest = 0;
       if (method === 0) {
-        unpacked = packed;
+        for (const chunk of chunksAt(fd, dataStart, compressed)) {
+          unpackedBytes += chunk.length;
+          digest = zlibCrc32(chunk, digest);
+        }
       } else {
+        const check = new Writable({
+          write(chunk, _encoding, done) {
+            unpackedBytes += chunk.length;
+            digest = zlibCrc32(chunk, digest);
+            done();
+          },
+        });
         try {
-          unpacked = inflateRawSync(packed);
+          await pipeline(
+            Readable.from(chunksAt(fd, dataStart, compressed), { objectMode: false }),
+            createInflateRaw(),
+            check,
+          );
         } catch (error) {
           throw new Error(`${name}: ${error.message}`);
         }
       }
-      if (unpacked.length !== uncompressedSize) {
-        throw new Error(`${name}: unpacked to ${unpacked.length} bytes, not ${uncompressedSize}`);
+      if (unpackedBytes !== uncompressedSize) {
+        throw new Error(`${name}: unpacked to ${unpackedBytes} bytes, not ${uncompressedSize}`);
       }
-      if (crc32(unpacked) !== checksum) throw new Error(`${name}: fails its checksum`);
+      if (digest !== checksum) throw new Error(`${name}: fails its checksum`);
     }
   } finally {
     closeSync(fd);
@@ -509,14 +559,14 @@ function verifyZip(archive) {
  * RAR5 archives, which neither tar nor unzip reads and p7zip 17.05 refuses
  * outright (`Can not open the file as archive`); `unar` reads them (#91).
  */
-function unzip(archive, into) {
+async function unzip(archive, into) {
   const named = archive.toLowerCase();
   // Held to its own checksums before an extractor is trusted with it: a zip
   // that would not unpack to the end must fail here, while the library that
   // stands is still the library.
   if (named.endsWith(".zip")) {
     try {
-      verifyZip(archive);
+      await verifyZip(archive);
     } catch (error) {
       throw new Error(`${archive} is not a whole zip: ${error.message}`);
     }
@@ -866,14 +916,14 @@ function declareUnpacked(tree, source) {
   writeFileSync(path, `${JSON.stringify(version, null, 2)}\n`);
 }
 
-function unpackBeside(zip, tree, sha256, source = null) {
+async function unpackBeside(zip, tree, sha256, source = null) {
   const arriving = `${tree}.arriving`;
   const record = `${tree}.done`;
   console.log(`   unpacking beside ${tree}, which takes that name when it is whole`);
   if (dryRun) return;
   rmSync(arriving, { recursive: true, force: true });
   try {
-    unzip(zip, arriving);
+    await unzip(zip, arriving);
     if (!libraryIn(arriving)) {
       throw new Error(`${zip} unpacked, and there is no ${SEFORIM}/ in what came out of it.`);
     }
@@ -1150,7 +1200,7 @@ async function main() {
             `   (${standing.lacks}), so it is unpacked again`,
         );
       }
-      unpackBeside(zip, tree, from, archiveSource);
+      await unpackBeside(zip, tree, from, archiveSource);
     }
     otzaria = libraryIn(tree) ?? tree;
     if (from) origins.push(`sha256 ${from}`);
@@ -1257,7 +1307,7 @@ Done. Point Girsa at it:
 Girsa looks there first, then beside the executable, then two levels up.`);
 }
 
-export { settleLfs, unzip };
+export { settleLfs, unzip, verifyZip };
 
 if (isMain) {
   main().catch((error) => {
