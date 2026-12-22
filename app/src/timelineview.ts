@@ -14,6 +14,9 @@ import { person, sefer } from "./names.ts";
 import { fill, say } from "./say.ts";
 import { clearTrouble, sayTrouble } from "./trouble.ts";
 
+/** How long the filter box waits after the last key before asking Rust. */
+const FILTER_SETTLED = 70;
+
 /**
  * The person's own name in the language the seforim are named in.
  *
@@ -39,28 +42,6 @@ export function timelineWhen(personRow: CommentatorRow): string {
  */
 export function timelineOn(personRow: CommentatorRow): string[] {
   return personRow.on.map((base) => sefer(base));
-}
-
-/**
- * What counts as a name to find in the list.
- *
- * The search folds nikud, cantillation, gershayim and case, because the corpus
- * writes the same name with and without them; it does not try to spell-correct,
- * since a name that is not in the register should return nothing rather than a
- * near match from another man.
- */
-export function timelineMatches(personRow: CommentatorRow, query: string): boolean {
-  const needle = query.trim();
-  if (!needle) return true;
-  const fold = (s: string) =>
-    s.replace(/[\u0591-\u05C7]/gu, "").replace(/["'׳״]/gu, "").toLowerCase();
-  const hay = [personRow.name, personRow.en_name ?? "", ...personRow.also_called].map(fold);
-  return hay.some((s) => s.includes(fold(needle)));
-}
-
-/** The rows the window draws for a query, in the register's own order. */
-export function shownPeople(view: CommentatorsView, query: string): CommentatorRow[] {
-  return view.people.filter((row) => timelineMatches(row, query));
 }
 
 /** What the foot of the panel says about the people the rows cannot place. */
@@ -89,6 +70,7 @@ export class TimelineView {
   private opened: ((slug: string) => void) | null = null;
   private readonly draws = new Latest();
   private view: CommentatorsView | null = null;
+  private waiting: number | null = null;
 
   get isOpen(): boolean {
     return this.element.classList.contains("is-open");
@@ -113,7 +95,13 @@ export class TimelineView {
       className: "timeline-filter",
       placeholder: say("timelineFilter"),
     });
-    this.query.addEventListener("input", () => this.draw());
+    this.query.addEventListener("input", () => {
+      if (this.waiting !== null) window.clearTimeout(this.waiting);
+      this.waiting = window.setTimeout(() => {
+        this.waiting = null;
+        void this.redraw();
+      }, FILTER_SETTLED);
+    });
 
     this.list = document.createElement("div");
     this.list.className = "timeline-list";
@@ -145,8 +133,26 @@ export class TimelineView {
     dock("timeline", wideAs("--timeline-wide"));
     this.note.textContent = say("timelineReading");
     clearTrouble(this.note);
+    await this.ask();
+  }
+
+  close(): void {
+    if (!this.isOpen) return;
+    if (this.waiting !== null) {
+      window.clearTimeout(this.waiting);
+      this.waiting = null;
+    }
+    this.element.classList.remove("is-open");
+    undock("timeline");
+    this.draws.take();
+  }
+
+  /** Ask Rust for the register, folded by the same normalizer every search
+   * uses. The register's order stays Rust's; the window draws what it is sent. */
+  private async ask(): Promise<void> {
+    const typed = this.query.value;
     await this.draws.attempt(
-      () => api.commentators(),
+      () => api.commentators(typed),
       (answer) => {
         this.view = answer;
         this.draw();
@@ -159,18 +165,16 @@ export class TimelineView {
     );
   }
 
-  close(): void {
+  private async redraw(): Promise<void> {
     if (!this.isOpen) return;
-    this.element.classList.remove("is-open");
-    undock("timeline");
-    this.draws.take();
+    await this.ask();
   }
 
   private draw(): void {
     const view = this.view;
     if (!view) return;
     const query = this.query.value;
-    const shown = shownPeople(view, query);
+    const shown = view.people;
     this.list.replaceChildren();
     this.note.textContent = fill("timelineCount", { count: shown.length });
     if (shown.length === 0) {

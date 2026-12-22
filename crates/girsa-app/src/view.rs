@@ -1871,6 +1871,35 @@ pub struct CommentatorsView {
 }
 
 impl CommentatorsView {
+    /// What the timeline's filter keeps, folded in Rust by `girsa_hebrew`.
+    ///
+    /// Matches a person's name, English name and the spellings also called by
+    /// the corpus, preserving the register's order. Empty keeps everyone; an
+    /// unmatched query keeps nobody rather than near-matching a different man.
+    #[must_use]
+    pub fn matching(&self, typed: &str) -> Self {
+        let needle = crate::folding::for_filter(typed.trim());
+        if needle.is_empty() {
+            return self.clone();
+        }
+        let people = self
+            .people
+            .iter()
+            .filter(|row| {
+                std::iter::once(row.name.as_str())
+                    .chain(row.en_name.as_deref())
+                    .chain(row.also_called.iter().map(String::as_str))
+                    .any(|name| crate::folding::for_filter(name).contains(&needle))
+            })
+            .cloned()
+            .collect();
+        Self {
+            people,
+            anonymous: self.anonymous,
+            unplaced: self.unplaced,
+        }
+    }
+
     /// Build the timeline rows from the register of what is on the shelf.
     #[must_use]
     pub fn of(shelf: &crate::shelf::Shelf) -> Self {
@@ -2190,6 +2219,38 @@ mod tests {
             rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
             ["b", "c", "a"]
         );
+    }
+
+    #[test]
+    fn the_timeline_filter_folds_names_like_every_other_search() {
+        let row = |key: &str, name: &str, also: &[&str], en: Option<&str>| CommentatorRow {
+            key: key.to_string(),
+            name: name.to_string(),
+            also_called: also.iter().map(|s| (*s).to_string()).collect(),
+            en_name: en.map(str::to_string),
+            era: None,
+            years: None,
+            works: 1,
+            on: Vec::new(),
+            doubted: Vec::new(),
+        };
+        let view = CommentatorsView {
+            people: vec![
+                row("rashi", "רש״י", &["רש\"י"], Some("Rashi")),
+                row("rambam", "רמב\"ם", &[], Some("Maimonides")),
+            ],
+            anonymous: 3,
+            unplaced: 2,
+        };
+        assert_eq!(view.matching("").people.len(), 2);
+        assert_eq!(view.matching("רש\"י").people[0].key, "rashi");
+        assert_eq!(view.matching("rashi").people[0].key, "rashi");
+        assert_eq!(view.matching("רי\"ש").people.len(), 0);
+        assert_eq!(view.matching("רמבם").people[0].key, "rambam");
+        assert!(view.matching("זזזז").people.is_empty());
+        // Counts of what the register cannot place do not change with a filter.
+        let filtered = view.matching("rashi");
+        assert_eq!((filtered.anonymous, filtered.unplaced), (3, 2));
     }
 
     #[test]

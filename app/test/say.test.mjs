@@ -268,3 +268,6 @@ for (const language of ["hebrew", "english"]) {
     sayIn("corpusStepLinkTypes", language).includes("girsa-link-types"),
   );
 }
+
+// The Hebrew word for amudim begins with an ayin, not an aleph.
+check("the daf grid says amudim with an ayin", sayIn("tocDafGrid", "hebrew"), "דפים ועמודים");

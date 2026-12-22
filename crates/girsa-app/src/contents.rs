@@ -162,13 +162,13 @@ fn titled(segment: &girsa_corpus::import::Segment) -> Option<String> {
 ///
 /// Against the title **and** the address: half this corpus names nothing, so
 /// filtering a commentary by title would match no daf at all, and a reader
-/// typing `ל.` is naming a place. Folded through `girsa_hebrew::normalize` so
-/// nikud, geresh/gershayim and final letters do not have to be typed exactly —
-/// the same folding every other search uses, and not a second rule in the
+/// typing `ל.` is naming a place. Folded through [`crate::folding::for_filter`]
+/// so nikud, geresh/gershayim and final letters do not have to be typed exactly
+/// — the same folding every other search uses, and not a second rule in the
 /// window.
 #[must_use]
 pub fn matching(entries: Vec<Entry>, typed: &str) -> Vec<Entry> {
-    let needle = girsa_hebrew::normalize(typed);
+    let needle = crate::folding::for_filter(typed);
     if needle.trim().is_empty() {
         return entries;
     }
@@ -176,8 +176,8 @@ pub fn matching(entries: Vec<Entry>, typed: &str) -> Vec<Entry> {
         .into_iter()
         .filter(|entry| {
             let title = entry.title.as_deref().unwrap_or("");
-            girsa_hebrew::normalize(title).contains(&needle)
-                || girsa_hebrew::normalize(&entry.address).contains(&needle)
+            crate::folding::for_filter(title).contains(&needle)
+                || crate::folding::for_filter(&entry.address).contains(&needle)
         })
         .collect()
 }
@@ -340,6 +340,14 @@ mod tests {
         assert_eq!(matching(entries.clone(), "כְּשֵׁרִים").len(), 1);
         // An address typed without its geresh, and with a final letter folded.
         assert_eq!(matching(entries.clone(), "סימן א").len(), 1);
+        let quoted = vec![Entry {
+            at: "girsa:x/0".to_string(),
+            address: "סימן א'".to_string(),
+            title: Some("רש״י על התורה".to_string()),
+            depth: 0,
+            from: 0,
+        }];
+        assert_eq!(matching(quoted, "רשי").len(), 1);
         // Something in neither is nothing, not everything.
         assert!(matching(entries, "זזזז").is_empty());
     }

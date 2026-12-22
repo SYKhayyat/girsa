@@ -101,7 +101,7 @@ fn four_read_only_commands_answer_the_window_without_a_shelf() {
     // `shelf_tree` refuses and says why. Not an empty tree: a reader with no
     // seforim needs the sentence, and an empty array looks like a shelf with
     // nothing in it.
-    let tree = crate::commands::shelf::shelf_tree(shared.clone())
+    let tree = crate::commands::shelf::shelf_tree(shared.clone(), None)
         .expect_err("a shelf that is not there is not an empty tree");
     // The refusal is **a code and a sentence**, and the window matches on the
     // code — `girsa_app::trouble::named` is the parser it uses. A refusal that
@@ -170,13 +170,13 @@ fn the_state_a_command_reaches_is_the_state_the_window_manages() {
     // pass for the wrong reason. Two states with different trouble sentences have
     // to answer with the two different sentences.
     let first = app(no_shelf(Some("this one")));
-    let said = crate::commands::shelf::shelf_tree(first.state::<Shared>())
+    let said = crate::commands::shelf::shelf_tree(first.state::<Shared>(), None)
         .err()
         .unwrap_or_default();
     assert!(said.ends_with("this one"), "{said}");
 
     let other = app(no_shelf(Some("the other one")));
-    let said = crate::commands::shelf::shelf_tree(other.state::<Shared>())
+    let said = crate::commands::shelf::shelf_tree(other.state::<Shared>(), None)
         .err()
         .unwrap_or_default();
     assert!(
@@ -686,6 +686,27 @@ fn the_arrangement_commands_change_the_tree_and_reset_puts_it_back() {
         .expect("a shelf is renamed");
     crate::commands::shelf::shelf_pin(shared.clone(), made.clone(), "bavli/berakhot".to_string())
         .expect("a sefer is pinned to the front");
+
+    // The map's filter is Rust's too, and a typed word finds a shelf by its
+    // title without the window needing a second Hebrew folder.
+    let map = crate::commands::shelf::shelf_tree(shared.clone(), Some("חבורה".to_string()))
+        .expect("the map filter answers");
+    assert!(
+        map.iter().any(|branch| branch.title.contains("חבורה")),
+        "the typed map kept nothing"
+    );
+    let empty = crate::commands::shelf::shelf_tree(shared.clone(), Some("זזזז".to_string()))
+        .expect("the map filter answers on no match");
+    assert!(empty.is_empty(), "a filter matching nothing kept shelves");
+
+    // The commentator register's filter is Rust's as well; a query that is not
+    // a name keeps nobody, and the empty query keeps the whole register.
+    let all =
+        crate::commands::people::commentators(shared.clone(), None).expect("the register reads");
+    let none = crate::commands::people::commentators(shared.clone(), Some("זזזז".to_string()))
+        .expect("the filtered register reads");
+    assert!(none.people.is_empty());
+    assert_eq!(none.anonymous, all.anonymous);
 
     crate::commands::shelf::shelf_reset(shared).expect("resetting the arrangement is not refused");
 }

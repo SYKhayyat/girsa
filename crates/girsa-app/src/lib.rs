@@ -37,6 +37,7 @@ pub mod dates;
 pub mod display;
 pub mod enough;
 pub mod fixing;
+pub mod folding;
 pub mod gedolah;
 pub mod held;
 pub mod inside;

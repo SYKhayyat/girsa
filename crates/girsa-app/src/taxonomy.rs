@@ -121,6 +121,39 @@ pub struct Branch {
     pub loose: bool,
 }
 
+/// The library map's branch filter (B2), folded by `girsa_hebrew`.
+///
+/// Keeps a shelf when its own title matches the typed filter, or when any shelf
+/// under it does. Loose-seforim gather rows are not shelves, so the map leaves
+/// them out rather than drawing a category that is really the parent's contents.
+/// The filter is normalized in Rust by the same normalizer every search uses,
+/// so nikud, geresh/gershayim and final letters do not have to be typed
+/// exactly.
+#[must_use]
+pub fn matching(branches: Vec<Branch>, typed: &str) -> Vec<Branch> {
+    let needle = crate::folding::for_filter(typed.trim());
+    branches
+        .into_iter()
+        .filter_map(|branch| matching_branch(branch, &needle))
+        .collect()
+}
+
+fn matching_branch(mut branch: Branch, needle: &str) -> Option<Branch> {
+    let children: Vec<Branch> = branch
+        .children
+        .into_iter()
+        .filter(|child| !child.loose)
+        .filter_map(|child| matching_branch(child, needle))
+        .collect();
+    let self_matches =
+        needle.is_empty() || crate::folding::for_filter(&branch.title).contains(needle);
+    if !self_matches && children.is_empty() {
+        return None;
+    }
+    branch.children = children;
+    Some(branch)
+}
+
 /// The shelf a work is on now: the shipped one, unless it was moved.
 #[must_use]
 pub fn shelf_key_of(work: &Work, arrangement: &Arrangement, shipped: &Shipped) -> String {
@@ -450,6 +483,58 @@ mod tests {
     //
     // > *"i dont like to have folders and files. all files should be put in an
     // > other folder if needed."*
+
+    #[test]
+    fn the_map_filter_folds_hebrew_like_every_other_search() {
+        let branch = |key: &str, title: &str, children: Vec<Branch>| Branch {
+            key: key.to_string(),
+            title: title.to_string(),
+            here: 0,
+            count: 0,
+            mine: false,
+            edited: false,
+            children,
+            order: None,
+            commentary: false,
+            loose: false,
+        };
+        let map = vec![
+            branch(
+                "tanakh",
+                "תנ״ך",
+                vec![branch("tanakh/torah", "תּוֹרָה", vec![])],
+            ),
+            branch(
+                "halacha",
+                "הלכה",
+                vec![
+                    branch("halacha/sa", "שולחן ערוך", vec![]),
+                    Branch {
+                        loose: true,
+                        ..branch("halacha/loose", "", vec![])
+                    },
+                ],
+            ),
+        ];
+        // Matches a title through gershayim and through nikud, and keeps its
+        // parent even though the parent's own title does not match.
+        let torah = matching(map.clone(), "תורה");
+        assert_eq!(torah.len(), 1);
+        assert_eq!(torah[0].key, "tanakh");
+        assert_eq!(torah[0].children[0].key, "tanakh/torah");
+        // A filter with a final letter still matches a title written with it.
+        assert_eq!(matching(map.clone(), "תנ\"ך")[0].key, "tanakh");
+        // Unmatched branches disappear; a descendant keeps its ancestors.
+        let arkh = matching(map.clone(), "ערוך");
+        assert_eq!(arkh.len(), 1);
+        assert_eq!(arkh[0].key, "halacha");
+        assert_eq!(arkh[0].children[0].key, "halacha/sa");
+        // The empty filter is the tree with loose-seforim rows left out.
+        let all = matching(map.clone(), "");
+        assert_eq!(all.len(), 2);
+        assert_eq!(all[1].children.len(), 1);
+        assert!(matching(map, "זזזז").is_empty());
+    }
 
     #[test]
     fn a_shelf_with_both_folders_and_seforim_gathers_the_seforim_into_a_child() {

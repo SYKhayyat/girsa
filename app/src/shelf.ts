@@ -33,6 +33,10 @@ export type Where = "tab" | "here" | "newTab";
 
 type Opened = (slug: string, where: Where) => void;
 
+/** How long the map's filter box waits after the last key before asking
+ * Rust, so a typed word is one round trip and not one per letter. */
+const MAP_SETTLED = 70;
+
 /**
  * Where a sefer actually lands, given where the reader asked for it and what is
  * open.
@@ -143,30 +147,6 @@ export function countedOn(branch: Branch): Counted {
   return { said, why: `${said} ${say("shelfCountBoth")}`, below: true };
 }
 
-/**
- * The library map's branch filter (B2).
- *
- * A pure projection of the same `Branch` tree the shelf already has: keep a
- * shelf when its own title matches the typed filter, or when any shelf under it
- * does. Loose-seforim gather rows are not shelves, so the map leaves them out
- * rather than drawing a category that is really the parent's contents.
- */
-export function mapped(branches: Branch[], typed: string): Branch[] {
-  const needle = typed.trim();
-  const keep = (branch: Branch): Branch | null => {
-    const children = branch.children
-      .filter((child) => !child.loose)
-      .map(keep)
-      .filter((child): child is Branch => child !== null);
-    const self = needle === "" || branch.title.includes(needle);
-    if (!self && children.length === 0) return null;
-    return { ...branch, children };
-  };
-  return branches
-    .map(keep)
-    .filter((branch): branch is Branch => branch !== null);
-}
-
 export class ShelfView {
   readonly element: HTMLElement;
   private readonly tree: HTMLElement;
@@ -187,6 +167,9 @@ export class ShelfView {
   private mapMode = false;
   private readonly mapToggle: HTMLButtonElement;
   private readonly mapFilter: HTMLInputElement;
+  private readonly mapDraws = new Latest();
+  private mapShown: Branch[] = [];
+  private mapWaiting: number | null = null;
   /** B4: the right-click menu on one sefer in the list. */
   private menu: HTMLElement | null = null;
   private menuCleanup: (() => void) | null = null;
@@ -244,7 +227,12 @@ export class ShelfView {
     });
     this.mapFilter.hidden = true;
     this.mapFilter.addEventListener("input", () => {
-      if (this.mapMode) this.drawMap();
+      if (!this.mapMode) return;
+      if (this.mapWaiting !== null) window.clearTimeout(this.mapWaiting);
+      this.mapWaiting = window.setTimeout(() => {
+        this.mapWaiting = null;
+        void this.drawMap();
+      }, MAP_SETTLED);
     });
 
     const body = document.createElement("div");
@@ -278,6 +266,7 @@ export class ShelfView {
     return !this.element.hidden;
   }
 
+
   /** Standing beside the reading rather than over it — so the reader is
    * reading, and the keyboard is theirs (finding 3). From `dock.ts`, which owns
    * the set, not from this panel's own class. */
@@ -298,6 +287,11 @@ export class ShelfView {
 
   close(): void {
     this.closeMenu();
+    if (this.mapWaiting !== null) {
+      window.clearTimeout(this.mapWaiting);
+      this.mapWaiting = null;
+    }
+    this.mapDraws.take();
     this.element.hidden = true;
     this.element.classList.remove("is-docked", "is-small");
     undock("shelf");
@@ -350,7 +344,7 @@ export class ShelfView {
 
   private drawTree(): void {
     if (this.mapMode) {
-      this.drawMap();
+      void this.drawMap();
       return;
     }
     const rows = document.createElement("div");
@@ -367,16 +361,40 @@ export class ShelfView {
     this.mapFilter.hidden = !this.mapMode;
     this.mapToggle.classList.toggle("is-active", this.mapMode);
     this.mapToggle.setAttribute("aria-pressed", String(this.mapMode));
-    if (!this.mapMode) this.mapFilter.value = "";
+    if (this.mapWaiting !== null) {
+      window.clearTimeout(this.mapWaiting);
+      this.mapWaiting = null;
+    }
+    if (!this.mapMode) {
+      this.mapFilter.value = "";
+      this.mapDraws.take();
+    } else {
+      this.mapShown = [];
+    }
     this.drawTree();
   }
 
   /** B2: every shelf in the tree, expanded, filtered, and still just browsing
-   * the same branches the tree draws. */
-  private drawMap(): void {
+   * the same branches the tree draws. The filter itself is
+   * `girsa_app::taxonomy::matching` — folded in Rust — and the answer is drawn
+   * only if it is still the newest one. */
+  private async drawMap(): Promise<void> {
+    if (!this.mapMode) return;
+    const typed = this.mapFilter.value;
+    await this.mapDraws.attempt(
+      () => api.shelfTree(typed),
+      (kept) => {
+        this.mapShown = kept;
+        this.drawMapRows();
+      },
+      (e) => sayTrouble(this.note, e),
+    );
+  }
+
+  private drawMapRows(): void {
     const rows = document.createElement("div");
     rows.className = "shelf-rows shelf-map-rows";
-    const kept = mapped(this.branches, this.mapFilter.value);
+    const kept = this.mapShown;
     if (kept.length === 0) {
       const none = document.createElement("p");
       none.className = "shelf-empty";
@@ -404,7 +422,7 @@ export class ShelfView {
     row.addEventListener("click", () => {
       this.chosen = branch.key;
       this.open.add(branch.key);
-      this.drawMap();
+      this.drawMapRows();
       void this.drawList();
     });
     into.append(row);

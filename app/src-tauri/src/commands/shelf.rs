@@ -49,10 +49,19 @@ pub(crate) fn recent(shared: tauri::State<'_, Shared>) -> Result<Vec<Card>, Stri
 /// [`shelf_works`]. 7,189 cards is not a browse, it is a dump.
 
 #[tauri::command(async)]
-pub(crate) fn shelf_tree(shared: tauri::State<'_, Shared>) -> Result<Vec<Branch>, String> {
+pub(crate) fn shelf_tree(
+    shared: tauri::State<'_, Shared>,
+    typed: Option<String>,
+) -> Result<Vec<Branch>, String> {
     let state = shared.lock().map_err(|_| State::poisoned())?;
     let shelf = state.shelf()?;
-    Ok(shelf.tree())
+    let tree = shelf.tree();
+    Ok(match typed {
+        // The library map's filter is folded in Rust, by the same normalizer
+        // every other search uses.
+        Some(typed) if !typed.trim().is_empty() => girsa_app::taxonomy::matching(tree, &typed),
+        _ => tree,
+    })
 }
 
 #[tauri::command(async)]

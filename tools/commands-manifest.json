@@ -49,7 +49,6 @@
     "shelf_put_work",
     "shelf_rename",
     "shelf_reset",
-    "shelf_tree",
     "shelf_works",
     "split",
     "swap_split",

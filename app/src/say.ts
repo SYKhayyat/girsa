@@ -1955,7 +1955,7 @@ const WORDS = {
   tocFilter: ["סנן", "filter"] as Both,
   tocReading: ["קורא…", "reading…"] as Both,
   tocNone: ["אין לספר הזה חלוקה להראות", "this sefer has no structure to show"] as Both,
-  tocDafGrid: ["דפים ואמודים", "Dapim and amudim"] as Both,
+  tocDafGrid: ["דפים ועמודים", "Dapim and amudim"] as Both,
   tocDafName: ["דף {daf}", "daf {daf}"] as Both,
   tocAmudAlef: ["א", "a"] as Both,
   tocAmudBet: ["ב", "b"] as Both,

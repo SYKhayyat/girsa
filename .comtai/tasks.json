@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "next_id": 33,
+  "next_id": 36,
   "tasks": [
     {
       "id": 1,
@@ -475,6 +475,50 @@
       },
       "created": "2026-12-22T00:37:38.980201293Z",
       "updated": "2026-12-22T00:37:41.719029635Z"
+    },
+    {
+      "id": 33,
+      "title": "real-shelf verification: rebuild index schema 4, build/run shell on corpus",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "index/girsa-cache.json"
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-22T00:49:58.569546660Z",
+      "updated": "2026-12-22T03:33:55.517130273Z"
+    },
+    {
+      "id": 34,
+      "title": "UAT tail: shelf map filter folds Hebrew in Rust; remaining TS Hebrew/state into Rust",
+      "state": "done",
+      "branch": "main",
+      "location": {
+        "file": "app/src/shelf.ts",
+        "line": 1
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-22T00:49:58.581540477Z",
+      "updated": "2026-12-22T04:03:54.860263219Z"
+    },
+    {
+      "id": 35,
+      "title": "#67 cluster: K1 accessibility settings, E2 link counts, J performance budget",
+      "state": "todo",
+      "branch": "main",
+      "location": {
+        "file": "app/src/main.ts",
+        "line": 1
+      },
+      "origin": {
+        "kind": "manual"
+      },
+      "created": "2026-12-22T00:49:58.594274818Z",
+      "updated": "2026-12-22T00:49:58.594274818Z"
     }
   ],
   "last_commit": "8d30736617b8b53599bf8e8aa779481f757531b7"

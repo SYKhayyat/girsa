@@ -3,12 +3,10 @@
 // `girsa_corpus::commentator` and `view::CommentatorsView`; this checks the
 // drawn names, the labels and the filter.
 
-import { check, ok, notOk } from "./harness.mjs";
+import { check } from "./harness.mjs";
 import {
   doubtSaid,
-  shownPeople,
   timelineFoot,
-  timelineMatches,
   timelineName,
   timelineOn,
   timelineWhen,
@@ -51,15 +49,6 @@ export function run() {
     timelineOn(row()),
     ["ברכות", "בראשית"],
   );
-
-  // Filtering folds the marks the catalogue writes differently and never
-  // rewrites a name that was not asked for.
-  ok("a name matches itself", timelineMatches(row(), "רש״י"));
-  ok("a name matches without gershayim", timelineMatches(row(), "רשי"));
-  ok("an English name matches", timelineMatches(row(), "rashi"));
-  ok("a spelling also called matches", timelineMatches(row(), "רש\"י"));
-  notOk("another name does not match", timelineMatches(row(), "רמב״ם"));
-  check("a query keeps the register's order", shownPeople({ people: [row({ name: "b" }), row({ name: "a" })], anonymous: 0, unplaced: 0 }, "").map((p) => p.name), ["b", "a"]);
 
   // The foot names what the rows cannot place; zero says nothing rather than
   // `0 without an author`.

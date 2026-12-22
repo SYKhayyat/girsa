@@ -1768,8 +1768,11 @@ export const api = {
    * place one sefer does. Not a search: unranked, unpaged, unwidened. */
   concordance: (form: string, within: string | null, from = 0) =>
     call<Concordance>("concordance", { form, within, from }),
-  /** The commentator register, in the order time puts people (#46). */
-  commentators: () => call<CommentatorsView>("commentators"),
+  /** The commentator register, in the order time puts people (#46). The
+   * typed filter is folded in Rust, by the same normalizer every other search
+   * uses. */
+  commentators: (typed?: string) =>
+    call<CommentatorsView>("commentators", { typed: typed ?? null }),
   /** Set one option on the find bar — its own chips, not the panel's. */
   findHereChip: (chip: string, key: string) =>
     call<void>("find_here_chip", { chip, key }),
@@ -1827,7 +1830,7 @@ export const api = {
   //
   // The tree carries counts and no seforim: 7,189 cards is not a browse, it is
   // a dump. The works of one shelf are asked for when that shelf is opened.
-  shelfTree: () => call<Branch[]>("shelf_tree"),
+  shelfTree: (typed?: string) => call<Branch[]>("shelf_tree", { typed: typed ?? null }),
   shelfWorks: (key: string) => call<Card[]>("shelf_works", { key }),
   /** What these seforim are called, off the catalogue — no sefer is opened.
    * What the tab strip asks at boot so it stops printing internal slugs. */
@@ -2745,8 +2748,22 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         total: whole.lines.length,
       } as T;
     }
-    case "shelf_tree":
-      return json<Branch[]>("/dev/tree.json").catch(() => [] as Branch[]) as Promise<T>;
+    case "shelf_tree": {
+      const tree = await json<Branch[]>("/dev/tree.json").catch(() => [] as Branch[]);
+      const typed = String(args?.typed ?? "").trim();
+      const keep = (branch: Branch): Branch | null => {
+        const children = branch.children
+          .filter((child) => !child.loose)
+          .map(keep)
+          .filter((child): child is Branch => child !== null);
+        const self = typed === "" || branch.title.includes(typed);
+        if (!self && children.length === 0) return null;
+        return { ...branch, children };
+      };
+      return tree
+        .map(keep)
+        .filter((branch): branch is Branch => branch !== null) as T;
+    }
     case "shelf_works": {
       const shelves = await json<Record<string, Card[]>>("/dev/shelf.json").catch(
         () => ({}) as Record<string, Card[]>,
@@ -3102,10 +3119,20 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     // in no place* is a claim about the shelf, and out here there is no shelf.
     case "sefer_word":
     case "sefer_said":
-    case "commentators":
-      return json<CommentatorsView>("/dev/commentators.json").catch(
+      throw new Error("one word and its places are the shell's");
+    case "commentators": {
+      const view = await json<CommentatorsView>("/dev/commentators.json").catch(
         (): CommentatorsView => ({ people: [], anonymous: 0, unplaced: 0 }),
-      ) as Promise<T>;
+      );
+      const typed = String(args?.typed ?? "").trim();
+      if (!typed) return view as T;
+      return {
+        ...view,
+        people: view.people.filter((row) =>
+          [row.name, row.en_name ?? "", ...row.also_called].some((s) => s.includes(typed)),
+        ),
+      } as T;
+    }
     case "concordance":
       throw new Error("the concordance is the shell's");
     // Printing needs the run of the section, and which lines those are is a
