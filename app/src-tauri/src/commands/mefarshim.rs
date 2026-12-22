@@ -60,6 +60,7 @@ fn mefarshim_of(state: &mut State, slug: &str) -> Result<Mefarshim, String> {
     // `Session::alongside`, and the Shulchan Arukh HaRav, which is the case that
     // needs them.
     let mine = state.session.alongside_of(&slug);
+    let count_links = state.session.look.show_link_counts;
     // Filled first, and then **borrowed**. This used to be
     // `state.marks(&slug)?.clone()` — a copy of the whole marks table on every
     // call, which is the table the cache one field up exists so as not to read
@@ -77,7 +78,13 @@ fn mefarshim_of(state: &mut State, slug: &str) -> Result<Mefarshim, String> {
         .read()
         .map_err(|_| State::poisoned())?;
     Ok(Mefarshim::of(
-        &shelf, marks, &slug, &chosen, language, &mine,
+        &shelf,
+        marks,
+        &slug,
+        &chosen,
+        language,
+        &mine,
+        count_links,
     ))
 }
 

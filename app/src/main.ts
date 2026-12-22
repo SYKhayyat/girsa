@@ -1319,7 +1319,7 @@ async function mefarshimFor(slug: string): Promise<Mefarshim> {
 /** Draw the markers on a pane, for whatever is ticked now. */
 async function drawMefarshim(view: PaneView): Promise<void> {
   const on = await mefarshimFor(view.slug);
-  view.setMefarshim(on.marked, tickedCount(on));
+  view.setMefarshim(on.marked, tickedCount(on), on.link_counts ?? {});
 }
 
 /**

@@ -666,6 +666,9 @@ pub struct Mefarshim {
     /// so a corpus with no inbound cache answered *nobody comments on this
     /// sefer* about all 7,189 of them.
     pub unbuilt: Option<String>,
+    /// How many stored links touch each segment of this sefer (E2), or an empty
+    /// map when the reader has not turned the margin count on.
+    pub link_counts: std::collections::BTreeMap<String, usize>,
 }
 
 impl Mefarshim {
@@ -698,6 +701,9 @@ impl Mefarshim {
         // no session. `Session::alongside_of`, which reads them both ways round
         // because parallel is symmetric.
         mine: &[String],
+        // E2's optional link count. Computed only when the reader asked for it,
+        // because the map is not small and most readers keep the margin quiet.
+        count_links: bool,
     ) -> Self {
         let commentators = marks.commentators();
         // The corpus's answer and the reader's, in one list. His comes second
@@ -741,8 +747,18 @@ impl Mefarshim {
             language,
         );
         let usual = crate::mefarshim::the_usual(&commentators);
+        let link_counts = if count_links {
+            let mut counts = marks.link_counts();
+            for (at, n) in crate::links::outgoing_counts(shelf, slug) {
+                *counts.entry(at).or_default() += n;
+            }
+            counts
+        } else {
+            std::collections::BTreeMap::new()
+        };
         Self {
             marked: marks.marked(chosen),
+            link_counts,
             touched: marks.segments_touched(),
             usual: usual.into_iter().map(&named).collect(),
             works: commentators.into_iter().map(&named).collect(),
@@ -1395,6 +1411,12 @@ pub struct SettingsView {
     pub ruler: bool,
     /// Whether the margin prints line addresses. Off by default.
     pub show_addresses: bool,
+    /// Normal or high contrast (K1).
+    pub contrast: &'static str,
+    /// Stop animations and smooth scrolling (K1).
+    pub still: bool,
+    /// Optional link-count glyphs in the margin (E2).
+    pub show_link_counts: bool,
     /// The narrowest and widest a pane may be, in tenths of a per cent.
     ///
     /// Sent because the window has to draw a drag inside them, **and it used to

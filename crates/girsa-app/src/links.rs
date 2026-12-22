@@ -255,6 +255,39 @@ pub fn touching(shelf: &Shelf, repairs: &Repairs, at: &Standing) -> Touching {
     }
 }
 
+/// How many stored links leave each segment of one sefer (E2).
+///
+/// Read once when the reader turns on the margin count, never per drawn line.
+/// The result is keyed by the segment id the pane draws, and the count is of
+/// edges after the reader's repair layer — the same graph the links panel
+/// reads, just counted in one pass instead of one line at a time.
+#[must_use]
+pub fn outgoing_counts(shelf: &Shelf, slug: &str) -> std::collections::BTreeMap<String, usize> {
+    let mut counts = std::collections::BTreeMap::new();
+    let root = shelf.root();
+    let edges = store::read_edges_landing(
+        &store::edges_path(root, slug),
+        &store::Landing::everything(),
+    )
+    .unwrap_or_default();
+    for repaired in shelf.repairs().apply(edges) {
+        if repaired.edge.from.from.work() != slug {
+            continue;
+        }
+        add_anchor(&mut counts, &repaired.edge.from);
+    }
+    counts
+}
+
+fn add_anchor(counts: &mut std::collections::BTreeMap<String, usize>, anchor: &Anchor) {
+    *counts.entry(anchor.from.to_string()).or_default() += 1;
+    if let Some(far) = &anchor.to {
+        if far != &anchor.from {
+            *counts.entry(far.to_string()).or_default() += 1;
+        }
+    }
+}
+
 /// Which band a link sorts into: what somebody *wrote about* this line, then what
 /// merely *mentions* it.
 ///
@@ -564,6 +597,20 @@ mod tests {
 
     fn id(work: &str, n: u32) -> SegmentId {
         SegmentId::new(work, vec!["1".into(), n.to_string()], Ordinal::root(n))
+    }
+
+    #[test]
+    fn a_link_counts_both_of_its_endpoints_once() {
+        let mut counts = std::collections::BTreeMap::new();
+        add_anchor(
+            &mut counts,
+            &Anchor::span(id("bavli/berakhot", 3), id("bavli/berakhot", 4)),
+        );
+        add_anchor(&mut counts, &Anchor::point(id("bavli/berakhot", 9)));
+        assert_eq!(counts.get(&id("bavli/berakhot", 3).to_string()), Some(&1));
+        assert_eq!(counts.get(&id("bavli/berakhot", 4).to_string()), Some(&1));
+        assert_eq!(counts.get(&id("bavli/berakhot", 9).to_string()), Some(&1));
+        assert_eq!(counts.len(), 3);
     }
 
     #[test]

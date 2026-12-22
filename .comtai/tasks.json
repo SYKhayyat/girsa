@@ -508,7 +508,7 @@
     {
       "id": 35,
       "title": "#67 cluster: K1 accessibility settings, E2 link counts, J performance budget",
-      "state": "todo",
+      "state": "done",
       "branch": "main",
       "location": {
         "file": "app/src/main.ts",
@@ -518,7 +518,7 @@
         "kind": "manual"
       },
       "created": "2026-12-22T00:49:58.594274818Z",
-      "updated": "2026-12-22T00:49:58.594274818Z"
+      "updated": "2026-12-22T04:23:00.048545663Z"
     }
   ],
   "last_commit": "8d30736617b8b53599bf8e8aa779481f757531b7"

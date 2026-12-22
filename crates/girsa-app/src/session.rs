@@ -422,6 +422,23 @@ girsa_corpus::spelled!(Paper {
     Night => "night",
 });
 
+/// How much contrast the page uses (K1).
+///
+/// A setting and not an overlay: the stylesheet reads it as `data-contrast`, so
+/// high contrast is the same palette with stronger ink, rules and marks rather
+/// than a filter layered over the window.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Contrast {
+    #[default]
+    Normal,
+    High,
+}
+
+girsa_corpus::spelled!(Contrast {
+    Normal => "normal",
+    High => "high",
+});
+
 /// How the reading looks (B13).
 ///
 /// Everything here is a fact about the reader's eyes and the room they are in,
@@ -464,6 +481,17 @@ pub struct Look {
     /// for the window, like the leading.
     #[serde(default)]
     pub show_addresses: bool,
+    /// Palette strength (K1): normal or high contrast.
+    #[serde(default)]
+    pub contrast: Contrast,
+    /// Stop animations and smooth scrolling even when the system does not ask
+    /// for reduced motion (K1).
+    #[serde(default)]
+    pub still: bool,
+    /// An optional link-count glyph in the margin of lines that have links
+    /// (E2). Off by default, because a count on every line is noise.
+    #[serde(default)]
+    pub show_link_counts: bool,
 }
 
 /// The families a reader can choose between, in the order the panel offers
@@ -517,6 +545,9 @@ impl Default for Look {
             column_ch: measure(),
             ruler: false,
             show_addresses: false,
+            contrast: Contrast::Normal,
+            still: false,
+            show_link_counts: false,
         }
     }
 }
@@ -1104,6 +1135,29 @@ mod tests {
         let body = serde_json::to_string(&chosen).expect("a look serializes");
         let back: Look = serde_json::from_str(&body).expect("a look reads back");
         assert_eq!(back.paper, Paper::Sepia);
+    }
+
+    #[test]
+    fn accessibility_settings_default_off_and_round_trip() {
+        let defaults = Look::default();
+        assert_eq!(defaults.contrast, Contrast::Normal);
+        assert!(!defaults.still);
+        assert!(!defaults.show_link_counts);
+        let chosen = Look {
+            contrast: Contrast::High,
+            still: true,
+            show_link_counts: true,
+            ..Look::default()
+        };
+        let body = serde_json::to_string(&chosen).expect("a look serializes");
+        let back: Look = serde_json::from_str(&body).expect("a look reads back");
+        assert_eq!(back.contrast, Contrast::High);
+        assert!(back.still);
+        assert!(back.show_link_counts);
+        let old = serde_json::from_str::<Look>("{}").expect("an old look reads back");
+        assert_eq!(old.contrast, Contrast::Normal);
+        assert!(!old.still);
+        assert!(!old.show_link_counts);
     }
 
     #[test]

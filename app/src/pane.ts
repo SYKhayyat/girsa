@@ -587,6 +587,9 @@ export class PaneView {
    * Rust's answer, not this one's: which lines those are is a fact about the
    * link graph. */
   private marked: Record<string, number> = {};
+  /** How many stored links touch each line, when the reader asked for the
+   * optional margin count (E2). Empty when the setting is off. */
+  private linkCounts: Record<string, number> = {};
   /** How many mefarshim are ticked on this sefer. Nothing ticked means a click
    * on a line is just a click — the reader has not asked for anything, so the
    * pane must not start answering. */
@@ -921,8 +924,13 @@ export class PaneView {
    * of Bereishis' 1,533 lines and the careful marker marked the whole sefer.
    * `marking` holds that decision; this asks it.
    */
-  setMefarshim(marked: Record<string, number>, ticked: number): void {
+  setMefarshim(
+    marked: Record<string, number>,
+    ticked: number,
+    linkCounts: Record<string, number> = {},
+  ): void {
     this.marked = marked;
+    this.linkCounts = linkCounts;
     this.ticked = ticked;
     // Who is ticked changed, so what the marker says changed with it.
     this.how = null;
@@ -1077,6 +1085,7 @@ export class PaneView {
     // edge has just added (and a window just built) have none to take off.
     if (!fresh && this.held !== null) this.liftHeld();
     this.markMefarshim(rows, fresh);
+    this.markLinkCounts(rows, fresh);
     this.paintMarks(rows, fresh);
     this.paintHeld(rows);
     // A mark or a bookmark can add inline content to a line; the next position
@@ -1160,6 +1169,33 @@ export class PaneView {
    * fact about the sefer is said once, in the header, where the reader is
    * already told what they are looking at.
    */
+  /** E2: the optional link-count glyph in the margin of lines with links. */
+  private markLinkCounts(rows?: readonly HTMLElement[], fresh = false): void {
+    if (fresh && Object.keys(this.linkCounts).length === 0) return;
+    const drawn = rows ?? this.body.querySelectorAll<HTMLElement>(".line");
+    for (const row of drawn) {
+      if (!row.classList.contains("line")) continue;
+      const n = this.linkCounts[row.dataset.id ?? ""] ?? 0;
+      if (fresh && n <= 0) continue;
+      const existing = row.querySelector<HTMLElement>(":scope > .line-links");
+      if (n <= 0) {
+        if (existing) existing.remove();
+        continue;
+      }
+      const said = String(n);
+      const why = fill("lineLinksWhy", { n });
+      if (existing) {
+        existing.textContent = said;
+        existing.title = why;
+      } else {
+        const chip = el("span", "line-links");
+        chip.textContent = said;
+        chip.title = why;
+        row.prepend(chip);
+      }
+    }
+  }
+
   private markMefarshim(rows?: readonly HTMLElement[], fresh = false): void {
     const how = this.marking();
     this.element.classList.toggle("is-marked-everywhere", how.kind === "everywhere");

@@ -70,6 +70,18 @@ export async function run() {
     "the stylesheet honours prefers-reduced-motion",
     /@media\s*\(prefers-reduced-motion:\s*reduce\)/.test(css),
   );
+  ok(
+    "the stylesheet has a high-contrast palette (K1)",
+    /:root\[data-contrast="high"\]\s*\{/.test(css),
+  );
+  ok(
+    "the stylesheet honours the still setting (K1)",
+    /:root\.still\s+\*/.test(css),
+  );
+  ok(
+    "the stylesheet styles the optional link-count glyph (E2)",
+    /\.line-links\s*\{/.test(css),
+  );
 }
 
 /**

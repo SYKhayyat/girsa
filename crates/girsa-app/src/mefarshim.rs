@@ -64,6 +64,10 @@ pub struct Marks {
     /// to ask about: on the Tur it is thirty-six, and thirty-six was the size of
     /// the bug. A filter nobody can count is a filter nobody can check.
     refused: BTreeSet<String>,
+    /// How many stored edges land on each segment of this sefer (E2), computed
+    /// from the same inbound read as the marks. Off the wire unless the reader
+    /// asked for margin link counts.
+    link_counts: BTreeMap<String, usize>,
 }
 
 /// One thing one mefaresh says about one line, and where to read it.
@@ -149,7 +153,25 @@ impl Marks {
         // evidence there is for a commentary that declares no base and names no
         // section, and which costs nothing because these edges are already in
         // hand. See `Stands::AskTheEdges`.
-        let edges: Vec<_> = inbound::read_back(shelf.root(), slug)?
+        let every = inbound::read_back(shelf.root(), slug)?;
+        // Count every stored edge landing on this sefer while the file is in
+        // hand: the same pass that feeds the commentary marks feeds the optional
+        // margin count (E2).
+        for edge in &every {
+            if edge.from.from.work() == slug {
+                continue;
+            }
+            *marks
+                .link_counts
+                .entry(edge.to.from.to_string())
+                .or_default() += 1;
+            if let Some(far) = &edge.to.to {
+                if far != &edge.to.from {
+                    *marks.link_counts.entry(far.to_string()).or_default() += 1;
+                }
+            }
+        }
+        let edges: Vec<_> = every
             .into_iter()
             .filter(|edge| edge.edge_type == EdgeType::CommentsOn)
             // The far end is the commentary; this end is us. Which is only true
@@ -227,6 +249,12 @@ impl Marks {
         if !said.contains(spoken) {
             said.push(spoken.clone());
         }
+    }
+
+    /// How many stored edges land on each segment of this sefer (E2).
+    #[must_use]
+    pub fn link_counts(&self) -> BTreeMap<String, usize> {
+        self.link_counts.clone()
     }
 
     /// Every work that comments anywhere in this sefer — the list to tick.

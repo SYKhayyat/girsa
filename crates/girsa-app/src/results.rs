@@ -338,6 +338,31 @@ mod tests {
     }
 
     #[test]
+    fn arranging_a_large_page_stays_inside_its_budget() {
+        // J2: counts and arrangements must stay proportional to the page the
+        // engine answered. The budget is deliberately generous for a loaded
+        // machine; it catches an accidental quadratic grouping, not a fast CPU.
+        let hits: Vec<HitRow> = (0..4_000)
+            .map(|n| {
+                let work = format!("work-{}", n % 200);
+                let mut hit = hit(&work, &work, Some(1), Some("embedded"), false);
+                hit.marked = vec![format!("צורה{}", n % 40)];
+                hit
+            })
+            .collect();
+        let began = std::time::Instant::now();
+        let arranged = Arranged::of(&hits);
+        let took = began.elapsed();
+        assert_eq!(arranged.works.len(), 200);
+        assert_eq!(arranged.forms.len(), FORMS_NAMED);
+        assert!(
+            took < std::time::Duration::from_millis(500),
+            "arranging 4,000 hits took {took:?}"
+        );
+        println!("arranging 4,000 hits took {} ms", took.as_millis());
+    }
+
+    #[test]
     fn forms_past_the_headline_are_counted_not_dropped() {
         let hits: Vec<HitRow> = (0..FORMS_NAMED + 3)
             .map(|n| {

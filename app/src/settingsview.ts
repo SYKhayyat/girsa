@@ -29,6 +29,7 @@ import {
   api,
   type CiteStyle,
   type CiteStyleName,
+  type Contrast,
   type Pointing,
   type Settings,
   type Shemos,
@@ -240,6 +241,42 @@ export class SettingsView {
         ],
         s.ruler ? "on" : "off",
         (value) => void this.look({ ruler: value === "on" }),
+      ),
+    );
+    // K1: the accessibility settings are the look's own, not a filter over the
+    // window. Contrast and stillness are read by the stylesheet as data attributes.
+    this.body.append(
+      this.choice(
+        say("settingsContrast"),
+        [
+          { value: "normal", label: say("contrastNormal") },
+          { value: "high", label: say("contrastHigh") },
+        ],
+        s.contrast,
+        (value) => void this.look({ contrast: value as Contrast }),
+      ),
+    );
+    this.body.append(
+      this.choice(
+        say("settingsMotion"),
+        [
+          { value: "off", label: say("motionOn") },
+          { value: "still", label: say("motionStill") },
+        ],
+        s.still ? "still" : "off",
+        (value) => void this.look({ still: value === "still" }),
+      ),
+    );
+    this.body.append(about(say("a11yAbout")));
+    this.body.append(
+      this.choice(
+        say("settingsLinkCounts"),
+        [
+          { value: "off", label: say("linkCountsOff") },
+          { value: "on", label: say("linkCountsOn") },
+        ],
+        s.show_link_counts ? "on" : "off",
+        (value) => void this.look({ show_link_counts: value === "on" }),
       ),
     );
     // Two font rows, and that is the point: a daf is Hebrew with an English
@@ -668,6 +705,9 @@ export class SettingsView {
       column_ch: next.column_ch,
       ruler: next.ruler,
       show_addresses: next.show_addresses,
+      contrast: next.contrast,
+      still: next.still,
+      show_link_counts: next.show_link_counts,
     });
     // Redrawn from what Rust actually stored, because `Look::sane` clamps and a
     // panel showing 400 where the session holds 320 is a panel that lies.
@@ -691,6 +731,8 @@ export function applyLook(look: {
   column_ch: number;
   ruler: boolean;
   show_addresses: boolean;
+  contrast: string;
+  still: boolean;
 }): void {
   const root = document.documentElement;
   // `color-scheme` used to be pinned to dark in the stylesheet with a
@@ -705,5 +747,7 @@ export function applyLook(look: {
   root.style.setProperty("--leading", String(look.line_height / 100));
   root.style.setProperty("--measure", look.column_ch > 0 ? `${look.column_ch}ch` : "none");
   root.classList.toggle("hide-addresses", look.show_addresses === false);
+  root.dataset.contrast = look.contrast === "high" ? "high" : "normal";
+  root.classList.toggle("still", look.still === true);
   applyRuler(look.ruler);
 }

@@ -856,7 +856,25 @@ fn mefarshim_commands_tick_the_list_answer_a_line_and_say_which_are_usual() {
 
     let before = crate::commands::mefarshim::mefarshim(shared.clone(), slug.clone())
         .expect("the mefarshim list comes back");
+    assert!(
+        before.link_counts.is_empty(),
+        "margin link counts are off until the reader asks"
+    );
     let _ = serde_json::to_value(&before).expect("mefarshim serialize");
+
+    crate::commands::settings::set_look(
+        shared.clone(),
+        girsa_app::session::Look {
+            show_link_counts: true,
+            ..girsa_app::session::Look::default()
+        },
+    )
+    .expect("the look setting takes");
+    let counted = crate::commands::mefarshim::mefarshim(shared.clone(), slug.clone())
+        .expect("the mefarshim list comes back with link counts");
+    let _ = serde_json::to_value(&counted).expect("mefarshim serialize");
+    crate::commands::settings::set_look(shared.clone(), girsa_app::session::Look::default())
+        .expect("the look setting resets");
 
     let ticked = crate::commands::mefarshim::choose_mefaresh(
         shared.clone(),

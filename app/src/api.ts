@@ -562,6 +562,9 @@ export interface Mefarshim {
    * `alongside` is drawn flat. */
   folders: Branch[];
   marked: Record<string, number>;
+  /** How many stored links touch each line, when the reader turned margin link
+   * counts on (E2); empty otherwise. */
+  link_counts?: Record<string, number>;
   /** How many lines of this sefer anybody comments on, so *you have ticked
    * nobody* never reads as *nobody wrote*. */
   touched: number;
@@ -677,6 +680,9 @@ export type Theme = "system" | "light" | "dark";
 /** The paper tint (C3) — `theme` follows the reader's theme. */
 export type Paper = "theme" | "light" | "sepia" | "night";
 
+/** How strong the palette is (K1). `normal` is the shipped look. */
+export type Contrast = "normal" | "high";
+
 export type CiteStyle = "hebrew_full" | "hebrew_short" | "english";
 
 /** The spelling the setter takes. See [`CiteStyle`]. */
@@ -709,6 +715,12 @@ export interface Settings {
   ruler: boolean;
   /** Whether the margin prints line addresses. Off by default. */
   show_addresses: boolean;
+  /** Normal or high contrast (K1). */
+  contrast: Contrast;
+  /** Stop animations and smooth scrolling (K1). */
+  still: boolean;
+  /** Optional link-count glyphs in the margin (E2). */
+  show_link_counts: boolean;
   /**
    * The narrowest and widest a pane may be, in tenths of a per cent.
    *
@@ -1176,6 +1188,9 @@ export interface AppState {
     column_ch: number;
     ruler: boolean;
     show_addresses: boolean;
+    contrast: Contrast;
+    still: boolean;
+    show_link_counts: boolean;
   };
   /** Per-sefer Hebrew fonts (C3), slug → family. */
   book_fonts: Record<string, string>;
@@ -1815,6 +1830,9 @@ export const api = {
     column_ch: number;
     ruler: boolean;
     show_addresses: boolean;
+    contrast: Contrast;
+    still: boolean;
+    show_link_counts: boolean;
   }) => call<void>("set_look", { look }),
   bindKey: (action: string, to: string) => call<Shortcut[]>("bind_key", { action, to }),
   setTextSize: (percent: number) => call<void>("set_text_size", { percent }),
@@ -2588,7 +2606,19 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
       language: "hebrew",
       interface: "hebrew",
       keys: {},
-      look: { theme: "system", paper: "theme", hebrew_font: "", latin_font: "", line_height: 195, column_ch: 0, ruler: false, show_addresses: false },
+      look: {
+        theme: "system",
+        paper: "theme",
+        hebrew_font: "",
+        latin_font: "",
+        line_height: 195,
+        column_ch: 0,
+        ruler: false,
+        show_addresses: false,
+        contrast: "normal",
+        still: false,
+        show_link_counts: false,
+      },
       book_fonts: {},
       book_looks: {},
       works: 0,
@@ -2679,7 +2709,7 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
     case "pair_alongside":
       return json<Mefarshim>(`/dev/mefarshim-${flatten(slug!)}.json`).catch(() => ({
         works: [], alongside: [], folders: [], listed: [], marked: {},
-        touched: 0, unbuilt: null,
+        link_counts: {}, touched: 0, unbuilt: null,
       })) as Promise<T>;
     case "mefarshim_at":
       return { said: [], others: false } as T;
@@ -3015,6 +3045,9 @@ async function fixture<T>(cmd: string, args?: Record<string, unknown>): Promise<
         column_ch: fixtureState.look.column_ch,
         ruler: fixtureState.look.ruler,
         show_addresses: fixtureState.look.show_addresses ?? false,
+        contrast: fixtureState.look.contrast ?? "normal",
+        still: fixtureState.look.still ?? false,
+        show_link_counts: fixtureState.look.show_link_counts ?? false,
         shortcuts: [],
         fonts: [],
         share_bounds: fixtureState.share_bounds,

@@ -169,6 +169,7 @@ fn main() -> std::process::ExitCode {
             // No reader here, so no pairs of his — the fixture shows what the
             // corpus alone says, which is what the browser build is for.
             &[],
+            true,
         );
         write(
             &out.join(format!("mefarshim-{}.json", flatten(&sefer.work.slug))),
