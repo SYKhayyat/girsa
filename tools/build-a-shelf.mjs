@@ -71,12 +71,15 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  closeSync,
   createReadStream,
   createWriteStream,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   rmSync,
   statSync,
@@ -84,6 +87,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateRawSync } from "node:zlib";
 
 /**
  * The library is a **release asset**, not a tree in the repository.
@@ -336,6 +340,158 @@ function tool(name) {
   return exe;
 }
 
+/** The CRC32 every zip entry records for its own bytes. */
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) {
+    crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Read exactly `length` bytes at `position`, or say the file ended early. */
+function readAt(fd, position, length) {
+  const buffer = Buffer.alloc(length);
+  let read = 0;
+  while (read < length) {
+    const got = readSync(fd, buffer, read, length - read, position + read);
+    if (got === 0) throw new Error("the file ended early");
+    read += got;
+  }
+  return buffer;
+}
+
+/**
+ * Hold a zip archive to the CRC32 it records for each entry.
+ *
+ * The archive's sha256 says which bytes arrived whole; it does not say the
+ * bytes inside are whole. That is what each entry's recorded CRC32 is for,
+ * and it is checked here rather than left to the extractor because not every
+ * extractor checks it: PowerShell's `Expand-Archive` unpacked a corrupt entry
+ * and exited 0 on the macOS runner, where `powershell` sits beside `unzip`
+ * and `tar`. A corrupt archive that a lax extractor accepts is then
+ * renamed into the library's place and the shelf that was there is gone.
+ *
+ * Entries stored or deflated are read and checked; an entry that is a
+ * directory, encrypted, or uses a method this does not decode is left to the
+ * extractor. A truncated archive has no central directory to check and fails
+ * here too.
+ */
+function verifyZip(archive) {
+  const fd = openSync(archive, "r");
+  try {
+    const size = statSync(archive).size;
+    const tail = Math.min(size, 65557);
+    const end = readAt(fd, size - tail, tail);
+    let eocd = -1;
+    for (let at = tail - 22; at >= 0; at -= 1) {
+      if (end.readUInt32LE(at) === 0x06054b50) {
+        eocd = at;
+        break;
+      }
+    }
+    if (eocd < 0) throw new Error("there is no end-of-central-directory record");
+    let total = end.readUInt16LE(eocd + 10);
+    let directorySize = end.readUInt32LE(eocd + 12);
+    let directoryStart = end.readUInt32LE(eocd + 16);
+    if (total === 0xffff || directorySize === 0xffffffff || directoryStart === 0xffffffff) {
+      const locator = eocd - 20;
+      if (locator < 0 || end.readUInt32LE(locator) !== 0x07064b50) {
+        throw new Error("the zip64 end-of-central-directory locator is missing");
+      }
+      const at = Number(end.readBigUInt64LE(locator + 8));
+      const zip64 = readAt(fd, at, 56);
+      if (zip64.readUInt32LE(0) !== 0x06064b50) {
+        throw new Error("the zip64 end-of-central-directory record is missing");
+      }
+      total = Number(zip64.readBigUInt64LE(32));
+      directorySize = Number(zip64.readBigUInt64LE(40));
+      directoryStart = Number(zip64.readBigUInt64LE(48));
+    }
+    if (directoryStart + directorySize > size) {
+      throw new Error("the central directory is not all there");
+    }
+    const directory = readAt(fd, directoryStart, directorySize);
+    let at = 0;
+    for (let n = 0; n < total; n += 1) {
+      if (at + 46 > directory.length || directory.readUInt32LE(at) !== 0x02014b50) {
+        throw new Error(`central directory entry ${n + 1} is not there`);
+      }
+      const flags = directory.readUInt16LE(at + 8);
+      const method = directory.readUInt16LE(at + 10);
+      const checksum = directory.readUInt32LE(at + 16);
+      let compressed = directory.readUInt32LE(at + 20);
+      let uncompressedSize = directory.readUInt32LE(at + 24);
+      const nameLength = directory.readUInt16LE(at + 28);
+      const extraLength = directory.readUInt16LE(at + 30);
+      const commentLength = directory.readUInt16LE(at + 32);
+      let local = directory.readUInt32LE(at + 42);
+      const name = directory.toString("utf8", at + 46, at + 46 + nameLength);
+      if (compressed === 0xffffffff || uncompressedSize === 0xffffffff || local === 0xffffffff) {
+        let extra = at + 46 + nameLength;
+        const extraEnd = extra + extraLength;
+        while (extra + 4 <= extraEnd) {
+          const id = directory.readUInt16LE(extra);
+          const length = directory.readUInt16LE(extra + 2);
+          if (id === 0x0001) {
+            let field = extra + 4;
+            if (uncompressedSize === 0xffffffff) {
+              uncompressedSize = Number(directory.readBigUInt64LE(field));
+              field += 8;
+            }
+            if (compressed === 0xffffffff) {
+              compressed = Number(directory.readBigUInt64LE(field));
+              field += 8;
+            }
+            if (local === 0xffffffff) {
+              local = Number(directory.readBigUInt64LE(field));
+              field += 8;
+            }
+            break;
+          }
+          extra += 4 + length;
+        }
+      }
+      at += 46 + nameLength + extraLength + commentLength;
+      if (name.endsWith("/") || (flags & 1) !== 0) continue;
+      if (method !== 0 && method !== 8) continue;
+      const header = readAt(fd, local, 30);
+      if (header.readUInt32LE(0) !== 0x04034b50) {
+        throw new Error(`${name}: there is no local header`);
+      }
+      const dataStart = local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
+      if (dataStart + compressed > size) throw new Error(`${name}: ends past the end of the file`);
+      const packed = readAt(fd, dataStart, compressed);
+      let unpacked;
+      if (method === 0) {
+        unpacked = packed;
+      } else {
+        try {
+          unpacked = inflateRawSync(packed);
+        } catch (error) {
+          throw new Error(`${name}: ${error.message}`);
+        }
+      }
+      if (unpacked.length !== uncompressedSize) {
+        throw new Error(`${name}: unpacked to ${unpacked.length} bytes, not ${uncompressedSize}`);
+      }
+      if (crc32(unpacked) !== checksum) throw new Error(`${name}: fails its checksum`);
+    }
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /**
  * Unpack an archive with whatever this machine has, in the order that has a
  * chance of working for the archive it was given.
@@ -354,6 +510,17 @@ function tool(name) {
  * outright (`Can not open the file as archive`); `unar` reads them (#91).
  */
 function unzip(archive, into) {
+  const named = archive.toLowerCase();
+  // Held to its own checksums before an extractor is trusted with it: a zip
+  // that would not unpack to the end must fail here, while the library that
+  // stands is still the library.
+  if (named.endsWith(".zip")) {
+    try {
+      verifyZip(archive);
+    } catch (error) {
+      throw new Error(`${archive} is not a whole zip: ${error.message}`);
+    }
+  }
   mkdirSync(into, { recursive: true });
   const tar = ["tar", ["-xf", archive, "-C", into]];
   const zip = ["unzip", ["-q", "-o", archive, "-d", into]];
@@ -364,7 +531,6 @@ function unzip(archive, into) {
   ];
   const unrar = ["unrar", ["x", "-o+", archive, `${into}/`]];
   const sevenZip = ["7z", ["x", "-y", `-o${into}`, archive]];
-  const named = archive.toLowerCase();
   let candidates = [tar, zip, rar, winzip];
   if (named.endsWith(".rar")) candidates = [rar, unrar, sevenZip];
   else if (named.endsWith(".zip")) candidates = [zip, tar, winzip];
@@ -384,6 +550,11 @@ function unzip(archive, into) {
 
   const failures = [];
   for (const [command, args] of candidates) {
+    // PowerShell's Expand-Archive is a Windows extractor: on macOS it is
+    // installed beside the `unzip` and `tar` that belong there, and it packed
+    // a corrupt zip without a word. It is only a fallback where the others
+    // are the ones that may be missing.
+    if (command === "powershell" && process.platform !== "win32") continue;
     console.log(`   ${command} ${args.join(" ")}`);
     if (dryRun) return;
     const result = spawnSync(command, args, {
